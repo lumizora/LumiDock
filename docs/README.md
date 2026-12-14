@@ -1,0 +1,56 @@
+# DJI Dock 2 / Dock 3 / Dock 4 官方 Cloud API 文档（本地知识库）
+
+来源于 DJI 官方文档站点 `https://developer.dji.com/doc/cloud-api-tutorial/cn/`，包含 **76 篇 Markdown 官方文档 + 1 份官方 `hms.json` 告警字典**。
+
+- 项目迭代计划：[ROADMAP.md](./ROADMAP.md)
+
+---
+
+## 一、机场主文档（57 篇）
+
+### DJI Dock 2 (`docs/dock2/` · 19 篇)
+- [设备属性 (`properties.md`)](./dock2/properties.md) · [设备管理 (`device.md`)](./dock2/device.md) · [组织管理 (`organization.md`)](./dock2/organization.md)
+- [直播功能 (`live.md`)](./dock2/live.md) · [媒体管理 (`file.md`)](./dock2/file.md) · [航线管理 (`wayline.md`)](./dock2/wayline.md)
+- [HMS 管理 (`hms.md`)](./dock2/hms.md) · [远程调试 (`cmd.md`)](./dock2/cmd.md) · [固件升级 (`firmware.md`)](./dock2/firmware.md)
+- [远程日志 (`log.md`)](./dock2/log.md) · [配置更新 (`config.md`)](./dock2/config.md) · [指令飞行 (`drc.md`)](./dock2/drc.md)
+- [自定义飞行区 (`custom-flight-area.md`)](./dock2/custom-flight-area.md) · [远程解禁 (`flysafe.md`)](./dock2/flysafe.md) · [AirSense (`airsense.md`)](./dock2/airsense.md)
+- [远程控制 (`remote-control.md`)](./dock2/remote-control.md) · [PSDK (`psdk.md`)](./dock2/psdk.md) · [PSDK 自定义数据传输 (`psdk-transmit-custom-data.md`)](./dock2/psdk-transmit-custom-data.md) · [ESDK 自定义数据传输 (`esdk-transmit-custom-data.md`)](./dock2/esdk-transmit-custom-data.md)
+
+### DJI Dock 3 (`docs/dock3/` · 20 篇)
+- [设备属性 (`properties.md`)](./dock3/properties.md) · [设备管理 (`device.md`)](./dock3/device.md) · [组织管理 (`organization.md`)](./dock3/organization.md)
+- [直播功能 (`live.md`)](./dock3/live.md) · [媒体管理 (`media.md`)](./dock3/media.md) · [航线管理 (`wayline.md`)](./dock3/wayline.md)
+- [HMS 管理 (`hms.md`)](./dock3/hms.md) · [远程调试 (`cmd.md`)](./dock3/cmd.md) · [固件升级 (`firmware.md`)](./dock3/firmware.md)
+- [远程日志 (`log.md`)](./dock3/log.md) · [配置更新 (`config.md`)](./dock3/config.md) · [指令飞行 (`drc.md`)](./dock3/drc.md)
+- [自定义飞行区 (`custom-fly-region.md`)](./dock3/custom-fly-region.md) · [远程解禁 (`flysafe.md`)](./dock3/flysafe.md) · [AirSense (`airsense.md`)](./dock3/airsense.md)
+- [远程控制 (`remote-control.md`)](./dock3/remote-control.md) · [FTS 飞行终止系统 (`fts.md`)](./dock3/fts.md) · [PSDK (`psdk.md`)](./dock3/psdk.md) · [PSDK 自定义数据传输 (`psdk-transmit-custom-data.md`)](./dock3/psdk-transmit-custom-data.md) · [ESDK 自定义数据传输 (`esdk-transmit-custom-data.md`)](./dock3/esdk-transmit-custom-data.md)
+
+### DJI Dock 4 (`docs/dock4/` · 18 篇)
+- [设备属性 (`properties.md`)](./dock4/properties.md) · [设备管理 (`device.md`)](./dock4/device.md) · [组织管理 (`organization.md`)](./dock4/organization.md)
+- [直播功能 (`live.md`)](./dock4/live.md) · [媒体管理 (`media.md`)](./dock4/media.md) · [航线管理 (`wayline.md`)](./dock4/wayline.md)
+- [HMS 管理 (`hms.md`)](./dock4/hms.md) · [远程调试 (`cmd.md`)](./dock4/cmd.md) · [固件升级 (`firmware.md`)](./dock4/firmware.md)
+- [远程日志 (`log.md`)](./dock4/log.md) · [配置更新 (`config.md`)](./dock4/config.md) · [指令飞行 (`drc.md`)](./dock4/drc.md)
+- [自定义飞行区 (`custom-fly-region.md`)](./dock4/custom-fly-region.md) · [远程解禁 (`flysafe.md`)](./dock4/flysafe.md) · [AirSense (`airsense.md`)](./dock4/airsense.md)
+- [远程控制 (`remote-control.md`)](./dock4/remote-control.md) · [FTS 飞行终止系统 (`fts.md`)](./dock4/fts.md) · [负载控制 (`payload-control.md`)](./dock4/payload-control.md)
+
+---
+
+## 二、配套飞行器属性（`docs/aircraft/` · 3 篇）
+- [M3D / M3TD（适配 Dock 2）](./aircraft/m3d-properties.md)
+- [M4D / M4TD（适配 Dock 3）](./aircraft/m4d-properties.md)
+- [M5TD（适配 Dock 4）](./aircraft/m5td-properties.md)
+
+---
+
+## 三、O4 地面站（Dock 4 网关 `8-135-0` · `docs/ground-station/o4/` · 13 篇）
+- [设备属性 (`properties.md`)](./ground-station/o4/properties.md) · [设备管理 (`device.md`)](./ground-station/o4/device.md) · [组织管理 (`organization.md`)](./ground-station/o4/organization.md)
+- [远程调试 (`cmd.md`)](./ground-station/o4/cmd.md) · [空域安全 (`airspace-safety.md`)](./ground-station/o4/airspace-safety.md) · [固件升级 (`firmware.md`)](./ground-station/o4/firmware.md)
+- [远程日志 (`log.md`)](./ground-station/o4/log.md) · [配置更新 (`config.md`)](./ground-station/o4/config.md) · [指令飞行 (`drc.md`)](./ground-station/o4/drc.md)
+- [远程控制 (`remote-control.md`)](./ground-station/o4/remote-control.md) · [航线管理 (`wayline.md`)](./ground-station/o4/wayline.md) · [HMS 管理 (`hms.md`)](./ground-station/o4/hms.md) · [远程解禁 (`flysafe.md`)](./ground-station/o4/flysafe.md)
+
+---
+
+## 四、公共参考与字典（`docs/reference/`）
+- [产品支持与设备枚举表 (`product-support.md`)](./reference/product-support.md)
+- [Cloud API 公共错误码表 (`error-code.md`)](./reference/error-code.md)
+- [HMS 功能说明 (`hms-feature.md`)](./reference/hms-feature.md)
+- [官方 HMS 告警文案 JSON 字典 (`hms.json`)](./reference/hms.json)

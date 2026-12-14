@@ -1,0 +1,53 @@
+{
+  "name": "lumi",
+  "version": "0.0.1",
+  "type": "module",
+  "description": "DJI Cloud API Desktop Monitor & DRC Station",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "package": "electron-vite build && electron-builder --dir",
+    "dist": "electron-vite build && electron-builder",
+    "typecheck": "tsc -b",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
+    "theme:build": "astryx theme build src/renderer/theme/lumi-theme.ts",
+    "protocol:codegen": "node scripts/codegen-protocol.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm exec astryx doctor --built ."
+  },
+  "dependencies": {
+    "electron-store": "^12.0.0",
+    "mqtt": "^5.15.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@astryxdesign/cli": "^0.7.22",
+    "@astryxdesign/core": "^0.7.22",
+    "@biomejs/biome": "^2.6.10",
+    "@stylexjs/stylex": "^0.19.2",
+    "@tailwindcss/vite": "^4.3.1",
+    "@types/node": "^26.0.0",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^42.4.1",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "immer": "^11.2.14",
+    "lucide-react": "^1.21.0",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "react-router-dom": "^7.18.0",
+    "tailwindcss": "^4.3.1",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.2",
+    "vitest": "^4.1.9",
+    "zustand": "^5.1.0"
+  },
+  "packageManager": "pnpm@10.33.0"
+}

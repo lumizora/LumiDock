@@ -1,0 +1,57 @@
+import { z } from "zod";
+
+export const dockGenerationSchema = z.enum(["dock2", "dock3", "dock4"]);
+export type DockGeneration = z.infer<typeof dockGenerationSchema>;
+
+/**
+ * 全局工作模式：
+ * - observer: 只读观测（默认），主进程强制拦截任何下行 publish，避免影响线上业务
+ * - active: 主动调试，允许手动下发 services / drc 指令
+ * - auto-responder: 接管应答，允许手动下发并按白名单自动回复设备 requests / need_reply events
+ */
+export const workModeSchema = z.enum(["observer", "active", "auto-responder"]);
+export type WorkMode = z.infer<typeof workModeSchema>;
+
+export const themeModeSchema = z.enum(["light", "dark"]);
+export type ThemeMode = z.infer<typeof themeModeSchema>;
+
+export const cloudConfigSchema = z.object({
+  id: z.string().min(1).max(128),
+  name: z.string().min(1).max(128),
+  brokerUrl: z
+    .string()
+    .min(1)
+    .max(512)
+    .refine(
+      (url) => /^(mqtt|mqtts|ws|wss):\/\/.+/i.test(url.trim()),
+      "Broker 地址必须以 mqtt://、mqtts://、ws:// 或 wss:// 开头",
+    ),
+  username: z.string().max(256).optional(),
+  password: z.string().max(512).optional(),
+});
+
+export const mqttPublishArgsSchema = z.object({
+  topic: z.string().min(1).max(512),
+  payload: z.string().max(1024 * 1024),
+});
+
+export const openDrcStationArgsSchema = z.object({
+  dockSn: z.string().min(1).max(128),
+  dockName: z.string().min(1).max(128),
+  aircraftSn: z.string().min(1).max(128).optional(),
+});
+
+export const saveCloudsArgsSchema = z.object({
+  clouds: z.array(cloudConfigSchema).max(100),
+  activeCloudId: z.string().min(1).max(128).nullable(),
+});
+
+export const setDockNameArgsSchema = z.object({
+  sn: z.string().min(1).max(128),
+  name: z.string().min(1).max(128),
+});
+
+export const setDockGenerationArgsSchema = z.object({
+  sn: z.string().min(1).max(128),
+  generation: dockGenerationSchema,
+});

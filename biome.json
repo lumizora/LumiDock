@@ -1,0 +1,54 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": [
+      "**",
+      "!**/*.md",
+      "!**/out",
+      "!**/release",
+      "!**/docs",
+      "!**/.pnpm-store",
+      "!**/node_modules",
+      "!**/pnpm-lock.yaml",
+      "!**/src/renderer/theme/lumi.css",
+      "!**/src/renderer/theme/lumi.js",
+      "!**/src/renderer/theme/lumi.d.ts",
+      "!**/src/renderer/theme/lumi.css.d.ts",
+      "!**/src/shared/protocol/generated-catalog.ts"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "style": {
+        "noNonNullAssertion": "off"
+      },
+      "suspicious": {
+        "noArrayIndexKey": "warn"
+      }
+    }
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double",
+      "semicolons": "always",
+      "trailingCommas": "all"
+    }
+  }
+}
