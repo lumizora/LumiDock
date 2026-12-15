@@ -55,3 +55,11 @@
 - [HMS 功能说明 (`hms-feature.md`)](./reference/hms-feature.md)
 - [官方 HMS 告警文案 JSON 字典 (`hms.json`)](./reference/hms.json)
 - [DJI Cloud API 错误码补充与排查建议 (`error-code-extra.md`)](./reference/error-code-extra.md)
+
+---
+
+## 五、官方硬件与光学参数规格（`docs/specs/` · 3 篇）
+> 来源于 DJI Enterprise 官网，用于三维视频投影（FOV / 等效焦距 / 传感器画幅 / 云台限位 / 激光测距）与机型能力建模。
+- [DJI Dock 2 + Matrice 3D / 3TD 规格参数 (`dock2-specs.md`)](./specs/dock2-specs.md)
+- [DJI Dock 3 + Matrice 4D / 4TD 规格参数 (`dock3-specs.md`)](./specs/dock3-specs.md)
+- [DJI Dock 4 + O4 地面站 + Matrice 5TD 规格参数 (`dock4-specs.md`)](./specs/dock4-specs.md)

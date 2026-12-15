@@ -3,6 +3,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Divider } from "@astryxdesign/core/Divider";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
@@ -41,6 +42,8 @@ import {
   evaluatePreFlightCheck,
   extractCandidatePayloads,
   type MonitoredAircraft,
+  resolveOpticalProfile,
+  type TelemetryPoseSample,
 } from "@shared/protocol";
 import {
   ArrowDown,
@@ -48,6 +51,7 @@ import {
   Circle,
   Crosshair,
   Gamepad2,
+  Globe2,
   Home,
   KeyRound,
   Link2,
@@ -68,7 +72,7 @@ import {
   Video,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   DrcEnterDialog,
@@ -87,7 +91,18 @@ import {
   DrcVideoStage,
   type StreamConnectionState,
 } from "@/features/drc/DrcVideoStage";
+import {
+  type CesiumFusionConfig,
+  type DrcStageMode,
+  loadCesiumFusionConfig,
+  saveCesiumFusionConfig,
+} from "@/features/drc/fusionConfig";
 import { useDrcFlightLoop } from "@/features/drc/useDrcFlightLoop";
+
+const DrcCesiumStage = lazy(() =>
+  import("@/features/drc/DrcCesiumStage").then((m) => ({ default: m.DrcCesiumStage })),
+);
+
 import { useCloudStore } from "@/stores/cloudStore";
 import { useDeviceStore } from "@/stores/deviceStore";
 import { useDrcStore } from "@/stores/drcStore";
@@ -215,6 +230,20 @@ export const DrcStationView = () => {
   const [keyboardEnabled, setKeyboardEnabled] = useState(true);
 
   // 极简桌面覆盖控制：抽屉与虚拟摇杆默认收起，保证 100% 画面沉浸感
+  const [stageMode, setStageMode] = useState<DrcStageMode>("video");
+  const [liveVideoEl, setLiveVideoEl] = useState<HTMLVideoElement | null>(null);
+  const lastVideoDimsRef = useRef<{ width: number; height: number } | null>(null);
+  const [fusionConfig, setFusionConfig] = useState<CesiumFusionConfig>(() =>
+    loadCesiumFusionConfig(),
+  );
+  const updateFusionConfig = useCallback((patch: Partial<CesiumFusionConfig>) => {
+    setFusionConfig((prev) => {
+      const next = { ...prev, ...patch };
+      saveCesiumFusionConfig(next);
+      return next;
+    });
+  }, []);
+
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<DrcDrawerTab>("flight");
   const [showVirtualSticks, setShowVirtualSticks] = useState(false);
@@ -599,28 +628,167 @@ export const DrcStationView = () => {
     }
   }, [autoRetryUntil, streamState]);
 
+  // 仅在纯图传模式下锁定视频原生比例；切至三维融合或分屏时释放比例锁定方便自由宽屏拉伸
+  useEffect(() => {
+    if (stageMode === "video") {
+      const dims = lastVideoDimsRef.current;
+      if (dims) {
+        void window.commands.windowFitAspectRatio(dims.width, dims.height);
+      }
+    } else {
+      void window.commands.windowFitAspectRatio(0, 0);
+    }
+  }, [stageMode]);
+
+  // 自动匹配当前机场/飞行器光学规格（Dock 2 M3D/M3TD · Dock 3 M4D/M4TD · Dock 4 M5TD）
+  const opticalProfile = useMemo(
+    () => resolveOpticalProfile(dock, aircraft, selectedPayload),
+    [aircraft, dock, selectedPayload],
+  );
+
+  const dockLocation = useMemo(() => {
+    if (typeof dock?.latitude !== "number" || typeof dock?.longitude !== "number") return null;
+    if (Math.abs(dock.latitude) < 0.0001 && Math.abs(dock.longitude) < 0.0001) return null;
+    return {
+      lat: dock.latitude,
+      lon: dock.longitude,
+      height: typeof dock.height === "number" ? dock.height : 0,
+    };
+  }, [dock?.height, dock?.latitude, dock?.longitude]);
+
+  const effectiveZoomFactor = aircraft?.zoom_factor ?? zoomFactor;
+  const effectiveIrZoomFactor =
+    aircraft?.ir_zoom_factor ?? (selectedLens === "ir" ? zoomFactor : 1);
+  const liveGimbalYaw = drcOsd?.gimbalYaw ?? aircraft?.gimbal_yaw ?? heading;
+  const liveGimbalPitch = gimbalPitch ?? -45;
+  const liveGimbalRoll = drcOsd?.gimbalRoll ?? aircraft?.gimbal_roll ?? 0;
+  const livePoseTimestamp = Math.max(drcOsd?.updatedAt ?? 0, aircraft?.lastReport ?? 0);
+
+  const livePose: TelemetryPoseSample | null = useMemo(() => {
+    if (lat === null || lon === null) return null;
+    if (Math.abs(lat) < 0.0001 && Math.abs(lon) < 0.0001) return null;
+    const height =
+      aslHeight ?? (dockLocation ? dockLocation.height + (relHeight ?? 0) : (relHeight ?? 0));
+    return {
+      timestamp: livePoseTimestamp || Date.now(),
+      latitude: lat,
+      longitude: lon,
+      height,
+      headingDeg: heading,
+      gimbalYawDeg: liveGimbalYaw,
+      gimbalPitchDeg: liveGimbalPitch,
+      gimbalRollDeg: liveGimbalRoll,
+      zoomFactor: effectiveZoomFactor,
+    };
+  }, [
+    aslHeight,
+    dockLocation,
+    effectiveZoomFactor,
+    heading,
+    lat,
+    liveGimbalPitch,
+    liveGimbalRoll,
+    liveGimbalYaw,
+    livePoseTimestamp,
+    lon,
+    relHeight,
+  ]);
+
+  const laserTarget = useMemo(() => {
+    if (
+      typeof aircraft?.measure_target_latitude !== "number" ||
+      typeof aircraft?.measure_target_longitude !== "number"
+    ) {
+      return null;
+    }
+    return {
+      lat: aircraft.measure_target_latitude,
+      lon: aircraft.measure_target_longitude,
+      alt: aircraft.measure_target_altitude ?? null,
+      distance: aircraft.measure_target_distance ?? null,
+    };
+  }, [
+    aircraft?.measure_target_altitude,
+    aircraft?.measure_target_distance,
+    aircraft?.measure_target_latitude,
+    aircraft?.measure_target_longitude,
+  ]);
+
   return (
     <VStack width="100vw" height="100vh" className="relative overflow-hidden select-none bg-black">
-      {/* 1. 100% 全屏铺满实时图传背景（DJI RC Plus 核心沉浸画布） */}
-      <VStack className="absolute inset-0 z-0">
-        <DrcVideoStage
-          playUrl={streamConfig.playUrl}
-          protocolMode={streamConfig.protocolMode}
-          reconnectToken={streamReconnectToken}
-          autoRetryUntil={autoRetryUntil}
-          aimEnabled={canPublish && isMqttConnected}
-          zoomFactor={zoomFactor}
-          videoFit={isWindowMaximized && coverWhenMaximized ? "cover" : "contain"}
-          onAimPoint={handleAimPoint}
-          onScreenDrag={handleScreenDrag}
-          onWheelZoom={handleWheelZoom}
-          onVideoDimensions={(w, h) => {
-            void window.commands.windowFitAspectRatio(w, h);
-          }}
-          onStateChange={(nextState) => setStreamState(nextState)}
-          onOpenStreamConfig={openLiveDialog}
-        />
-      </VStack>
+      {/* 1. 主舞台画布：纯图传 / 三维视频融合 / 左右分屏（DrcVideoStage 常驻挂载不中断 WebRTC） */}
+      <HStack width="100%" height="100%" className="absolute inset-0 z-0">
+        <VStack
+          className={
+            stageMode === "video"
+              ? "relative h-full w-full"
+              : stageMode === "split"
+                ? "relative h-full w-1/2 border-r border-white/10"
+                : "pointer-events-none absolute top-0 left-0 h-px w-px overflow-hidden opacity-0"
+          }
+        >
+          <DrcVideoStage
+            playUrl={streamConfig.playUrl}
+            protocolMode={streamConfig.protocolMode}
+            reconnectToken={streamReconnectToken}
+            autoRetryUntil={autoRetryUntil}
+            aimEnabled={canPublish && isMqttConnected && stageMode !== "fusion3d"}
+            zoomFactor={zoomFactor}
+            videoFit={isWindowMaximized && coverWhenMaximized ? "cover" : "contain"}
+            onAimPoint={handleAimPoint}
+            onScreenDrag={handleScreenDrag}
+            onWheelZoom={handleWheelZoom}
+            onVideoDimensions={(w, h) => {
+              lastVideoDimsRef.current = { width: w, height: h };
+              if (stageMode === "video") {
+                void window.commands.windowFitAspectRatio(w, h);
+              }
+            }}
+            onVideoElementChange={setLiveVideoEl}
+            onStateChange={(nextState) => setStreamState(nextState)}
+            onOpenStreamConfig={openLiveDialog}
+          />
+        </VStack>
+
+        {stageMode !== "video" && (
+          <VStack
+            className={
+              stageMode === "fusion3d" ? "relative h-full w-full" : "relative h-full w-1/2"
+            }
+          >
+            <Suspense
+              fallback={
+                <VStack
+                  width="100%"
+                  height="100%"
+                  align="center"
+                  justify="center"
+                  gap={2}
+                  className="bg-black"
+                >
+                  <Icon icon={Globe2} size="lg" color="accent" />
+                  <Text type="supporting" color="secondary">
+                    正在初始化三维实景地球…
+                  </Text>
+                </VStack>
+              }
+            >
+              <DrcCesiumStage
+                videoElement={liveVideoEl}
+                dockLocation={dockLocation}
+                livePose={livePose}
+                laserTarget={laserTarget}
+                opticalProfile={opticalProfile}
+                activeLens={selectedLens}
+                irZoomFactor={effectiveIrZoomFactor}
+                config={fusionConfig}
+                onUpdateConfig={updateFusionConfig}
+                onOpenFusionSettings={() => openDrawer("fusion")}
+              />
+            </Suspense>
+          </VStack>
+        )}
+      </HStack>
 
       {/* 2. 顶部极细半透明遥测带（42px，DJI Pilot 2 招牌顶部状态栏） */}
       <HStack
@@ -680,6 +848,24 @@ export const DrcStationView = () => {
           {aircraftModeLabel && (
             <Badge variant={isReturningHome ? "warning" : "neutral"} label={aircraftModeLabel} />
           )}
+        </HStack>
+
+        {/* 中：纯图传 / 三维融合 / 左右分屏模式切换 */}
+        <HStack align="center" className="no-drag">
+          <SegmentedControl
+            size="sm"
+            label="主画面视图模式"
+            value={stageMode}
+            onChange={(val) => {
+              if (val === "video" || val === "fusion3d" || val === "split") {
+                setStageMode(val);
+              }
+            }}
+          >
+            <SegmentedControlItem value="video" label="纯图传" />
+            <SegmentedControlItem value="fusion3d" label="三维融合" />
+            <SegmentedControlItem value="split" label="分屏" />
+          </SegmentedControl>
         </HStack>
 
         {/* 右：精简航空状态条（安全锁 / 信号 / RTK / 电量 / 窗口控制） */}
@@ -1024,19 +1210,21 @@ export const DrcStationView = () => {
         />
       </VStack>
 
-      {/* 6. 左下角：DJI 迷你悬浮雷达 */}
-      <VStack className="absolute left-4 bottom-4 z-20">
-        <TacticalRadarCard
-          homeLat={dock?.latitude ?? null}
-          homeLon={dock?.longitude ?? null}
-          droneLat={lat}
-          droneLon={lon}
-          headingDeg={heading}
-          trail={drcSession?.trail ?? []}
-          hsi={drcSession?.hsi ?? null}
-          onClearTrail={() => clearTrail(gatewaySn)}
-        />
-      </VStack>
+      {/* 6. 左下角：DJI 迷你悬浮雷达（纯三维融合模式下隐藏，避免与三维地球重叠） */}
+      {stageMode !== "fusion3d" && (
+        <VStack className="absolute left-4 bottom-4 z-20">
+          <TacticalRadarCard
+            homeLat={dock?.latitude ?? null}
+            homeLon={dock?.longitude ?? null}
+            droneLat={lat}
+            droneLon={lon}
+            headingDeg={heading}
+            trail={drcSession?.trail ?? []}
+            hsi={drcSession?.hsi ?? null}
+            onClearTrail={() => clearTrail(gatewaySn)}
+          />
+        </VStack>
+      )}
 
       {/* 7. 底部居中：按需虚拟双摇杆 + 紧凑 PFD 主飞行仪表盘 */}
       <VStack align="center" gap={2} className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20">
@@ -1099,13 +1287,22 @@ export const DrcStationView = () => {
         </HStack>
       </VStack>
 
-      {/* 8. 右下角：极简工具胶囊（虚拟摇杆 / 满屏填充 / 回执日志 / 设置抽屉） */}
+      {/* 8. 右下角：极简工具胶囊（三维校准 / 虚拟摇杆 / 满屏填充 / 回执日志 / 设置抽屉） */}
       <HStack
         gap={1}
         padding={1.5}
         className="absolute right-4 bottom-4 z-20 rounded-xl border border-white/10 bg-black/65 backdrop-blur-md shadow-lg"
       >
-        {isWindowMaximized && (
+        {stageMode !== "video" && (
+          <Button
+            size="sm"
+            variant={drawerOpen && drawerTab === "fusion" ? "primary" : "ghost"}
+            icon={<Icon icon={Globe2} size="xsm" />}
+            label="校准"
+            onClick={() => openDrawer("fusion")}
+          />
+        )}
+        {isWindowMaximized && stageMode === "video" && (
           <Button
             size="sm"
             variant={coverWhenMaximized ? "primary" : "ghost"}
@@ -1130,7 +1327,9 @@ export const DrcStationView = () => {
         />
         <Button
           size="sm"
-          variant={drawerOpen && drawerTab !== "logs" ? "primary" : "ghost"}
+          variant={
+            drawerOpen && drawerTab !== "logs" && drawerTab !== "fusion" ? "primary" : "ghost"
+          }
           icon={<Icon icon={Settings2} size="xsm" />}
           label="设置"
           onClick={() => openDrawer("flight")}
@@ -1189,6 +1388,9 @@ export const DrcStationView = () => {
             pos === 0 ? "切换机场舱内 FPV" : "切换机场舱外 FPV",
           )
         }
+        fusionConfig={fusionConfig}
+        onUpdateFusionConfig={updateFusionConfig}
+        opticalProfile={opticalProfile}
       />
 
       {/* 10. 标准弹窗组 */}

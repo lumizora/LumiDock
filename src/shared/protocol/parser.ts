@@ -524,6 +524,59 @@ export function mergeAircraftFromMessage(
   const verticalSpeed = validTelemetryNum(data.vertical_speed);
   if (verticalSpeed !== undefined) next.vertical_speed = verticalSpeed;
 
+  const attitudeHead = validTelemetryNum(data.attitude_head);
+  if (attitudeHead !== undefined) next.attitude_head = attitudeHead;
+
+  const attitudePitch = validTelemetryNum(data.attitude_pitch);
+  if (attitudePitch !== undefined) next.attitude_pitch = attitudePitch;
+
+  const attitudeRoll = validTelemetryNum(data.attitude_roll);
+  if (attitudeRoll !== undefined) next.attitude_roll = attitudeRoll;
+
+  // 提取负载键（如 99-0-0 / 98-0-0 / 80-0-0 / 81-0-0 / 102-0-0）中的云台姿态、变焦与激光测距
+  for (const [key, value] of Object.entries(data)) {
+    if (!/^\d+-\d+-\d+$/.test(key)) continue;
+    const payloadObj = record(value);
+    if (!payloadObj) continue;
+
+    const gPitch = validTelemetryNum(payloadObj.gimbal_pitch);
+    if (gPitch !== undefined) next.gimbal_pitch = gPitch;
+
+    const gRoll = validTelemetryNum(payloadObj.gimbal_roll);
+    if (gRoll !== undefined) next.gimbal_roll = gRoll;
+
+    const gYaw = validTelemetryNum(payloadObj.gimbal_yaw);
+    if (gYaw !== undefined) next.gimbal_yaw = gYaw;
+
+    const pZoom = validTelemetryNum(payloadObj.zoom_factor);
+    if (pZoom !== undefined && pZoom >= 1) next.zoom_factor = pZoom;
+
+    const mLat = validTelemetryNum(payloadObj.measure_target_latitude);
+    const mLon = validTelemetryNum(payloadObj.measure_target_longitude);
+    const mAlt = validTelemetryNum(payloadObj.measure_target_altitude);
+    const mDist = validTelemetryNum(payloadObj.measure_target_distance);
+    if (
+      mLat !== undefined &&
+      mLon !== undefined &&
+      (Math.abs(mLat) > 0.0001 || Math.abs(mLon) > 0.0001)
+    ) {
+      next.measure_target_latitude = mLat;
+      next.measure_target_longitude = mLon;
+      if (mAlt !== undefined) next.measure_target_altitude = mAlt;
+      if (mDist !== undefined) next.measure_target_distance = mDist;
+    }
+  }
+
+  // 提取 cameras[] 中的可见光 / 红外变焦倍率
+  for (const rawCam of array(data.cameras)) {
+    const cam = record(rawCam);
+    if (!cam) continue;
+    const cZoom = validTelemetryNum(cam.zoom_factor);
+    if (cZoom !== undefined && cZoom >= 1) next.zoom_factor = cZoom;
+    const cIrZoom = validTelemetryNum(cam.ir_zoom_factor);
+    if (cIrZoom !== undefined && cIrZoom >= 1) next.ir_zoom_factor = cIrZoom;
+  }
+
   next.storage = mergeStorage(next.storage, data.storage);
 
   return next;

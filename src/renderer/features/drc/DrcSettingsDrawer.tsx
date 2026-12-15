@@ -7,24 +7,33 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Selector } from "@astryxdesign/core/Selector";
+import { Slider } from "@astryxdesign/core/Slider";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Switch } from "@astryxdesign/core/Switch";
 import { Text } from "@astryxdesign/core/Text";
-import type { DrcControlMode, DrcSensitivityPreset } from "@shared/protocol";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import type {
+  AircraftOpticalProfile,
+  DrcControlMode,
+  DrcSensitivityPreset,
+} from "@shared/protocol";
 import {
   Gamepad2,
+  Globe2,
   Keyboard,
   KeyRound,
   Link2,
   Link2Off,
   Play,
+  RotateCcw,
   Settings2,
   Square,
   X,
 } from "lucide-react";
 import { useState } from "react";
 import type { DrcGatewaySession } from "@/stores/drcStore";
+import { type CesiumFusionConfig, DEFAULT_CESIUM_FUSION_CONFIG } from "./fusionConfig";
 
 const CONTROL_MODE_OPTIONS = [
   { value: "stick_control", label: "stick_control（推荐）" },
@@ -52,7 +61,7 @@ const QUALITY_OPTIONS = [
   { value: "4", label: "超清" },
 ];
 
-export type DrcDrawerTab = "flight" | "payload" | "logs";
+export type DrcDrawerTab = "flight" | "payload" | "fusion" | "logs";
 
 function formatTime(ts: number): string {
   const d = new Date(ts);
@@ -91,6 +100,9 @@ export function DrcSettingsDrawer({
   onStartLivePush,
   onStopLivePush,
   onSwitchDockFpv,
+  fusionConfig,
+  onUpdateFusionConfig,
+  opticalProfile,
 }: {
   isOpen: boolean;
   initialTab: DrcDrawerTab;
@@ -122,6 +134,9 @@ export function DrcSettingsDrawer({
   onStartLivePush: () => void;
   onStopLivePush: () => void;
   onSwitchDockFpv: (position: 0 | 1) => void;
+  fusionConfig: CesiumFusionConfig;
+  onUpdateFusionConfig: (patch: Partial<CesiumFusionConfig>) => void;
+  opticalProfile: AircraftOpticalProfile;
 }) {
   const [tab, setTab] = useState<DrcDrawerTab>(initialTab);
 
@@ -158,18 +173,24 @@ export function DrcSettingsDrawer({
       </HStack>
 
       {/* 分组切换胶囊 */}
-      <HStack width="100%" padding={2} gap={1.5} className="border-b border-white/10">
+      <HStack width="100%" padding={2} gap={1} className="border-b border-white/10">
         <Button
           size="sm"
           variant={tab === "flight" ? "primary" : "ghost"}
-          label="链路与飞控"
+          label="飞控"
           onClick={() => setTab("flight")}
         />
         <Button
           size="sm"
           variant={tab === "payload" ? "primary" : "ghost"}
-          label="图传与负载"
+          label="负载"
           onClick={() => setTab("payload")}
+        />
+        <Button
+          size="sm"
+          variant={tab === "fusion" ? "primary" : "ghost"}
+          label="三维融合"
+          onClick={() => setTab("fusion")}
         />
         <Button
           size="sm"
@@ -396,6 +417,223 @@ export function DrcSettingsDrawer({
               </Grid>
             </VStack>
           </>
+        )}
+
+        {tab === "fusion" && (
+          <VStack gap={3} width="100%">
+            <VStack gap={2} width="100%">
+              <HStack justify="between" align="center" width="100%">
+                <HStack align="center" gap={1.5}>
+                  <Icon icon={Globe2} size="sm" color="accent" />
+                  <Text type="supporting" color="secondary" weight="semibold">
+                    Cesium Ion 数据源
+                  </Text>
+                </HStack>
+                <Badge variant="neutral" label={opticalProfile.label} />
+              </HStack>
+
+              <TextInput
+                size="sm"
+                label="Ion Access Token"
+                value={fusionConfig.ionToken}
+                onChange={(val) => onUpdateFusionConfig({ ionToken: val })}
+                placeholder="eyJhbGciOiJIUzI1NiIs..."
+              />
+
+              <TextInput
+                size="sm"
+                label="自有 3D Tiles 资产 ID（可选）"
+                value={fusionConfig.customTilesetAssetId}
+                onChange={(val) => onUpdateFusionConfig({ customTilesetAssetId: val })}
+                placeholder="例如：2275207（倾斜摄影模型）"
+              />
+
+              <HStack justify="between" align="center" width="100%">
+                <Text type="supporting">Cesium 全球地形</Text>
+                <Switch
+                  label="启用全球地形"
+                  isLabelHidden
+                  value={fusionConfig.enableTerrain}
+                  onChange={(v) => onUpdateFusionConfig({ enableTerrain: v })}
+                />
+              </HStack>
+
+              <HStack justify="between" align="center" width="100%">
+                <Text type="supporting">OSM 3D 建筑</Text>
+                <Switch
+                  label="启用 OSM 建筑"
+                  isLabelHidden
+                  value={fusionConfig.enableOsmBuildings}
+                  onChange={(v) => onUpdateFusionConfig({ enableOsmBuildings: v })}
+                />
+              </HStack>
+            </VStack>
+
+            <Divider />
+
+            <VStack gap={2} width="100%">
+              <Text type="supporting" color="secondary" weight="semibold">
+                视频投影图层
+              </Text>
+
+              <HStack justify="between" align="center" width="100%">
+                <Text type="supporting">视频实时投影叠加</Text>
+                <Switch
+                  label="视频投影"
+                  isLabelHidden
+                  value={fusionConfig.projectionEnabled}
+                  onChange={(v) => onUpdateFusionConfig({ projectionEnabled: v })}
+                />
+              </HStack>
+
+              <HStack justify="between" align="center" width="100%">
+                <Text type="supporting">视锥射线与足迹边框</Text>
+                <Switch
+                  label="视锥边框"
+                  isLabelHidden
+                  value={fusionConfig.showFrustum}
+                  onChange={(v) => onUpdateFusionConfig({ showFrustum: v })}
+                />
+              </HStack>
+
+              <HStack justify="between" align="center" width="100%">
+                <Text type="supporting">三维历史航迹</Text>
+                <Switch
+                  label="三维航迹"
+                  isLabelHidden
+                  value={fusionConfig.showTrail}
+                  onChange={(v) => onUpdateFusionConfig({ showTrail: v })}
+                />
+              </HStack>
+
+              <HStack justify="between" align="center" width="100%">
+                <Text type="supporting">建筑/山体背面遮挡剔除</Text>
+                <Switch
+                  label="背面遮挡剔除"
+                  isLabelHidden
+                  value={fusionConfig.cullBackface}
+                  onChange={(v) => onUpdateFusionConfig({ cullBackface: v })}
+                />
+              </HStack>
+
+              <Slider
+                label="视频叠加透明度"
+                value={Math.round(fusionConfig.opacity * 100)}
+                min={10}
+                max={100}
+                step={5}
+                valueDisplay="text"
+                formatValue={(v) => `${v}%`}
+                onChange={(val: number) => {
+                  onUpdateFusionConfig({ opacity: val / 100 });
+                }}
+              />
+            </VStack>
+
+            <Divider />
+
+            <VStack gap={2} width="100%">
+              <HStack justify="between" align="center" width="100%">
+                <Text type="supporting" color="secondary" weight="semibold">
+                  时延与姿态校准
+                </Text>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon={<Icon icon={RotateCcw} size="xsm" />}
+                  label="重置"
+                  onClick={() =>
+                    onUpdateFusionConfig({
+                      videoDelayMs: DEFAULT_CESIUM_FUSION_CONFIG.videoDelayMs,
+                      heightOffsetM: 0,
+                      yawOffsetDeg: 0,
+                      pitchOffsetDeg: 0,
+                      rollOffsetDeg: 0,
+                      fovScale: 1,
+                    })
+                  }
+                />
+              </HStack>
+
+              <Slider
+                label="图传时延补偿"
+                value={fusionConfig.videoDelayMs}
+                min={0}
+                max={1000}
+                step={25}
+                valueDisplay="text"
+                formatValue={(v) => `${v} ms`}
+                onChange={(val: number) => {
+                  onUpdateFusionConfig({ videoDelayMs: val });
+                }}
+              />
+
+              <Slider
+                label="高度基准偏移"
+                value={fusionConfig.heightOffsetM}
+                min={-100}
+                max={100}
+                step={1}
+                valueDisplay="text"
+                formatValue={(v) => `${v > 0 ? "+" : ""}${v} m`}
+                onChange={(val: number) => {
+                  onUpdateFusionConfig({ heightOffsetM: val });
+                }}
+              />
+
+              <Slider
+                label="偏航角微调 (Yaw)"
+                value={fusionConfig.yawOffsetDeg}
+                min={-15}
+                max={15}
+                step={0.5}
+                valueDisplay="text"
+                formatValue={(v) => `${v > 0 ? "+" : ""}${v.toFixed(1)}°`}
+                onChange={(val: number) => {
+                  onUpdateFusionConfig({ yawOffsetDeg: val });
+                }}
+              />
+
+              <Slider
+                label="俯仰角微调 (Pitch)"
+                value={fusionConfig.pitchOffsetDeg}
+                min={-15}
+                max={15}
+                step={0.5}
+                valueDisplay="text"
+                formatValue={(v) => `${v > 0 ? "+" : ""}${v.toFixed(1)}°`}
+                onChange={(val: number) => {
+                  onUpdateFusionConfig({ pitchOffsetDeg: val });
+                }}
+              />
+
+              <Slider
+                label="横滚角微调 (Roll)"
+                value={fusionConfig.rollOffsetDeg}
+                min={-10}
+                max={10}
+                step={0.5}
+                valueDisplay="text"
+                formatValue={(v) => `${v > 0 ? "+" : ""}${v.toFixed(1)}°`}
+                onChange={(val: number) => {
+                  onUpdateFusionConfig({ rollOffsetDeg: val });
+                }}
+              />
+
+              <Slider
+                label="视场角缩放 (FOV)"
+                value={Math.round(fusionConfig.fovScale * 100)}
+                min={80}
+                max={120}
+                step={1}
+                valueDisplay="text"
+                formatValue={(v) => `${(v / 100).toFixed(2)}×`}
+                onChange={(val: number) => {
+                  onUpdateFusionConfig({ fovScale: val / 100 });
+                }}
+              />
+            </VStack>
+          </VStack>
         )}
 
         {tab === "logs" && (

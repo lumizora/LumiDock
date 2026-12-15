@@ -37,6 +37,8 @@ interface DrcVideoStageProps {
   onScreenDrag?: (pitchSpeed: number, yawSpeed: number) => void;
   onWheelZoom?: (direction: 1 | -1) => void;
   onVideoDimensions?: (width: number, height: number) => void;
+  /** 将底层 live HTMLVideoElement 暴露给三维视频融合层，避免切换视图时断流重连 */
+  onVideoElementChange?: (video: HTMLVideoElement | null) => void;
   onOpenStreamConfig: () => void;
   onStateChange?: (state: StreamConnectionState, resolution: string | null, error?: string) => void;
 }
@@ -87,6 +89,7 @@ export function DrcVideoStage({
   onScreenDrag,
   onWheelZoom,
   onVideoDimensions,
+  onVideoElementChange,
   onOpenStreamConfig,
   onStateChange,
 }: DrcVideoStageProps) {
@@ -99,7 +102,16 @@ export function DrcVideoStage({
   onWheelZoomRef.current = onWheelZoom;
   const onVideoDimensionsRef = useRef(onVideoDimensions);
   onVideoDimensionsRef.current = onVideoDimensions;
+  const onVideoElementChangeRef = useRef(onVideoElementChange);
+  onVideoElementChangeRef.current = onVideoElementChange;
   const lastDimsKeyRef = useRef("");
+
+  useEffect(() => {
+    onVideoElementChangeRef.current?.(videoRef.current);
+    return () => {
+      onVideoElementChangeRef.current?.(null);
+    };
+  }, []);
   const aimEnabledRef = useRef(aimEnabled);
   aimEnabledRef.current = aimEnabled;
   const zoomFactorRef = useRef(zoomFactor ?? 1);

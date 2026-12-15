@@ -216,6 +216,18 @@ export interface MonitoredAircraft extends M4dM4tdProperties {
   gimbal_pitch: number | null;
   gimbal_roll: number | null;
   gimbal_yaw: number | null;
+  /** 可见光实时变焦倍率（由负载 OSD 或 cameras[] 上报） */
+  zoom_factor: number | null;
+  /** 红外实时变焦倍率 */
+  ir_zoom_factor: number | null;
+  /** 激光测距目标纬度（M4D/M4TD/M5TD） */
+  measure_target_latitude: number | null;
+  /** 激光测距目标经度 */
+  measure_target_longitude: number | null;
+  /** 激光测距目标海拔/椭球高（米） */
+  measure_target_altitude: number | null;
+  /** 激光测距斜距（米） */
+  measure_target_distance: number | null;
   storage: DeviceStorage | null;
   lastReport: number;
 }
@@ -290,6 +302,12 @@ export function createDefaultMonitoredAircraft(sn: string): MonitoredAircraft {
     gimbal_pitch: null,
     gimbal_roll: null,
     gimbal_yaw: null,
+    zoom_factor: null,
+    ir_zoom_factor: null,
+    measure_target_latitude: null,
+    measure_target_longitude: null,
+    measure_target_altitude: null,
+    measure_target_distance: null,
     storage: null,
     lastReport: 0,
   };
