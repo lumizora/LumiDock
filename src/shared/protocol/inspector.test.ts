@@ -4,6 +4,7 @@ import {
   computeJsonDiff,
   findPreviousComparablePacket,
   lookupErrorCode,
+  lookupErrorSolution,
   parseJsonlSession,
   serializeJsonlLine,
 } from "./inspector";
@@ -31,9 +32,18 @@ function makePacket(
 }
 
 describe("lookupErrorCode", () => {
-  it("translates official DJI Cloud API error codes from generated dictionary", () => {
+  it("translates official and supplementary DJI Cloud API error codes & troubleshooting hints", () => {
     expect(lookupErrorCode(0)).toBe("成功");
     expect(lookupErrorCode(316009)).toContain("电量低于30%");
+    // 补充错误码（单码 + 区间展开码 + 排查建议）
+    expect(lookupErrorCode(314023)).toContain("gps");
+    expect(lookupErrorCode(322538)).toContain("起桨");
+    expect(lookupErrorCode(321532)).toContain("进离场航线");
+    expect(lookupErrorCode(324043)).toContain("证书");
+    expect(lookupErrorCode(316107)).toContain("4k");
+    expect(lookupErrorSolution(0)).toBeNull();
+    expect(lookupErrorSolution(312502)).toContain("防回滚");
+    expect(lookupErrorSolution(514301)).toContain("心跳");
     expect(lookupErrorCode(399999)).toContain("设备端错误码");
     expect(lookupErrorCode(499999)).toContain("DJI Pilot 2");
   });

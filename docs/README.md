@@ -54,3 +54,4 @@
 - [Cloud API 公共错误码表 (`error-code.md`)](./reference/error-code.md)
 - [HMS 功能说明 (`hms-feature.md`)](./reference/hms-feature.md)
 - [官方 HMS 告警文案 JSON 字典 (`hms.json`)](./reference/hms.json)
+- [DJI Cloud API 错误码补充与排查建议 (`error-code-extra.md`)](./reference/error-code-extra.md)

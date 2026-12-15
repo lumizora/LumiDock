@@ -12,7 +12,7 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
-import { lookupErrorCode, type PacketFull } from "@shared/protocol";
+import { lookupErrorCode, lookupErrorSolution, type PacketFull } from "@shared/protocol";
 import { ArrowDownLeft, ArrowUpRight, CheckCircle2, Clock, Terminal } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { SentCommandRecord } from "./CommandWorkbenchCard";
@@ -548,9 +548,16 @@ export const CommandResponseCard = ({
                   {lifecycle.phase === "error" &&
                     lifecycle.resultCode != null &&
                     lifecycle.resultCode !== 0 && (
-                      <Text type="supporting" color="primary" weight="medium">
-                        {lookupErrorCode(lifecycle.resultCode)}
-                      </Text>
+                      <VStack gap={0.5}>
+                        <Text type="supporting" color="primary" weight="medium">
+                          {lookupErrorCode(lifecycle.resultCode)}
+                        </Text>
+                        {lookupErrorSolution(lifecycle.resultCode) && (
+                          <Text type="supporting" color="secondary">
+                            排查建议：{lookupErrorSolution(lifecycle.resultCode)}
+                          </Text>
+                        )}
+                      </VStack>
                     )}
 
                   {(activeSent.isAsync || lifecycle.percent != null) && (

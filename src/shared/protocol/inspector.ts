@@ -1,4 +1,4 @@
-import { DJI_ERROR_CODES } from "./generated-error-codes";
+import { DJI_ERROR_CODES, DJI_ERROR_SOLUTIONS } from "./generated-error-codes";
 import type { PacketEntry } from "./types";
 
 /** 查询 DJI Cloud API 返回码官方中文释义。 */
@@ -14,6 +14,12 @@ export function lookupErrorCode(code: number): string {
     return `DJI Pilot 2 错误码 (${code})`;
   }
   return `未知错误码 (${code})`;
+}
+
+/** 查询 DJI Cloud API 错误码对应的现场排查建议（若存在）。 */
+export function lookupErrorSolution(code: number): string | null {
+  if (code === 0) return null;
+  return DJI_ERROR_SOLUTIONS[code] ?? null;
 }
 
 export type TransactionDirection = "cloud-to-device" | "device-to-cloud" | "event-only";

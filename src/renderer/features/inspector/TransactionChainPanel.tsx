@@ -11,7 +11,7 @@ import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/Segme
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
-import type { PacketFull, RpcTransactionSummary } from "@shared/protocol";
+import { lookupErrorSolution, type PacketFull, type RpcTransactionSummary } from "@shared/protocol";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowLeftRight, Clock, Link2 } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
@@ -302,9 +302,16 @@ export const TransactionChainPanel = ({
                       {selectedTx.bid ? ` · bid: ${selectedTx.bid}` : ""}
                     </Text>
                     {selectedTx.errorText && selectedTx.result != null && (
-                      <Text type="supporting" color="primary" weight="medium">
-                        返回码说明：{selectedTx.errorText}
-                      </Text>
+                      <VStack gap={0.5}>
+                        <Text type="supporting" color="primary" weight="medium">
+                          返回码说明：{selectedTx.errorText}
+                        </Text>
+                        {lookupErrorSolution(selectedTx.result) && (
+                          <Text type="supporting" color="secondary">
+                            排查建议：{lookupErrorSolution(selectedTx.result)}
+                          </Text>
+                        )}
+                      </VStack>
                     )}
                   </VStack>
                 </Card>
