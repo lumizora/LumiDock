@@ -16,6 +16,7 @@ type RawStoreSchema = {
   dockGenerations: Record<string, DockGeneration>;
   workMode: WorkMode;
   themeMode: ThemeMode;
+  inspectorAutoTail: boolean;
 };
 
 const DEFAULT_STATE: RawStoreSchema = {
@@ -25,6 +26,7 @@ const DEFAULT_STATE: RawStoreSchema = {
   dockGenerations: {},
   workMode: "observer",
   themeMode: "light",
+  inspectorAutoTail: true,
 };
 
 const store = new Store<RawStoreSchema>({
@@ -72,6 +74,7 @@ export function loadPersistedState(): PersistedAppState {
     dockGenerations: store.get("dockGenerations") ?? {},
     workMode: store.get("workMode") ?? "observer",
     themeMode: store.get("themeMode") ?? "light",
+    inspectorAutoTail: store.get("inspectorAutoTail") ?? true,
   };
 }
 
@@ -103,6 +106,10 @@ export function saveWorkMode(mode: WorkMode): void {
 
 export function saveThemeMode(mode: ThemeMode): void {
   store.set("themeMode", mode);
+}
+
+export function saveInspectorAutoTail(autoTail: boolean): void {
+  store.set("inspectorAutoTail", autoTail);
 }
 
 export function getWorkMode(): WorkMode {

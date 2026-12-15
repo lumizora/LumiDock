@@ -613,7 +613,6 @@ export const DrcStationView = () => {
               <HStack align="center" gap={0.5}>
                 <IconButton
                   label="最小化"
-                  tooltip="最小化"
                   variant="ghost"
                   size="sm"
                   icon={<Icon icon={Minus} size="sm" />}
@@ -621,7 +620,6 @@ export const DrcStationView = () => {
                 />
                 <IconButton
                   label="最大化"
-                  tooltip="最大化"
                   variant="ghost"
                   size="sm"
                   icon={<Icon icon={Square} size="xsm" />}
@@ -629,7 +627,6 @@ export const DrcStationView = () => {
                 />
                 <IconButton
                   label="关闭"
-                  tooltip="关闭"
                   variant="ghost"
                   size="sm"
                   icon={<Icon icon={X} size="sm" />}

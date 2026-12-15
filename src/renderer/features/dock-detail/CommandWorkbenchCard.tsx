@@ -9,33 +9,44 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { NumberInput } from "@astryxdesign/core/NumberInput";
-import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Selector } from "@astryxdesign/core/Selector";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
+import { Switch } from "@astryxdesign/core/Switch";
 import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import type { MqttStatusEvent, OperationResult, WorkMode } from "@shared/ipc";
 import {
   buildCommandPayload,
+  COMMAND_DESCRIPTIONS,
   DOCK_PROFILES,
   type DockCommandDef,
   getCommandDangerLevel,
+  isAsyncCommand,
   type MonitoredDock,
 } from "@shared/protocol";
 import { Lock, RefreshCw, Send, ShieldAlert } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+
+export interface SentCommandRecord {
+  tid: string;
+  bid: string;
+  method: string;
+  label: string;
+  isAsync: boolean;
+  topic: string;
+  sentAt: number;
+  requestPayload: string;
+}
 
 interface CommandWorkbenchCardProps {
   dock: MonitoredDock;
   status: MqttStatusEvent;
   workMode: WorkMode;
   onPublish: (topic: string, payload: string) => Promise<OperationResult>;
-  onPayloadChange: (payload: string) => void;
+  onCommandSent: (record: SentCommandRecord) => void;
   onUnlockActiveMode: () => void;
 }
-
-type CommandEditorMode = "form" | "json";
 
 function initialFieldValues(
   cmd: DockCommandDef,
@@ -59,7 +70,7 @@ export const CommandWorkbenchCard = ({
   status,
   workMode,
   onPublish,
-  onPayloadChange,
+  onCommandSent,
   onUnlockActiveMode,
 }: CommandWorkbenchCardProps) => {
   const profile = dock.generation ? DOCK_PROFILES[dock.generation] : null;
@@ -67,9 +78,9 @@ export const CommandWorkbenchCard = ({
 
   const [selectedMethod, setSelectedMethod] = useState<string>(commands[0]?.method ?? "cover_open");
   const [fieldValues, setFieldValues] = useState<Record<string, string | number>>({});
-  const [editorMode, setEditorMode] = useState<CommandEditorMode>("form");
+  const [customJsonMode, setCustomJsonMode] = useState(false);
   const [payload, setPayload] = useState<string>("");
-  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [errorText, setErrorText] = useState<string | null>(null);
   const [dangerDialogOpen, setDangerDialogOpen] = useState(false);
   const [confirmSnInput, setConfirmSnInput] = useState("");
 
@@ -82,7 +93,6 @@ export const CommandWorkbenchCard = ({
     if (!activeCommand) {
       setFieldValues({});
       setPayload("");
-      onPayloadChange("");
       return;
     }
     const nextVals = initialFieldValues(activeCommand, {
@@ -96,68 +106,95 @@ export const CommandWorkbenchCard = ({
     });
     setFieldValues(nextVals);
     setPayload(nextPayload);
-    onPayloadChange(nextPayload);
-  }, [activeCommand, dock.gatewaySn, dock.relaySn, dock.sn, onPayloadChange]);
+  }, [activeCommand, dock.gatewaySn, dock.relaySn, dock.sn]);
 
   const updateFieldValue = (key: string, value: string | number) => {
     if (!activeCommand) return;
     const nextVals = { ...fieldValues, [key]: value };
-    const nextPayload = buildCommandPayload(activeCommand, nextVals, {
-      dockSn: dock.sn,
-      gatewaySn: dock.gatewaySn,
-      relaySn: dock.relaySn,
-    });
     setFieldValues(nextVals);
-    setPayload(nextPayload);
-    onPayloadChange(nextPayload);
+    setPayload(
+      buildCommandPayload(activeCommand, nextVals, {
+        dockSn: dock.sn,
+        gatewaySn: dock.gatewaySn,
+        relaySn: dock.relaySn,
+      }),
+    );
   };
 
   const regeneratePayloadTid = () => {
     if (!activeCommand) return;
-    const nextPayload = buildCommandPayload(activeCommand, fieldValues, {
-      dockSn: dock.sn,
-      gatewaySn: dock.gatewaySn,
-      relaySn: dock.relaySn,
-    });
-    setPayload(nextPayload);
-    onPayloadChange(nextPayload);
+    setPayload(
+      buildCommandPayload(activeCommand, fieldValues, {
+        dockSn: dock.sn,
+        gatewaySn: dock.gatewaySn,
+        relaySn: dock.relaySn,
+      }),
+    );
   };
 
   const topic = `thing/product/${dock.gatewaySn}/services`;
   const connected = status.state === "connected";
   const isObserver = workMode === "observer";
   const dangerLevel = activeCommand ? getCommandDangerLevel(activeCommand.method) : "safe";
+  const isAsync = activeCommand ? isAsyncCommand(activeCommand.method) : false;
   const snSuffix = dock.sn.slice(-4).toUpperCase();
+  const commandDesc = activeCommand
+    ? (COMMAND_DESCRIPTIONS[activeCommand.method] ??
+      `向目标设备下发 ${activeCommand.label}（${activeCommand.method}）控制指令。`)
+    : "";
 
   const commandOptions = useMemo(
     () =>
-      commands.map((cmd) => ({
-        value: cmd.method,
-        label: `${cmd.label} (${cmd.method})`,
-        description: `${cmd.category}${cmd.fields.length > 0 ? ` · ${cmd.fields.length} 个参数` : " · 无参数"}`,
-      })),
+      commands.map((cmd) => {
+        const asyncTag = isAsyncCommand(cmd.method) ? "异步过程" : "即时指令";
+        const paramTag = cmd.fields.length > 0 ? `${cmd.fields.length} 个参数` : "无参数";
+        return {
+          value: cmd.method,
+          label: `${cmd.label} (${cmd.method})`,
+          description: `${cmd.category} · ${asyncTag} · ${paramTag}`,
+        };
+      }),
     [commands],
   );
 
   const executePublish = async () => {
+    setErrorText(null);
+    let parsed: Record<string, unknown>;
     try {
-      JSON.parse(payload);
+      const val = JSON.parse(payload);
+      if (!val || typeof val !== "object" || Array.isArray(val)) {
+        throw new Error("Payload 必须为 JSON 对象");
+      }
+      parsed = val as Record<string, unknown>;
     } catch (err) {
-      setFeedback({
-        ok: false,
-        text: `JSON 格式错误：${err instanceof Error ? err.message : String(err)}`,
-      });
+      setErrorText(`JSON 格式错误：${err instanceof Error ? err.message : String(err)}`);
       return;
     }
+
     const res = await onPublish(topic, payload);
-    if (res.ok) {
-      setFeedback({
-        ok: true,
-        text: `已下发至 ${topic}（${profile?.shortName ?? ""}）`,
-      });
-    } else {
-      setFeedback({ ok: false, text: res.error ?? "发送失败" });
+    if (!res.ok) {
+      setErrorText(res.error ?? "发送失败");
+      return;
     }
+
+    const sentTid = typeof parsed.tid === "string" ? parsed.tid : `tid_${Date.now().toString(36)}`;
+    const sentBid = typeof parsed.bid === "string" ? parsed.bid : `bid_${Date.now().toString(36)}`;
+    const sentMethod =
+      typeof parsed.method === "string" ? parsed.method : (activeCommand?.method ?? "unknown");
+
+    onCommandSent({
+      tid: sentTid,
+      bid: sentBid,
+      method: sentMethod,
+      label: activeCommand?.label ?? sentMethod,
+      isAsync: isAsyncCommand(sentMethod),
+      topic,
+      sentAt: Date.now(),
+      requestPayload: payload,
+    });
+
+    // 发送成功后自动生成新 tid，避免连续发送同指令导致 tid 冲突
+    regeneratePayloadTid();
   };
 
   const handleSendClick = () => {
@@ -177,29 +214,29 @@ export const CommandWorkbenchCard = ({
             <HStack justify="between" align="center" wrap="wrap" gap={2}>
               <HStack align="center" gap={2}>
                 <Icon icon={Send} size="sm" color="accent" />
-                <Heading level={5}>DJI 指令下发</Heading>
-                {profile && <Badge variant="info" label={`${profile.shortName} 协议`} />}
-                {dangerLevel === "danger" && <Badge variant="error" label="高危指令" />}
+                <Heading level={5}>指令下发</Heading>
+                {profile && <Badge variant="info" label={profile.shortName} />}
+                {dangerLevel === "danger" && <Badge variant="error" label="高危" />}
               </HStack>
-              <HStack align="center" gap={1.5}>
-                <SegmentedControl
-                  size="sm"
-                  label="编辑视图"
-                  value={editorMode}
-                  onChange={(v) => setEditorMode(v as CommandEditorMode)}
-                >
-                  <SegmentedControlItem value="form" label="参数表单" />
-                  <SegmentedControlItem value="json" label="JSON" />
-                </SegmentedControl>
-                <IconButton
-                  label="刷新 tid"
-                  tooltip="重新生成 tid 与 timestamp"
-                  variant="ghost"
+
+              <HStack align="center" gap={2}>
+                <Switch
+                  label="自定义 JSON"
                   size="sm"
                   isDisabled={!profile}
-                  icon={<Icon icon={RefreshCw} size="xsm" />}
-                  onClick={regeneratePayloadTid}
+                  value={customJsonMode}
+                  onChange={setCustomJsonMode}
                 />
+                {customJsonMode && (
+                  <IconButton
+                    label="刷新 tid"
+                    variant="ghost"
+                    size="sm"
+                    isDisabled={!profile}
+                    icon={<Icon icon={RefreshCw} size="xsm" />}
+                    onClick={regeneratePayloadTid}
+                  />
+                )}
               </HStack>
             </HStack>
             <Divider />
@@ -207,11 +244,11 @@ export const CommandWorkbenchCard = ({
             {isObserver && (
               <Banner
                 status="info"
-                title="当前处于只读观测模式（Safe Observer）"
-                description="顶部安全锁已开启，主进程会拦截所有下行报文发布，防止误影响真机或线上业务。"
+                title="当前处于只读观测模式"
+                description="顶部安全锁已开启，当前禁止发送任何下行指令，防止误影响真机或线上业务。"
                 endContent={
                   <Button
-                    label="切换为主动调试"
+                    label="解锁调试"
                     variant="secondary"
                     size="sm"
                     icon={<Icon icon={Lock} size="xsm" />}
@@ -225,12 +262,12 @@ export const CommandWorkbenchCard = ({
               <Banner
                 status="warning"
                 title="尚未识别机场机型（仅支持 Dock 2 / Dock 3 / Dock 4）"
-                description="不同代际机场的指令集、网关 Topic 与参数结构存在差异（如 Dock 4 需经 O4 地面站转发并携带 device_sn）。请在顶部手动选择当前机场机型后再下发指令。"
+                description="请在顶部指定当前机场机型后再下发指令。"
               />
             ) : (
               <>
                 <Selector
-                  label={`选择 ${profile.shortName} 服务指令 (${commands.length} 项)`}
+                  label={`选择指令（${commands.length} 项）`}
                   size="sm"
                   variant="secondary"
                   width="100%"
@@ -239,14 +276,55 @@ export const CommandWorkbenchCard = ({
                   onChange={(val) => {
                     if (val) {
                       setSelectedMethod(val);
-                      setFeedback(null);
+                      setErrorText(null);
                     }
                   }}
                 />
 
-                {editorMode === "form" ? (
-                  <Card variant="muted" padding={3} elevation="none">
-                    {activeCommand && activeCommand.fields.length > 0 ? (
+                {customJsonMode ? (
+                  <TextArea
+                    label="自定义请求报文 (JSON)"
+                    value={payload}
+                    onChange={setPayload}
+                    rows={isObserver ? 4 : 5}
+                    width="100%"
+                  />
+                ) : (
+                  <VStack gap={3}>
+                    {/* 官方功能说明与路由摘要 */}
+                    <Card variant="muted" padding={3} elevation="none">
+                      <VStack gap={1.5}>
+                        <HStack justify="between" align="center" gap={2}>
+                          <Text weight="semibold">{activeCommand?.label}</Text>
+                          <HStack align="center" gap={1.5}>
+                            <Badge
+                              variant={isAsync ? "info" : "neutral"}
+                              label={isAsync ? "异步过程" : "即时指令"}
+                            />
+                            <Badge
+                              variant={activeCommand?.fields.length ? "info" : "neutral"}
+                              label={
+                                activeCommand?.fields.length
+                                  ? `${activeCommand.fields.length} 个参数`
+                                  : "无额外参数"
+                              }
+                            />
+                          </HStack>
+                        </HStack>
+                        <Text type="supporting" color="secondary">
+                          {commandDesc}
+                        </Text>
+                        {profile.usesExternalGateway && (
+                          <Text type="supporting" color="secondary">
+                            路由：经 O4 地面站 <Text type="code">{dock.gatewaySn}</Text> 转发至机场{" "}
+                            <Text type="code">{dock.sn}</Text>
+                          </Text>
+                        )}
+                      </VStack>
+                    </Card>
+
+                    {/* 仅当指令包含参数时才渲染参数表单 */}
+                    {activeCommand && activeCommand.fields.length > 0 && (
                       <Grid columns={{ minWidth: 180, max: 2 }} gap={2}>
                         {activeCommand.fields.map((field) => {
                           const currentVal = fieldValues[field.key] ?? field.defaultValue;
@@ -298,59 +376,29 @@ export const CommandWorkbenchCard = ({
                           );
                         })}
                       </Grid>
-                    ) : (
-                      <HStack justify="between" align="center">
-                        <Text type="supporting" color="secondary">
-                          该指令无需额外 data 参数，下发时将仅携带 tid / bid / timestamp / method。
-                        </Text>
-                        <Badge variant="neutral" label="无参指令" />
-                      </HStack>
                     )}
-                  </Card>
-                ) : (
-                  <TextArea
-                    label="MQTT Payload Body (JSON)"
-                    value={payload}
-                    onChange={(next) => {
-                      setPayload(next);
-                      onPayloadChange(next);
-                    }}
-                    rows={8}
-                    width="100%"
-                  />
-                )}
-
-                {editorMode === "form" && (
-                  <Text type="supporting" color="secondary">
-                    即将发送：{activeCommand?.method}
-                    {profile.usesExternalGateway
-                      ? ` · 经 O4 地面站 (${dock.gatewaySn}) 转发至机场 (${dock.sn})`
-                      : ` · 直发机场 (${dock.sn})`}
-                  </Text>
+                  </VStack>
                 )}
               </>
             )}
 
-            {feedback && (
+            {errorText && (
               <Banner
-                status={feedback.ok ? "success" : "error"}
-                title={feedback.ok ? "指令已下发" : "下发失败"}
-                description={feedback.text}
+                status="error"
+                title="指令发送失败"
+                description={errorText}
                 isDismissable
-                onDismiss={() => setFeedback(null)}
+                onDismiss={() => setErrorText(null)}
               />
             )}
           </VStack>
 
           <HStack justify="between" align="center" wrap="wrap" gap={2}>
-            <Text type="supporting" color="secondary">
-              Topic:{" "}
-              <Text type="code" color="primary">
-                {topic}
-              </Text>
+            <Text type="code" color="secondary">
+              {topic}
             </Text>
             <Button
-              label={dangerLevel === "danger" ? "高危下发（需确认）" : "发送 MQTT 指令"}
+              label={dangerLevel === "danger" ? "高危下发（需核对）" : "发送指令"}
               variant={dangerLevel === "danger" ? "destructive" : "primary"}
               size="sm"
               isDisabled={!connected || !profile || isObserver}
@@ -379,7 +427,7 @@ export const CommandWorkbenchCard = ({
           <Banner
             status="error"
             title="二次核对机场 SN"
-            description={`请输入目标机场 SN 后四位（${snSuffix}）以确认向 ${topic} 发送此指令。`}
+            description={`请输入目标机场 SN 后四位（${snSuffix}）以确认发送此指令。`}
           />
           <TextInput
             label={`输入 SN 后四位（${snSuffix}）`}

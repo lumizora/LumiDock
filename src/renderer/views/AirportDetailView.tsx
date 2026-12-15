@@ -5,7 +5,6 @@ import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Icon } from "@astryxdesign/core/Icon";
-import { IconButton } from "@astryxdesign/core/IconButton";
 import { Selector } from "@astryxdesign/core/Selector";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
@@ -17,17 +16,20 @@ import {
   MODE_DETAIL_MAP,
   modeBadge,
 } from "@shared/protocol";
-import { ArrowLeft, Pencil, RadioTower, Warehouse } from "lucide-react";
+import { ArrowLeft, RadioTower, Warehouse } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { CommandWorkbenchCard } from "@/features/dock-detail/CommandWorkbenchCard";
+import { CommandResponseCard } from "@/features/dock-detail/CommandResponseCard";
+import {
+  CommandWorkbenchCard,
+  type SentCommandRecord,
+} from "@/features/dock-detail/CommandWorkbenchCard";
 import { DockTelemetryCards } from "@/features/dock-detail/DockTelemetryCards";
-import { PayloadInspectorCard } from "@/features/dock-detail/PayloadInspectorCard";
+import { useThrottledValue } from "@/hooks/useThrottledValue";
 import { useCloudStore } from "@/stores/cloudStore";
 import { useDeviceStore } from "@/stores/deviceStore";
-import { usePacketStore } from "@/stores/packetStore";
-
-const EMPTY_PACKETS: never[] = [];
+import { EMPTY_PACKET_STATS, usePacketStore } from "@/stores/packetStore";
+import { OFFLINE_REPLAY_CLOUD_ID } from "@/stores/replayStore";
 
 function formatTime(ts: number): string {
   if (!ts) return "--";
@@ -40,28 +42,38 @@ export const AirportDetailView = () => {
   const navigate = useNavigate();
 
   const activeCloudId = useCloudStore((s) => s.activeCloudId);
+  const effectiveCloudId = activeCloudId ?? OFFLINE_REPLAY_CLOUD_ID;
   const status = useCloudStore((s) => s.mqttStatus);
   const workMode = useCloudStore((s) => s.workMode);
   const setWorkMode = useCloudStore((s) => s.setWorkMode);
   const publishCommand = useCloudStore((s) => s.publishCommand);
 
-  const dock = useDeviceStore((s) =>
-    activeCloudId ? (s.docksByCloud[activeCloudId]?.[sn] ?? null) : null,
-  );
+  const dock = useDeviceStore((s) => s.docksByCloud[effectiveCloudId]?.[sn] ?? null);
   const renameDock = useDeviceStore((s) => s.renameDock);
   const setDockGeneration = useDeviceStore((s) => s.setDockGeneration);
 
-  const packets = usePacketStore((s) =>
-    activeCloudId ? (s.packetsByCloud[activeCloudId] ?? EMPTY_PACKETS) : EMPTY_PACKETS,
-  );
+  const rawStats = usePacketStore((s) => s.statsByCloud[effectiveCloudId] ?? EMPTY_PACKET_STATS);
+  const stats = useThrottledValue(rawStats, 300);
 
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState(dock?.name ?? sn);
-  const [activeCommandPayload, setActiveCommandPayload] = useState("");
+  const [sentHistory, setSentHistory] = useState<SentCommandRecord[]>([]);
+  const [activeSentTid, setActiveSentTid] = useState<string | null>(null);
 
   useEffect(() => {
-    if (dock) setNameInput(dock.name);
-  }, [dock?.name, dock]);
+    void sn;
+    setEditingName(false);
+    setSentHistory([]);
+    setActiveSentTid(null);
+  }, [sn]);
+
+  const dockName = dock?.name;
+  useEffect(() => {
+    // 仅在非编辑态同步最新名称，避免每秒 OSD 刷新打断正在输入的名称
+    if (!editingName && dockName) {
+      setNameInput(dockName);
+    }
+  }, [dockName, editingName]);
 
   if (!dock) {
     return (
@@ -91,6 +103,11 @@ export const AirportDetailView = () => {
   const modeVariant = profileMode?.variant ?? fallbackMode.variant;
   const modeDetailText =
     profileMode?.detail ?? MODE_DETAIL_MAP[dock.mode_code] ?? `UNKNOWN (${dock.mode_code})`;
+
+  const startEditingName = () => {
+    setNameInput(dock.name);
+    setEditingName(true);
+  };
 
   const commitName = () => {
     const trimmed = nameInput.trim();
@@ -130,11 +147,12 @@ export const AirportDetailView = () => {
                 isLabelHidden
                 size="sm"
                 width={200}
+                hasAutoFocus
                 value={nameInput}
                 onChange={setNameInput}
                 onBlur={commitName}
+                onEnter={commitName}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") commitName();
                   if (e.key === "Escape") {
                     setNameInput(dock.name);
                     setEditingName(false);
@@ -142,17 +160,14 @@ export const AirportDetailView = () => {
                 }}
               />
             ) : (
-              <HStack align="center" gap={1}>
+              <Button
+                label={`修改机场名称：${dock.name}`}
+                variant="ghost"
+                size="sm"
+                onClick={startEditingName}
+              >
                 <Heading level={4}>{dock.name}</Heading>
-                <IconButton
-                  label="重命名机场"
-                  tooltip="重命名机场"
-                  variant="ghost"
-                  size="sm"
-                  icon={<Icon icon={Pencil} size="xsm" />}
-                  onClick={() => setEditingName(true)}
-                />
-              </HStack>
+              </Button>
             )}
             <Text type="code" color="secondary">
               {dock.sn}
@@ -171,21 +186,23 @@ export const AirportDetailView = () => {
           </HStack>
 
           <HStack align="center" gap={2} wrap="wrap">
-            <Selector
-              label="机型协议"
-              isLabelHidden
-              size="sm"
-              variant="secondary"
-              width={185}
-              placeholder="指定机场 2 / 3 / 4"
-              options={DOCK_GENERATION_OPTIONS}
-              value={dock.generation ?? undefined}
-              onChange={(val) => {
-                if (val === "dock2" || val === "dock3" || val === "dock4") {
-                  setDockGeneration(dock.sn, val as DockGeneration);
-                }
-              }}
-            />
+            {!profile && (
+              <Selector
+                label="机型协议"
+                isLabelHidden
+                size="sm"
+                variant="secondary"
+                width={185}
+                placeholder="手动指定机型"
+                options={DOCK_GENERATION_OPTIONS}
+                value={dock.generation ?? undefined}
+                onChange={(val) => {
+                  if (val === "dock2" || val === "dock3" || val === "dock4") {
+                    setDockGeneration(dock.sn, val as DockGeneration);
+                  }
+                }}
+              />
+            )}
             <Button
               label="指令飞行"
               variant="secondary"
@@ -203,22 +220,29 @@ export const AirportDetailView = () => {
       {/* 上排 3 卡：机场硬件 / 搭载无人机 / 现场气象 */}
       <DockTelemetryCards dock={dock} />
 
-      {/* 下排 2 卡：指令下发工作台 + 实时 Payload Inspector */}
+      {/* 下排 2 卡：单一职责（左：指令请求 Request / 右：本次执行回执 Response） */}
       <Grid columns={{ minWidth: 380, max: 2 }} gap={3} align="stretch">
         <CommandWorkbenchCard
           dock={dock}
           status={status}
           workMode={workMode}
           onPublish={publishCommand}
-          onPayloadChange={setActiveCommandPayload}
+          onCommandSent={(record) => {
+            setSentHistory((prev) => [record, ...prev].slice(0, 20));
+            setActiveSentTid(record.tid);
+          }}
           onUnlockActiveMode={() => {
             void setWorkMode("active");
           }}
         />
-        <PayloadInspectorCard
-          dock={dock}
-          packets={packets}
-          activeCommandPayload={activeCommandPayload}
+        <CommandResponseCard
+          cloudId={effectiveCloudId}
+          dockSn={dock.sn}
+          latestId={stats.latestId}
+          sentHistory={sentHistory}
+          activeSentTid={activeSentTid}
+          onSelectSentTid={setActiveSentTid}
+          onOpenInInspector={() => navigate(`/inspector?sn=${encodeURIComponent(dock.sn)}`)}
         />
       </Grid>
     </VStack>

@@ -1,6 +1,13 @@
+import fs from "node:fs/promises";
 import path from "node:path";
-import { app, BrowserWindow, ipcMain, Menu, session, shell } from "electron";
-import type { OperationResult } from "../shared/ipc";
+import { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } from "electron";
+import {
+  type CaptureFileResult,
+  type CaptureOpenResult,
+  IPC_EVENTS,
+  type MqttMessageEvent,
+  type OperationResult,
+} from "../shared/ipc";
 import {
   cloudConfigSchema,
   mqttPublishArgsSchema,
@@ -11,13 +18,29 @@ import {
   themeModeSchema,
   workModeSchema,
 } from "../shared/ipc-schemas";
+import type {
+  PacketCloudStats,
+  PacketWindowQuery,
+  TransactionWindowQuery,
+} from "../shared/protocol/types";
+import * as captureRecorder from "./mqtt/capture-recorder";
 import * as mqttManager from "./mqtt/mqtt-manager";
 import * as appStore from "./storage/app-store";
+import { PacketDatabase } from "./storage/packet-db";
 
 const RENDERER_URL = process.env.ELECTRON_RENDERER_URL;
 const isDev = !app.isPackaged && Boolean(RENDERER_URL);
 
 let mainWindow: BrowserWindow | null = null;
+let packetDb: PacketDatabase | null = null;
+
+function broadcastPacketStats(stats: PacketCloudStats): void {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) {
+      win.webContents.send(IPC_EVENTS.packetStats, stats);
+    }
+  }
+}
 
 // 全局未捕获异常保护，避免主进程静默崩溃
 process.on("uncaughtException", (error) => {
@@ -244,6 +267,139 @@ const registerIpc = () => {
       appStore.saveThemeMode(mode);
     }),
   );
+  ipcMain.handle("storage:setInspectorAutoTail", (_event, rawValue: unknown) =>
+    toResult(() => {
+      appStore.saveInspectorAutoTail(Boolean(rawValue));
+    }),
+  );
+
+  // --- Main-process SQLite WAL Packet Engine ---
+  ipcMain.handle("packets:getStats", (_event, cloudId: string) => {
+    if (!packetDb) return { cloudId, totalCount: 0, rpcCount: 0, latestId: 0 };
+    return packetDb.getCloudStats(cloudId);
+  });
+  ipcMain.handle("packets:queryWindow", (_event, query: PacketWindowQuery) => {
+    if (!packetDb) return { totalCount: 0, offset: 0, items: [] };
+    return packetDb.queryPacketsWindow(query);
+  });
+  ipcMain.handle("packets:getDetail", (_event, id: number) => {
+    if (!packetDb) return { packet: null, prevComparable: null };
+    return packetDb.getPacketDetail(id);
+  });
+  ipcMain.handle("packets:queryTransactions", (_event, query: TransactionWindowQuery) => {
+    if (!packetDb) return { totalCount: 0, offset: 0, items: [] };
+    return packetDb.queryTransactionsWindow(query);
+  });
+  ipcMain.handle("packets:getTransactionSteps", (_event, cloudId: string, txKey: string) => {
+    if (!packetDb) return [];
+    return packetDb.getTransactionSteps(cloudId, txKey);
+  });
+  ipcMain.handle("packets:getCommandSteps", (_event, cloudId: string, tid: string, bid: string) => {
+    if (!packetDb) return [];
+    return packetDb.getCommandExecutionSteps(cloudId, tid, bid);
+  });
+  ipcMain.handle("packets:clear", (_event, cloudId: string) => {
+    if (!packetDb) return { cloudId, totalCount: 0, rpcCount: 0, latestId: 0 };
+    return packetDb.clearCloud(cloudId);
+  });
+  ipcMain.handle("packets:setPaused", (_event, paused: boolean) =>
+    toResult(() => {
+      packetDb?.setPaused(Boolean(paused));
+    }),
+  );
+  ipcMain.handle("packets:ingestReplay", (_event, events: MqttMessageEvent[]) => {
+    if (!packetDb || !Array.isArray(events)) return null;
+    return packetDb.ingestImmediate(events);
+  });
+  ipcMain.handle(
+    "packets:exportJsonl",
+    async (event, cloudId: string): Promise<CaptureFileResult> => {
+      if (!packetDb) return { ok: false, error: "抓包引擎尚未初始化" };
+      const win = BrowserWindow.fromWebContents(event.sender);
+      const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+      const dialogOpts: Electron.SaveDialogOptions = {
+        title: "导出全部抓包记录 (.jsonl)",
+        defaultPath: `lumi-sqlite-export-${stamp}.jsonl`,
+        filters: [{ name: "JSON Lines", extensions: ["jsonl"] }],
+      };
+      const res = win
+        ? await dialog.showSaveDialog(win, dialogOpts)
+        : await dialog.showSaveDialog(dialogOpts);
+      if (res.canceled || !res.filePath) {
+        return { ok: false, error: "已取消导出" };
+      }
+      const count = await packetDb.exportCloudToJsonl(cloudId, res.filePath);
+      return { ok: true, filePath: res.filePath, count };
+    },
+  );
+
+  // --- Streaming JSONL Capture & Import/Export ---
+  ipcMain.handle("capture:start", async (event): Promise<CaptureFileResult> => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+    const dialogOpts: Electron.SaveDialogOptions = {
+      title: "选择抓包流式录制文件 (.jsonl)",
+      defaultPath: `lumi-capture-${stamp}.jsonl`,
+      filters: [{ name: "JSON Lines", extensions: ["jsonl"] }],
+    };
+    const res = win
+      ? await dialog.showSaveDialog(win, dialogOpts)
+      : await dialog.showSaveDialog(dialogOpts);
+    if (res.canceled || !res.filePath) {
+      return { ok: false, error: "已取消录制" };
+    }
+    captureRecorder.startCapture(res.filePath);
+    return { ok: true, filePath: res.filePath, count: 0 };
+  });
+
+  ipcMain.handle("capture:stop", async (): Promise<CaptureFileResult> => {
+    const summary = await captureRecorder.stopCapture();
+    return { ok: true, filePath: summary.filePath ?? undefined, count: summary.count };
+  });
+
+  ipcMain.handle("capture:getStatus", () => captureRecorder.getCaptureStatus());
+
+  ipcMain.handle(
+    "capture:exportBuffer",
+    async (event, rawContent: unknown): Promise<CaptureFileResult> => {
+      if (typeof rawContent !== "string") {
+        return { ok: false, error: "导出内容必须为字符串" };
+      }
+      const win = BrowserWindow.fromWebContents(event.sender);
+      const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+      const dialogOpts: Electron.SaveDialogOptions = {
+        title: "导出当前抓包缓冲 (.jsonl)",
+        defaultPath: `lumi-export-${stamp}.jsonl`,
+        filters: [{ name: "JSON Lines", extensions: ["jsonl"] }],
+      };
+      const res = win
+        ? await dialog.showSaveDialog(win, dialogOpts)
+        : await dialog.showSaveDialog(dialogOpts);
+      if (res.canceled || !res.filePath) {
+        return { ok: false, error: "已取消导出" };
+      }
+      await fs.writeFile(res.filePath, rawContent, "utf-8");
+      return { ok: true, filePath: res.filePath };
+    },
+  );
+
+  ipcMain.handle("capture:openJsonl", async (event): Promise<CaptureOpenResult> => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const dialogOpts: Electron.OpenDialogOptions = {
+      title: "打开离线回放会话文件 (.jsonl)",
+      properties: ["openFile"],
+      filters: [{ name: "JSON Lines", extensions: ["jsonl", "log", "txt"] }],
+    };
+    const res = win
+      ? await dialog.showOpenDialog(win, dialogOpts)
+      : await dialog.showOpenDialog(dialogOpts);
+    if (res.canceled || !res.filePaths[0]) {
+      return { ok: false, error: "已取消选择文件" };
+    }
+    const target = res.filePaths[0];
+    const content = await fs.readFile(target, "utf-8");
+    return { ok: true, filePath: target, content };
+  });
 
   // --- Window controls ---
   const windowOf = (event: Electron.IpcMainInvokeEvent) =>
@@ -265,6 +421,9 @@ const registerIpc = () => {
 
 if (gotLock) {
   void app.whenReady().then(async () => {
+    const dbPath = path.join(app.getPath("userData"), "lumi-packets.db");
+    packetDb = new PacketDatabase(dbPath, broadcastPacketStats);
+    mqttManager.setPacketSink((msg) => packetDb?.enqueue(msg));
     mqttManager.setWorkMode(appStore.getWorkMode());
     installContentSecurityPolicy();
     registerIpc();
@@ -278,6 +437,10 @@ if (gotLock) {
   });
 
   app.on("window-all-closed", () => {
+    mqttManager.setPacketSink(null);
+    packetDb?.close();
+    packetDb = null;
+    void captureRecorder.stopCapture();
     void mqttManager.disconnect();
     if (process.platform !== "darwin") app.quit();
   });

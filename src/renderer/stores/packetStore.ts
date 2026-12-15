@@ -1,83 +1,55 @@
-import type { MqttMessageEvent } from "@shared/ipc";
-import { extractPacketMeta, type PacketEntry, parseTopic } from "@shared/protocol";
+import type { PacketCloudStats } from "@shared/protocol";
 import { create } from "zustand";
 
-/** 渲染进程环形缓冲上限，防止长时间挂机抓包导致 OOM。 */
-export const MAX_PACKETS_PER_CLOUD = 5000;
+export const EMPTY_PACKET_STATS: PacketCloudStats = {
+  cloudId: "",
+  totalCount: 0,
+  rpcCount: 0,
+  latestId: 0,
+};
 
-let nextPacketId = 1;
-
-interface PacketState {
-  packetsByCloud: Record<string, PacketEntry[]>;
+/**
+ * 渲染进程极简抓包统计 Store。
+ *
+ * 所有原始报文均存储在主进程 SQLite WAL 数据库中，渲染进程绝不缓存全量报文数组，
+ * 仅保存轻量级计数（totalCount / rpcCount / latestId）触发按需视口查询。
+ */
+interface PacketStatsState {
+  statsByCloud: Record<string, PacketCloudStats>;
   isPaused: boolean;
 
-  ingestBatch: (events: MqttMessageEvent[]) => void;
-  clearCloud: (cloudId: string) => void;
-  setPaused: (paused: boolean) => void;
+  updateStats: (stats: PacketCloudStats) => void;
+  refreshStats: (cloudId: string) => Promise<void>;
+  clearCloud: (cloudId: string) => Promise<void>;
+  setPaused: (paused: boolean) => Promise<void>;
 }
 
-export const usePacketStore = create<PacketState>((set, get) => ({
-  packetsByCloud: {},
+export const usePacketStore = create<PacketStatsState>((set) => ({
+  statsByCloud: {},
   isPaused: false,
 
-  ingestBatch: (events) => {
-    if (get().isPaused || events.length === 0) return;
-
-    const grouped: Record<string, PacketEntry[]> = {};
-    for (const event of events) {
-      let parsedJson: Record<string, unknown> | null = null;
-      try {
-        const val = JSON.parse(event.payload);
-        if (val && typeof val === "object" && !Array.isArray(val)) {
-          parsedJson = val as Record<string, unknown>;
-        }
-      } catch {
-        // 保留非 JSON 原始载荷
-      }
-
-      const meta = extractPacketMeta(parsedJson);
-      const entry: PacketEntry = {
-        id: nextPacketId++,
-        cloudId: event.cloudId,
-        topic: event.topic,
-        parsedTopic: parseTopic(event.topic),
-        payload: event.payload,
-        timestamp: event.timestamp,
-        method: meta.method,
-        tid: meta.tid,
-        bid: meta.bid,
-        gateway: meta.gateway,
-        result: meta.result,
-        needReply: meta.needReply,
-      };
-      const bucket = grouped[event.cloudId];
-      if (bucket) {
-        bucket.push(entry);
-      } else {
-        grouped[event.cloudId] = [entry];
-      }
-    }
-
-    set((state) => {
-      const next = { ...state.packetsByCloud };
-      for (const [cloudId, added] of Object.entries(grouped)) {
-        const prev = next[cloudId] ?? [];
-        // 最新报文在前，严格截断在环形容量上限内
-        const combined = [...added.reverse(), ...prev];
-        next[cloudId] =
-          combined.length > MAX_PACKETS_PER_CLOUD
-            ? combined.slice(0, MAX_PACKETS_PER_CLOUD)
-            : combined;
-      }
-      return { packetsByCloud: next };
-    });
-  },
-
-  clearCloud: (cloudId) => {
+  updateStats: (stats) => {
     set((state) => ({
-      packetsByCloud: { ...state.packetsByCloud, [cloudId]: [] },
+      statsByCloud: { ...state.statsByCloud, [stats.cloudId]: stats },
     }));
   },
 
-  setPaused: (paused) => set({ isPaused: paused }),
+  refreshStats: async (cloudId) => {
+    const stats = await window.commands.packetsGetStats(cloudId);
+    set((state) => ({
+      statsByCloud: { ...state.statsByCloud, [cloudId]: stats },
+    }));
+  },
+
+  clearCloud: async (cloudId) => {
+    const stats = await window.commands.packetsClear(cloudId);
+    set((state) => ({
+      statsByCloud: { ...state.statsByCloud, [cloudId]: stats },
+    }));
+  },
+
+  setPaused: async (paused) => {
+    await window.commands.packetsSetPaused(paused);
+    set({ isPaused: paused });
+  },
 }));

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { useDeviceStore } from "./deviceStore";
-import { MAX_PACKETS_PER_CLOUD, usePacketStore } from "./packetStore";
+import { usePacketStore } from "./packetStore";
 
-describe("Zustand deviceStore & packetStore batch ingestion", () => {
+describe("Zustand deviceStore & lightweight packetStore", () => {
   beforeEach(() => {
     useDeviceStore.setState({
       gatewaysByCloud: {},
@@ -12,7 +12,7 @@ describe("Zustand deviceStore & packetStore batch ingestion", () => {
       dockGenerations: {},
     });
     usePacketStore.setState({
-      packetsByCloud: {},
+      statsByCloud: {},
       isPaused: false,
     });
   });
@@ -54,7 +54,12 @@ describe("Zustand deviceStore & packetStore batch ingestion", () => {
     ];
 
     useDeviceStore.getState().ingestBatch(batch);
-    usePacketStore.getState().ingestBatch(batch);
+    usePacketStore.getState().updateStats({
+      cloudId: "c1",
+      totalCount: 2,
+      rpcCount: 1,
+      latestId: 2,
+    });
 
     const gw = useDeviceStore.getState().gatewaysByCloud.c1?.O4GW01;
     const dock = useDeviceStore.getState().docksByCloud.c1?.DOCK4SN01;
@@ -66,21 +71,6 @@ describe("Zustand deviceStore & packetStore batch ingestion", () => {
     expect(dock?.battery_swap_times).toBe(42);
     expect(dock?.sub_device?.device_sn).toBe("M5TDSN01");
 
-    const packets = usePacketStore.getState().packetsByCloud.c1 ?? [];
-    expect(packets).toHaveLength(2);
-    expect(packets[0]?.parsedTopic.channel).toBe("osd");
-    expect(packets[1]?.parsedTopic.channel).toBe("status");
-  });
-
-  it("enforces fixed ring-buffer capacity in packetStore", () => {
-    const overflowBatch = Array.from({ length: MAX_PACKETS_PER_CLOUD + 250 }, (_, idx) => ({
-      cloudId: "c1",
-      topic: "thing/product/8UUX01/osd",
-      timestamp: idx,
-      payload: `{"data":{"wind_speed":${idx}}}`,
-    }));
-
-    usePacketStore.getState().ingestBatch(overflowBatch);
-    expect(usePacketStore.getState().packetsByCloud.c1).toHaveLength(MAX_PACKETS_PER_CLOUD);
+    expect(usePacketStore.getState().statsByCloud.c1?.totalCount).toBe(2);
   });
 });

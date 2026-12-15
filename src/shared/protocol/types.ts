@@ -90,6 +90,100 @@ export interface PacketEntry {
   gateway: string | null;
   result: number | null;
   needReply: boolean;
+  progressPercent: number | null;
+  /** 预计算的轻量索引（topic/method/tid/bid），避免高频过滤重复分配字符串。 */
+  searchMeta: string;
+}
+
+/** 协议实验室列表用的超轻量摘要行（绝不包含大体积 payload 正文）。 */
+export interface PacketSummary {
+  id: number;
+  cloudId: string;
+  timestamp: number;
+  topic: string;
+  sn: string | null;
+  channel: PacketChannel;
+  direction: PacketDirection;
+  method: string | null;
+  tid: string | null;
+  bid: string | null;
+  gateway: string | null;
+  result: number | null;
+  needReply: boolean;
+  progressPercent: number | null;
+  byteSize: number;
+}
+
+/** 点击某一行后按需拉取的完整报文（含原始 payload）。 */
+export interface PacketFull extends PacketSummary {
+  payload: string;
+}
+
+export interface PacketCloudStats {
+  cloudId: string;
+  totalCount: number;
+  rpcCount: number;
+  latestId: number;
+}
+
+export interface PacketWindowQuery {
+  cloudId: string;
+  offset: number;
+  limit: number;
+  /** 为 true 时直接由 SQLite 定位到最后 limit 条，单次查询完成，彻底避免前端 offset 回环。 */
+  tail?: boolean;
+  order?: "asc" | "desc";
+  channel?: PacketChannel | "all";
+  channels?: PacketChannel[];
+  direction?: PacketDirection | "all";
+  snList?: string[];
+  tid?: string;
+  search?: string;
+  searchBody?: boolean;
+}
+
+export interface PacketWindowResult {
+  totalCount: number;
+  offset: number;
+  items: PacketSummary[];
+}
+
+export interface PacketDetailResult {
+  packet: PacketFull | null;
+  prevComparable: PacketFull | null;
+}
+
+export interface RpcTransactionSummary {
+  key: string;
+  tid: string;
+  bid: string | null;
+  method: string;
+  sn: string;
+  gateway: string | null;
+  direction: "cloud-to-device" | "device-to-cloud" | "event-only";
+  status: "ok" | "error" | "pending" | "event";
+  result: number | null;
+  errorText: string | null;
+  startedAt: number;
+  lastUpdatedAt: number;
+  rttMs: number | null;
+  progressPercent: number | null;
+  packetCount: number;
+}
+
+export interface TransactionWindowQuery {
+  cloudId: string;
+  offset: number;
+  limit: number;
+  order?: "asc" | "desc";
+  filter?: "all" | "cloud-to-device" | "device-to-cloud" | "errors";
+  search?: string;
+}
+
+export interface TransactionWindowResult {
+  totalCount: number;
+  offset: number;
+  items: RpcTransactionSummary[];
 }
 
 export interface MonitoredAircraft extends M4dM4tdProperties {

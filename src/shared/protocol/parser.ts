@@ -175,12 +175,25 @@ export function extractPacketMeta(json: AnyRecord | null): {
   gateway: string | null;
   result: number | null;
   needReply: boolean;
+  progressPercent: number | null;
 } {
   if (!json) {
-    return { method: null, tid: null, bid: null, gateway: null, result: null, needReply: false };
+    return {
+      method: null,
+      tid: null,
+      bid: null,
+      gateway: null,
+      result: null,
+      needReply: false,
+      progressPercent: null,
+    };
   }
   const data = record(json.data);
-  const result = data ? (num(data.result) ?? null) : null;
+  const result = (data ? num(data.result) : undefined) ?? num(json.result) ?? null;
+  const output = data ? record(data.output) : undefined;
+  const progress = output ? record(output.progress) : undefined;
+  const progressPercent = progress ? (num(progress.percent) ?? null) : null;
+
   return {
     method: text(json.method) ?? null,
     tid: text(json.tid) ?? null,
@@ -188,6 +201,7 @@ export function extractPacketMeta(json: AnyRecord | null): {
     gateway: text(json.gateway) ?? null,
     result,
     needReply: json.need_reply === 1 || json.need_reply === true,
+    progressPercent,
   };
 }
 
@@ -433,14 +447,17 @@ export function mergeDockFromMessage(
     next.gatewaySn = gateway;
   }
 
-  const detected = detectDockGeneration({
-    sn: next.sn,
-    subDeviceModelKey: next.sub_device?.device_model_key,
-    data,
-  });
-  if (detected && !next.generation) {
-    next.generation = detected;
-    next.model = DOCK_PROFILES[detected].name;
+  if (!next.generation) {
+    const detected = detectDockGeneration({
+      sn: next.sn,
+      subDeviceModelKey: next.sub_device?.device_model_key,
+      gateway: gateway ?? next.gatewaySn,
+      data,
+    });
+    if (detected) {
+      next.generation = detected;
+      next.model = DOCK_PROFILES[detected].name;
+    }
   }
 
   return next;

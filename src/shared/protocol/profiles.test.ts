@@ -5,6 +5,7 @@ import {
   DOCK_PROFILES,
   detectDockGeneration,
   getCommandDangerLevel,
+  isAsyncCommand,
   parsePayloadForProfile,
 } from "./profiles";
 
@@ -21,11 +22,41 @@ describe("detectDockGeneration", () => {
     expect(detectDockGeneration({ sn: "UNKNOWN", subDeviceModelKey: "0-130-0" })).toBe("dock4");
   });
 
-  it("identifies Dock 4 by exclusive hardware telemetry fields", () => {
-    expect(detectDockGeneration({ sn: "CHPDNC10010117", data: { putter_state: 0 } })).toBe("dock4");
+  it("identifies Dock 4 by O4 gateway proxy or exclusive swap fields without oscillating on Dock 3 state packets", () => {
+    expect(detectDockGeneration({ sn: "CHPDNC10010117", gateway: "O4GW001", data: {} })).toBe(
+      "dock4",
+    );
     expect(detectDockGeneration({ sn: "CHPDNC10010117", data: { battery_swap_times: 12 } })).toBe(
       "dock4",
     );
+    expect(
+      detectDockGeneration({
+        sn: "CHPDNC10010117",
+        data: { battery_system: { total_slots: 4, present_count: 3 } },
+      }),
+    ).toBe("dock4");
+    // 回归校验：Dock 3 新固件在 state/osd 中上报的通用字段绝不可导致机型在 Dock 3 / Dock 4 间抖动
+    expect(
+      detectDockGeneration({
+        sn: "8UUXP4N00A173F",
+        gateway: "8UUXP4N00A173F",
+        subDeviceModelKey: "0-100-1",
+        data: {
+          putter_state: 0,
+          electric_supply_voltage: 231,
+          acdc_power_input: 28,
+          temp_mode_state: false,
+          basestation_work_mode: 1,
+        },
+      }),
+    ).toBe("dock3");
+    expect(
+      detectDockGeneration({
+        sn: "8UUXP4N00A1736",
+        gateway: "8UUXP4N00A1736",
+        data: { putter_state: 0, temp_mode_state: false, gimbal_holder_state: 0 },
+      }),
+    ).toBe("dock3");
   });
 
   it("returns null instead of falling back when unknown", () => {
@@ -101,5 +132,28 @@ describe("DOCK_PROFILES & danger classification", () => {
     expect(PROTOCOL_CATALOG.dock3.length).toBeGreaterThan(100);
     expect(PROTOCOL_CATALOG.dock4.length).toBeGreaterThan(100);
     expect(PROTOCOL_CATALOG.o4.length).toBeGreaterThan(100);
+  });
+
+  it("distinguishes procedural async commands and generates unique bid per invocation", () => {
+    expect(isAsyncCommand("drone_open")).toBe(true);
+    expect(isAsyncCommand("cover_open")).toBe(true);
+    expect(isAsyncCommand("manual_battery_swap")).toBe(true);
+    expect(isAsyncCommand("debug_mode_open")).toBe(false);
+    expect(isAsyncCommand("supplement_light_open")).toBe(false);
+
+    const cmd = DOCK_PROFILES.dock3.commands.find((c) => c.method === "drone_open")!;
+    const p1 = JSON.parse(
+      buildCommandPayload(cmd, {}, { dockSn: "DOCK3", gatewaySn: "DOCK3", relaySn: null }),
+    ) as { tid: string; bid: string; data?: Record<string, unknown> };
+    const p2 = JSON.parse(
+      buildCommandPayload(cmd, {}, { dockSn: "DOCK3", gatewaySn: "DOCK3", relaySn: null }),
+    ) as { tid: string; bid: string; data?: Record<string, unknown> };
+
+    expect(p1.tid).toMatch(/^tid_/);
+    expect(p1.bid).toMatch(/^bid_/);
+    expect(p1.tid).not.toBe(p2.tid);
+    expect(p1.bid).not.toBe(p2.bid);
+    expect(p1.data).toEqual({});
+    expect(p2.data).toEqual({});
   });
 });

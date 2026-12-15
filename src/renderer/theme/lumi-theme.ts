@@ -227,5 +227,15 @@ export const lumiTheme = defineTheme({
         backgroundColor: "var(--color-background-gray)",
       },
     },
+    dialog: {
+      base: {
+        animationName: "none",
+      },
+    },
+    tooltip: {
+      base: {
+        display: "none",
+      },
+    },
   },
 });

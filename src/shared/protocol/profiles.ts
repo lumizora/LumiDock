@@ -767,6 +767,61 @@ const CAUTION_METHODS = new Set([
   "battery_maintenance_switch",
 ]);
 
+/** 各远程调试指令的官方简要说明与前置提示（用于无参/有参指令操作态引导）。 */
+export const COMMAND_DESCRIPTIONS: Record<string, string> = {
+  debug_mode_open:
+    "开启机场远程调试模式（需机场处于空闲状态），进入后方可执行舱盖、开关机等底层维护指令。",
+  debug_mode_close: "退出远程调试模式，恢复机场正常作业待命状态。",
+  cover_open: "打开机场舱盖（需先进入远程调试模式，注意确认周围无障碍物）。",
+  cover_close: "正常关闭机场舱盖（需确认飞行器已归位或安全离舱）。",
+  cover_force_close: "高危操作：忽略部分传感器保护强制关闭舱盖，仅在异常应急排查时使用。",
+  drone_open: "远程开启舱内飞行器电源，用于联调自检、固件升级或拉取飞行器日志。",
+  drone_close: "高危操作：远程关闭飞行器电源，请确保飞行器处于舱内待机状态。",
+  charge_open: "开启飞行器充电输出。",
+  charge_close: "停止飞行器充电输出。",
+  supplement_light_open: "打开机场补光灯，便于夜间查看舱内与起降台画面。",
+  supplement_light_close: "关闭机场补光灯。",
+  device_reboot: "高危操作：重启机场设备（Dock 4 会按 device_sn 重启指定机场），期间会短暂断链。",
+  relay_reboot: "高危操作：重启 O4 地面站关联的中继模块，期间图传链路会短暂中断。",
+  manual_battery_swap: "触发 Dock 4 自动换电流程，将飞行器当前电池与仓内满电电池互换。",
+  low_power_switch: "切换 Dock 4 低功耗待机模式，降低市电/移动电源功耗。",
+  air_conditioner_mode_switch: "手动切换机场空调工作模式（空闲 / 制冷 / 制热 / 除湿）。",
+  alarm_state_switch: "控制机场声光告警器开关。",
+  battery_store_mode_switch:
+    "切换电池存储模式（计划模式 / 应急满电模式，仅 Dock 2 / Dock 3 支持）。",
+  battery_maintenance_switch: "开启或关闭电池保养流程（仅 Dock 2 / Dock 3 支持）。",
+  sdr_workmode_switch: "切换图传增强模式（纯图传 / 4G 融合增强）。",
+  esim_activate: "激活机场或飞行器内置 eSIM 卡。",
+  sim_slot_switch: "在物理 SIM 卡槽与内置 eSIM 之间切换移动网络通道。",
+  esim_operator_switch: "切换 eSIM 运营商配置（电信 / 移动 / 联通）。",
+  device_format: "高危操作：格式化机场本地存储介质，数据将不可恢复。",
+  drone_format: "高危操作：格式化飞行器机载存储，媒体文件将全部清空。",
+  rtk_calibration: "触发 Dock 3 机场 RTK 标定流程，按预设坐标更新基准站位置。",
+};
+
+const ASYNC_METHODS = new Set([
+  "drone_open",
+  "drone_close",
+  "cover_open",
+  "cover_close",
+  "cover_force_close",
+  "charge_open",
+  "charge_close",
+  "device_reboot",
+  "relay_reboot",
+  "device_format",
+  "drone_format",
+  "esim_activate",
+  "esim_operator_switch",
+  "rtk_calibration",
+  "manual_battery_swap",
+]);
+
+/** 判断是否为过程性异步指令（会通过 events 持续上报多阶段进度直至终态）。 */
+export function isAsyncCommand(method: string): boolean {
+  return ASYNC_METHODS.has(method);
+}
+
 /** 根据方法名返回指令危险等级，用于真机安全护栏分级确认。 */
 export function getCommandDangerLevel(method: string): CommandDangerLevel {
   if (DANGER_METHODS.has(method) || method.startsWith("fts_")) return "danger";
@@ -780,50 +835,57 @@ export const DOCK_GENERATION_OPTIONS: Array<{ value: DockGeneration; label: stri
   { value: "dock4", label: "DJI Dock 4 (9-131-0)" },
 ];
 
-const DOCK4_SIGNATURE_FIELDS = [
-  "battery_system",
-  "battery_swap_times",
-  "putter_state",
-  "gimbal_holder_state",
-  "acdc_power_input",
-  "poe_power_output",
-  "electric_supply_voltage",
-  "temp_mode_state",
-  "basestation_work_mode",
-] as const;
+/**
+ * 仅物理换电机构（DJI Dock 4 独有硬件能力）才会上报的排他性字段。
+ * 其余电源/温控/基站等通用遥测字段可能随 Dock 3 固件升级下放，绝不用于机型推断。
+ */
+const DOCK4_EXCLUSIVE_SWAP_FIELDS = ["battery_system", "battery_swap_times"] as const;
 
 /**
- * 严格根据官方文档枚举与特征识别机场型号（仅返回 dock2 / dock3 / dock4，无法识别返回 null）。
+ * 严格根据官方确定性特征识别机场型号（仅返回 dock2 / dock3 / dock4，无法识别返回 null）。
+ *
+ * 优先级（从高到低，均为互斥确定性依据，避免 osd / state 交替导致机型抖动）：
+ * 1. 官方拓扑 modelKey (3-2-0 / 3-3-0 / 9-131-0)
+ * 2. 配对飞行器型号 (0-91-* -> Dock 2, 0-100-* -> Dock 3, 0-130-* -> Dock 4)
+ * 3. 外置 O4 地面站代理上云架构 (gateway !== sn -> Dock 4)
+ * 4. 工厂硬件 SN 前缀 (7CT -> Dock 2, 8UUX -> Dock 3)
+ * 5. Dock 4 独有物理换电仓字段 (battery_system / battery_swap_times)
  */
 export function detectDockGeneration(params: {
   sn: string;
   modelKey?: string | null;
   subDeviceModelKey?: string | null;
+  gateway?: string | null;
   data?: Record<string, unknown>;
 }): DockGeneration | null {
-  const { sn, modelKey, subDeviceModelKey, data } = params;
+  const { sn, modelKey, subDeviceModelKey, gateway, data } = params;
 
+  // 1. 最权威：拓扑上报官方 modelKey (domain-type-sub_type)
   if (modelKey === "3-2-0") return "dock2";
   if (modelKey === "3-3-0") return "dock3";
   if (modelKey === "9-131-0") return "dock4";
 
-  if (data && DOCK4_SIGNATURE_FIELDS.some((k) => data[k] !== undefined)) {
-    return "dock4";
-  }
-
+  // 2. 配对飞行器型号（各代机场与飞行器硬件一一绑定）
   if (subDeviceModelKey) {
     if (subDeviceModelKey.startsWith("0-91-")) return "dock2";
     if (subDeviceModelKey.startsWith("0-100-")) return "dock3";
     if (subDeviceModelKey.startsWith("0-130-")) return "dock4";
   }
 
-  if (data && data.self_converge_coordinate !== undefined) {
-    return "dock3";
+  // 3. Dock 4 独有外置 O4 地面站代理上云架构（gateway != 机场自身 sn）
+  if (gateway && gateway !== sn) {
+    return "dock4";
   }
 
+  // 4. 工厂硬件 SN 前缀（中途接入错过 update_topo 且未绑机时稳定识别）
   const upperSn = sn.toUpperCase();
   if (upperSn.startsWith("7CT")) return "dock2";
   if (upperSn.startsWith("8UUX")) return "dock3";
+
+  // 5. Dock 4 独有物理换电仓位硬件字段
+  if (data && DOCK4_EXCLUSIVE_SWAP_FIELDS.some((k) => data[k] !== undefined)) {
+    return "dock4";
+  }
 
   return null;
 }
@@ -833,17 +895,18 @@ export function buildCommandPayload(
   values: Record<string, string | number>,
   ctx: { dockSn: string; gatewaySn: string; relaySn: string | null },
   tid?: string,
+  bid?: string,
 ): string {
+  const rand = () => Math.random().toString(36).slice(2, 8);
   const body: Record<string, unknown> = {
-    tid: tid ?? `req_${Math.random().toString(36).slice(2, 8)}`,
-    bid: "lumi_client",
+    tid: tid ?? `tid_${rand()}`,
+    bid: bid ?? `bid_${rand()}`,
     timestamp: Date.now(),
     method: cmd.method,
   };
 
   if (cmd.buildData) {
-    const built = cmd.buildData(values, ctx);
-    if (built != null) body.data = built;
+    body.data = cmd.buildData(values, ctx) ?? {};
   } else if (cmd.fields.length > 0) {
     const dataObj: Record<string, unknown> = {};
     for (const field of cmd.fields) {
@@ -857,6 +920,10 @@ export function buildCommandPayload(
       }
     }
     body.data = dataObj;
+  } else {
+    // DJI Cloud API 规范要求所有 services 下行指令始终携带 data 对象（无参时为 {}），
+    // 省略 data 字段会导致 Dock 3 等真机固件在回传 events / services_reply 时丢失 data 与进度字段。
+    body.data = {};
   }
 
   return JSON.stringify(body, null, 2);

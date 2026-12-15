@@ -5,7 +5,7 @@ import { VStack } from "@astryxdesign/core/Stack";
 import { Theme } from "@astryxdesign/core/theme";
 import type { CloudConfig } from "@shared/dji";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { HashRouter, Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { AddCloudDialog } from "@/components/AddCloudDialog";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { TitleBar } from "@/components/TitleBar";
@@ -22,6 +22,14 @@ const AirportDetailView = lazy(async () => ({
   default: (await import("@/views/AirportDetailView")).AirportDetailView,
 }));
 
+const TopologyView = lazy(async () => ({
+  default: (await import("@/views/TopologyView")).TopologyView,
+}));
+
+const InspectorView = lazy(async () => ({
+  default: (await import("@/views/InspectorView")).InspectorView,
+}));
+
 const DrcStationView = lazy(async () => ({
   default: (await import("@/views/DrcStationView")).DrcStationView,
 }));
@@ -34,6 +42,7 @@ const RouteFallback = () => (
 
 const MonitorShell = () => {
   const navigate = useNavigate();
+  const location = useLocation();
 
   const clouds = useCloudStore((s) => s.clouds);
   const activeCloudId = useCloudStore((s) => s.activeCloudId);
@@ -77,11 +86,13 @@ const MonitorShell = () => {
         height="fill"
         header={
           <TitleBar
+            currentPath={location.pathname}
             clouds={clouds}
             activeCloudId={activeCloudId}
             status={status}
             workMode={workMode}
             colorMode={colorMode}
+            onNavigate={(path) => navigate(path)}
             onChangeWorkMode={(mode) => {
               void setWorkMode(mode);
             }}
@@ -91,12 +102,6 @@ const MonitorShell = () => {
               navigate("/");
             }}
             onAddCloud={openAddCloud}
-            onEditCloud={() => {
-              if (activeCloud) openEditCloud(activeCloud);
-            }}
-            onDeleteCloud={() => {
-              if (activeCloud) setDeletingCloud(activeCloud);
-            }}
             onReconnect={reconnect}
             onGoHome={() => navigate("/")}
           />
@@ -104,26 +109,28 @@ const MonitorShell = () => {
         content={
           <LayoutContent padding={5} isScrollable>
             <VStack maxWidth={1280} width="100%" className="mx-auto">
-              {!activeCloud ? (
-                <NoCloudView onAddCloud={openAddCloud} />
-              ) : (
-                <Suspense fallback={<RouteFallback />}>
-                  <Routes>
-                    <Route
-                      path="/"
-                      element={
+              <Suspense fallback={<RouteFallback />}>
+                <Routes>
+                  <Route
+                    path="/"
+                    element={
+                      activeCloud ? (
                         <AirportGridView
                           cloud={activeCloud}
                           onEditCloud={() => openEditCloud(activeCloud)}
                           onDeleteCloud={() => setDeletingCloud(activeCloud)}
                         />
-                      }
-                    />
-                    <Route path="/dock/:sn" element={<AirportDetailView />} />
-                    <Route path="*" element={<Navigate to="/" replace />} />
-                  </Routes>
-                </Suspense>
-              )}
+                      ) : (
+                        <NoCloudView onAddCloud={openAddCloud} />
+                      )
+                    }
+                  />
+                  <Route path="/topology" element={<TopologyView />} />
+                  <Route path="/inspector" element={<InspectorView />} />
+                  <Route path="/dock/:sn" element={<AirportDetailView />} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </Suspense>
             </VStack>
           </LayoutContent>
         }

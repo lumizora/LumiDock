@@ -43,7 +43,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               isCompact
               icon={<Icon icon={AlertTriangle} size="lg" color="error" />}
               title="渲染界面发生异常"
-              description="已由全局 ErrorBoundary 拦截，MQTT 后台连接不受影响。你可以尝试重置界面或重新加载。"
+              description="当前页面出现意外错误，MQTT 后台连接不受影响。你可以尝试重新加载界面。"
               actions={
                 <Button
                   label="重新加载界面"

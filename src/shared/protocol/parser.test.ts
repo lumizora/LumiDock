@@ -177,6 +177,7 @@ describe("telemetry merging & packet meta", () => {
       gateway: "O4GW001",
       result: 0,
       needReply: true,
+      progressPercent: null,
     });
   });
 });

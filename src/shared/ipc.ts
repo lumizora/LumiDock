@@ -6,6 +6,15 @@
  */
 import type { CloudConfig } from "./dji";
 import type { DockGeneration, ThemeMode, WorkMode } from "./ipc-schemas";
+import type {
+  PacketCloudStats,
+  PacketDetailResult,
+  PacketFull,
+  PacketWindowQuery,
+  PacketWindowResult,
+  TransactionWindowQuery,
+  TransactionWindowResult,
+} from "./protocol/types";
 
 export type { DockGeneration, ThemeMode, WorkMode };
 
@@ -41,6 +50,24 @@ export interface OperationResult {
   error?: string;
 }
 
+/** 主进程流式 .jsonl 抓包录制状态。 */
+export interface CaptureStatus {
+  isRecording: boolean;
+  filePath: string | null;
+  count: number;
+  startedAt: number | null;
+}
+
+export interface CaptureFileResult extends OperationResult {
+  filePath?: string;
+  count?: number;
+}
+
+export interface CaptureOpenResult extends OperationResult {
+  filePath?: string;
+  content?: string;
+}
+
 /** 主进程持久化的应用配置快照（密码在落盘时已由 safeStorage 加密）。 */
 export interface PersistedAppState {
   clouds: CloudConfig[];
@@ -49,6 +76,7 @@ export interface PersistedAppState {
   dockGenerations: Record<string, DockGeneration>;
   workMode: WorkMode;
   themeMode: ThemeMode;
+  inspectorAutoTail: boolean;
 }
 
 /** renderer -> main 的请求式（invoke）接口。 */
@@ -73,6 +101,26 @@ export interface IpcApi {
   storageSetDockGeneration(sn: string, generation: DockGeneration): Promise<OperationResult>;
   storageSetWorkMode(mode: WorkMode): Promise<OperationResult>;
   storageSetThemeMode(mode: ThemeMode): Promise<OperationResult>;
+  storageSetInspectorAutoTail(autoTail: boolean): Promise<OperationResult>;
+
+  /** 主进程 SQLite WAL 抓包引擎查询接口（视口分页摘要 + 按需正文拉取）。 */
+  packetsGetStats(cloudId: string): Promise<PacketCloudStats>;
+  packetsQueryWindow(query: PacketWindowQuery): Promise<PacketWindowResult>;
+  packetsGetDetail(id: number): Promise<PacketDetailResult>;
+  packetsQueryTransactions(query: TransactionWindowQuery): Promise<TransactionWindowResult>;
+  packetsGetTransactionSteps(cloudId: string, txKey: string): Promise<PacketFull[]>;
+  packetsGetCommandSteps(cloudId: string, tid: string, bid: string): Promise<PacketFull[]>;
+  packetsClear(cloudId: string): Promise<PacketCloudStats>;
+  packetsSetPaused(paused: boolean): Promise<OperationResult>;
+  packetsIngestReplay(events: MqttMessageEvent[]): Promise<PacketCloudStats | null>;
+  packetsExportJsonl(cloudId: string): Promise<CaptureFileResult>;
+
+  /** 抓包流式录制与 .jsonl 导入导出。 */
+  captureStart(): Promise<CaptureFileResult>;
+  captureStop(): Promise<CaptureFileResult>;
+  captureGetStatus(): Promise<CaptureStatus>;
+  captureExportBuffer(jsonlContent: string): Promise<CaptureFileResult>;
+  captureOpenJsonl(): Promise<CaptureOpenResult>;
 
   /** 窗口控制（无边框窗口的自定义标题栏用）。 */
   windowMinimize(): Promise<void>;
@@ -83,8 +131,10 @@ export interface IpcApi {
 /** main -> renderer 的事件订阅接口，返回取消订阅函数。 */
 export interface RendererEvents {
   onMqttStatus(callback: (event: MqttStatusEvent) => void): () => void;
-  /** 50ms 批处理转发的 MQTT 报文列表，降低高频 OSD 跨进程开销。 */
+  /** 120ms 合并转发的设备遥测批次（按 topic 去重仅保留最新快照给 deviceStore）。 */
   onMqttMessagesBatch(callback: (events: MqttMessageEvent[]) => void): () => void;
+  /** 主进程 SQLite 抓包引擎轻量统计通知（~60 字节，不含任何 payload 正文）。 */
+  onPacketStats(callback: (stats: PacketCloudStats) => void): () => void;
   onMaximizeChange(callback: (maximized: boolean) => void): () => void;
 }
 
@@ -95,5 +145,6 @@ export interface RendererCommands extends IpcApi, RendererEvents {}
 export const IPC_EVENTS = {
   mqttStatus: "mqtt:status",
   mqttMessagesBatch: "mqtt:messagesBatch",
+  packetStats: "packets:stats",
   maximizeChange: "window:maximizeChange",
 } as const;

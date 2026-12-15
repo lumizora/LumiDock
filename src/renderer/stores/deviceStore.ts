@@ -43,8 +43,9 @@ function resolveDockWithMetadata(
 ): MonitoredDock {
   const savedName = dockNames[dock.sn];
   const savedGen = dockGenerations[dock.sn];
-  const effectiveGen = savedGen ?? dock.generation;
-  if (savedName === undefined && savedGen === undefined) return dock;
+  // 报文自动识别始终优先，手动指定仅作为无法识别时的兜底
+  const effectiveGen = dock.generation ?? savedGen ?? null;
+  if (savedName === undefined && effectiveGen === dock.generation) return dock;
   return {
     ...dock,
     name: savedName || dock.name,
@@ -121,8 +122,8 @@ export const useDeviceStore = create<DeviceState>((set) => ({
                 if (sub.domain !== "9" || sub.type !== 131) continue;
                 const existing = docks[sub.sn] ?? createDefaultMonitoredDock(sub.sn);
                 existing.gatewaySn = gw.sn;
-                existing.generation = draft.dockGenerations[sub.sn] ?? "dock4";
-                existing.model = DOCK_PROFILES[existing.generation].name;
+                existing.generation = "dock4";
+                existing.model = DOCK_PROFILES.dock4.name;
                 existing.name = draft.dockNames[sub.sn] || existing.name;
                 existing.relaySn = relaySub?.sn ?? existing.relaySn;
                 existing.lastReport = event.timestamp;
@@ -144,8 +145,8 @@ export const useDeviceStore = create<DeviceState>((set) => ({
               // Dock 2 / Dock 3 自身即网关
               const existing = docks[gw.sn] ?? createDefaultMonitoredDock(gw.sn);
               existing.gatewaySn = gw.sn;
-              existing.generation = draft.dockGenerations[gw.sn] ?? gw.generation;
-              existing.model = DOCK_PROFILES[existing.generation].name;
+              existing.generation = gw.generation;
+              existing.model = DOCK_PROFILES[gw.generation].name;
               existing.name = draft.dockNames[gw.sn] || existing.name;
               existing.lastReport = event.timestamp;
               if (aircraftSub) {

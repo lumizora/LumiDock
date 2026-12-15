@@ -9,6 +9,11 @@ import {
   type ThemeMode,
   type WorkMode,
 } from "../shared/ipc";
+import type {
+  PacketCloudStats,
+  PacketWindowQuery,
+  TransactionWindowQuery,
+} from "../shared/protocol/types";
 
 function subscribe<T>(channel: string, callback: (event: T) => void): () => void {
   const listener = (_event: unknown, payload: T) => callback(payload);
@@ -37,6 +42,31 @@ export const commands: RendererCommands = {
     ipcRenderer.invoke("storage:setDockGeneration", sn, generation),
   storageSetWorkMode: (mode: WorkMode) => ipcRenderer.invoke("storage:setWorkMode", mode),
   storageSetThemeMode: (mode: ThemeMode) => ipcRenderer.invoke("storage:setThemeMode", mode),
+  storageSetInspectorAutoTail: (autoTail: boolean) =>
+    ipcRenderer.invoke("storage:setInspectorAutoTail", autoTail),
+
+  packetsGetStats: (cloudId: string) => ipcRenderer.invoke("packets:getStats", cloudId),
+  packetsQueryWindow: (query: PacketWindowQuery) =>
+    ipcRenderer.invoke("packets:queryWindow", query),
+  packetsGetDetail: (id: number) => ipcRenderer.invoke("packets:getDetail", id),
+  packetsQueryTransactions: (query: TransactionWindowQuery) =>
+    ipcRenderer.invoke("packets:queryTransactions", query),
+  packetsGetTransactionSteps: (cloudId: string, txKey: string) =>
+    ipcRenderer.invoke("packets:getTransactionSteps", cloudId, txKey),
+  packetsGetCommandSteps: (cloudId: string, tid: string, bid: string) =>
+    ipcRenderer.invoke("packets:getCommandSteps", cloudId, tid, bid),
+  packetsClear: (cloudId: string) => ipcRenderer.invoke("packets:clear", cloudId),
+  packetsSetPaused: (paused: boolean) => ipcRenderer.invoke("packets:setPaused", paused),
+  packetsIngestReplay: (events: MqttMessageEvent[]) =>
+    ipcRenderer.invoke("packets:ingestReplay", events),
+  packetsExportJsonl: (cloudId: string) => ipcRenderer.invoke("packets:exportJsonl", cloudId),
+
+  captureStart: () => ipcRenderer.invoke("capture:start"),
+  captureStop: () => ipcRenderer.invoke("capture:stop"),
+  captureGetStatus: () => ipcRenderer.invoke("capture:getStatus"),
+  captureExportBuffer: (jsonlContent: string) =>
+    ipcRenderer.invoke("capture:exportBuffer", jsonlContent),
+  captureOpenJsonl: () => ipcRenderer.invoke("capture:openJsonl"),
 
   windowMinimize: () => ipcRenderer.invoke("window:minimize"),
   windowMaximize: () => ipcRenderer.invoke("window:maximize"),
@@ -46,6 +76,8 @@ export const commands: RendererCommands = {
     subscribe(IPC_EVENTS.mqttStatus, callback),
   onMqttMessagesBatch: (callback: (events: MqttMessageEvent[]) => void) =>
     subscribe(IPC_EVENTS.mqttMessagesBatch, callback),
+  onPacketStats: (callback: (stats: PacketCloudStats) => void) =>
+    subscribe(IPC_EVENTS.packetStats, callback),
   onMaximizeChange: (callback: (maximized: boolean) => void) =>
     subscribe(IPC_EVENTS.maximizeChange, callback),
 };

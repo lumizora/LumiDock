@@ -19,7 +19,8 @@
       "!**/src/renderer/theme/lumi.js",
       "!**/src/renderer/theme/lumi.d.ts",
       "!**/src/renderer/theme/lumi.css.d.ts",
-      "!**/src/shared/protocol/generated-catalog.ts"
+      "!**/src/shared/protocol/generated-catalog.ts",
+      "!**/src/shared/protocol/generated-error-codes.ts"
     ]
   },
   "formatter": {

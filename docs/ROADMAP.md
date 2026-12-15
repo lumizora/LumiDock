@@ -78,11 +78,11 @@
 - **验收标准（DoD）**：`pnpm typecheck`、`pnpm build`、`pnpm test`、`biome check`、`astryx doctor --built .` 全部 0 报错；Dock 2/3/4 核心解析与路由逻辑单测覆盖率 ≥ 90%。
 
 ### Phase 1（P0）：协议实验室、拓扑树与离线回放
-- [ ] **全局 MQTT 抓包实验室**：集成 `@tanstack/react-virtual` 虚拟滚动，支持按频道、设备 SN、`method`、`tid/bid`、方向过滤与全文检索
-- [ ] **双向 RPC 事务链**：自动关联 `services → services_reply → events` 以及 `requests → requests_reply`，展示 RTT 与错误码翻译
-- [ ] **状态 Diff 对比**：高亮相邻两帧 `osd`/`state` 的变更字段
-- [ ] **`.jsonl` 录制与离线倍速回放（提前落地）**：主进程流式落盘录制，渲染层支持离线导入与 1x/2x/5x 回放，驱动全应用无真机联调
-- [ ] **设备拓扑树视图**：可视化呈现 Dock 2/3 直连与 Dock 4 + O4 地面站多子设备拓扑
+- [x] **全局 MQTT 抓包实验室**：集成 `@tanstack/react-virtual` 虚拟滚动，支持按频道、设备 SN、`method`、`tid/bid`、方向过滤与全文检索
+- [x] **双向 RPC 事务链**：自动关联 `services → services_reply → events` 以及 `requests → requests_reply`，展示 RTT 与错误码翻译
+- [x] **状态 Diff 对比**：高亮相邻两帧 `osd`/`state` 的变更字段
+- [x] **`.jsonl` 录制与离线倍速回放（提前落地）**：主进程流式落盘录制，渲染层支持离线导入与 1x/2x/5x 回放，驱动全应用无真机联调
+- [x] **设备拓扑树视图**：可视化呈现 Dock 2/3 直连与 Dock 4 + O4 地面站多子设备拓扑
 - **验收标准（DoD）**：连续注入 10,000 条模拟/录制报文时帧率 ≥ 55fps、内存稳定无持续增长；支持离线回放完整复现一台 Dock 4 作业状态变化。
 
 ### Phase 2（P1）：全模块指令工作台、安全护栏与 HMS 诊断

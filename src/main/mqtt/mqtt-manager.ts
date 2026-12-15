@@ -14,6 +14,7 @@ import {
   type MqttStatusEvent,
   type WorkMode,
 } from "../../shared/ipc";
+import { recordPacket } from "./capture-recorder";
 
 /** DJI Cloud API 完整双向订阅主题。 */
 export const SUBSCRIBE_TOPICS = [
@@ -32,8 +33,9 @@ export const SUBSCRIBE_TOPICS = [
   "sys/product/+/status_reply",
 ] as const;
 
-const BATCH_FLUSH_MS = 50;
-const BATCH_MAX_SIZE = 200;
+const BATCH_FLUSH_MS = 120;
+const BATCH_MAX_SIZE = 300;
+const LOCAL_ECHO_TTL_MS = 5_000;
 
 let client: MqttClient | null = null;
 let currentCloudId: string | null = null;
@@ -42,7 +44,49 @@ let currentWorkMode: WorkMode = "observer";
 let lastError: string | undefined;
 
 let messageBuffer: MqttMessageEvent[] = [];
+/** 120ms 窗口内按 topic 合并高频 OSD/State/DRC 遥测，避免把重复中间帧发给渲染进程。 */
+let coalescedTelemetry = new Map<string, MqttMessageEvent>();
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
+let packetSink: ((event: MqttMessageEvent) => void) | null = null;
+/**
+ * 防止客户端订阅 `+/services` 后，部分 Broker 忽略 MQTT 5.0 `nl: true` 导致
+ * 本机 `publish()` 的下行指令被 Broker 回弹再次入库（出现重复的指令下发记录）。
+ */
+const recentLocalPublishes = new Map<string, number>();
+
+function makePublishKey(cloudId: string, topic: string, payload: string): string {
+  return `${cloudId}\0${topic}\0${payload}`;
+}
+
+function markLocalPublish(cloudId: string, topic: string, payload: string): string {
+  const now = Date.now();
+  for (const [k, ts] of recentLocalPublishes) {
+    if (now - ts > LOCAL_ECHO_TTL_MS) recentLocalPublishes.delete(k);
+  }
+  const key = makePublishKey(cloudId, topic, payload);
+  recentLocalPublishes.set(key, now);
+  return key;
+}
+
+function consumeLocalPublishEcho(cloudId: string, topic: string, payload: string): boolean {
+  const key = makePublishKey(cloudId, topic, payload);
+  const ts = recentLocalPublishes.get(key);
+  if (ts == null) return false;
+  recentLocalPublishes.delete(key);
+  return Date.now() - ts <= LOCAL_ECHO_TTL_MS;
+}
+
+export function setPacketSink(sink: ((event: MqttMessageEvent) => void) | null): void {
+  packetSink = sink;
+}
+
+function isCoalescableTelemetryTopic(topic: string): boolean {
+  return topic.endsWith("/osd") || topic.endsWith("/state") || topic.endsWith("/drc/up");
+}
+
+function isDeviceStateTopic(topic: string): boolean {
+  return isCoalescableTelemetryTopic(topic) || topic.endsWith("/status");
+}
 
 function broadcast(channel: string, payload: unknown): void {
   for (const win of BrowserWindow.getAllWindows()) {
@@ -57,15 +101,24 @@ function flushMessageBuffer(): void {
     clearTimeout(flushTimer);
     flushTimer = null;
   }
-  if (messageBuffer.length === 0) return;
-  const batch = messageBuffer;
+  if (messageBuffer.length === 0 && coalescedTelemetry.size === 0) return;
+  const batch = [...messageBuffer, ...coalescedTelemetry.values()];
   messageBuffer = [];
+  coalescedTelemetry = new Map();
   broadcast(IPC_EVENTS.mqttMessagesBatch, batch);
 }
 
-function enqueueMessage(message: MqttMessageEvent): void {
-  messageBuffer.push(message);
-  if (messageBuffer.length >= BATCH_MAX_SIZE) {
+function enqueueTelemetryForRenderer(message: MqttMessageEvent): void {
+  // 只有影响设备看板状态树的频道才推给渲染进程，抓包数据全留在主进程 SQLite
+  if (!isDeviceStateTopic(message.topic)) return;
+
+  if (isCoalescableTelemetryTopic(message.topic)) {
+    coalescedTelemetry.set(`${message.cloudId}:${message.topic}`, message);
+  } else {
+    messageBuffer.push(message);
+  }
+
+  if (messageBuffer.length + coalescedTelemetry.size >= BATCH_MAX_SIZE) {
     flushMessageBuffer();
     return;
   }
@@ -80,6 +133,7 @@ function clearMessageBuffer(): void {
     flushTimer = null;
   }
   messageBuffer = [];
+  coalescedTelemetry = new Map();
 }
 
 function buildStatus(): MqttStatusEvent {
@@ -112,6 +166,7 @@ export function getStatus(): MqttStatusEvent {
 /** 断开当前连接（若有）。 */
 export async function disconnect(): Promise<void> {
   clearMessageBuffer();
+  recentLocalPublishes.clear();
   const existing = client;
   client = null;
   if (!existing) {
@@ -153,7 +208,8 @@ export async function connect(cloud: CloudConfig): Promise<void> {
     if (client !== next) return;
     setState("connected");
     for (const topic of SUBSCRIBE_TOPICS) {
-      next.subscribe(topic, { qos: 1 }, (err) => {
+      // MQTT 5.0 nl (No Local): 不回弹本客户端自己发布的下行报文，同时保留监控其他端下发的能力
+      next.subscribe(topic, { qos: 1, nl: true }, (err) => {
         if (err) {
           console.error(`[mqtt] subscribe failed: ${topic}`, err.message);
         }
@@ -180,12 +236,19 @@ export async function connect(cloud: CloudConfig): Promise<void> {
 
   next.on("message", (topic, payload) => {
     if (client !== next || currentCloudId == null) return;
-    enqueueMessage({
+    const payloadStr = payload.toString("utf-8");
+    if (consumeLocalPublishEcho(currentCloudId, topic, payloadStr)) {
+      return;
+    }
+    const msg: MqttMessageEvent = {
       cloudId: currentCloudId,
       topic,
-      payload: payload.toString("utf-8"),
+      payload: payloadStr,
       timestamp: Date.now(),
-    });
+    };
+    recordPacket(msg);
+    packetSink?.(msg);
+    enqueueTelemetryForRenderer(msg);
   });
 }
 
@@ -198,10 +261,29 @@ export async function publish(topic: string, payload: string): Promise<void> {
   if (!active || currentState !== "connected") {
     throw new Error("MQTT 未连接，无法发送指令");
   }
-  await new Promise<void>((resolve, reject) => {
-    active.publish(topic, payload, { qos: 1, retain: false }, (err) => {
-      if (err) reject(err);
-      else resolve();
+  const publishCloudId = currentCloudId;
+  const dedupKey = publishCloudId != null ? markLocalPublish(publishCloudId, topic, payload) : null;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      active.publish(topic, payload, { qos: 1, retain: false }, (err) => {
+        if (err) reject(err);
+        else resolve();
+      });
     });
-  });
+  } catch (error) {
+    if (dedupKey) recentLocalPublishes.delete(dedupKey);
+    throw error;
+  }
+
+  // 回显本地发出的下行报文到录制流与 SQLite 引擎，便于事务链准确计算 RTT
+  if (publishCloudId != null) {
+    const echo: MqttMessageEvent = {
+      cloudId: publishCloudId,
+      topic,
+      payload,
+      timestamp: Date.now(),
+    };
+    recordPacket(echo);
+    packetSink?.(echo);
+  }
 }

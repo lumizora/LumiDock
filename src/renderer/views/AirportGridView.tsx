@@ -60,7 +60,6 @@ export const AirportGridView = ({ cloud, onEditCloud, onDeleteCloud }: AirportGr
               <Badge variant="info" label={`${docks.length} 个机场`} />
               <IconButton
                 label="编辑 Cloud"
-                tooltip="编辑当前 Cloud"
                 variant="ghost"
                 size="sm"
                 icon={<Icon icon={Pencil} size="xsm" />}
@@ -68,7 +67,6 @@ export const AirportGridView = ({ cloud, onEditCloud, onDeleteCloud }: AirportGr
               />
               <IconButton
                 label="删除 Cloud"
-                tooltip="删除当前 Cloud"
                 variant="ghost"
                 size="sm"
                 icon={<Icon icon={Trash2} size="xsm" />}

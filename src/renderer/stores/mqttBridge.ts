@@ -36,14 +36,16 @@ export async function initAppStores(): Promise<void> {
   if (initialized) return;
   initialized = true;
 
-  // 1. 订阅主进程事件（状态 + 50ms 批处理报文）
+  // 1. 订阅主进程事件（连接状态 + 合并后设备遥测 + SQLite 轻量抓包统计）
   cleanupFns = [
     window.commands.onMqttStatus((status) => {
       useCloudStore.getState().setMqttStatus(status);
     }),
     window.commands.onMqttMessagesBatch((batch) => {
       useDeviceStore.getState().ingestBatch(batch);
-      usePacketStore.getState().ingestBatch(batch);
+    }),
+    window.commands.onPacketStats((stats) => {
+      usePacketStore.getState().updateStats(stats);
     }),
   ];
 
@@ -99,6 +101,7 @@ export async function initAppStores(): Promise<void> {
   }
 
   useUiStore.getState().hydrateThemeMode(themeMode);
+  useUiStore.getState().hydrateInspectorAutoTail(persisted.inspectorAutoTail);
   useDeviceStore.getState().hydrateMetadata(dockNames, dockGenerations);
   useCloudStore.getState().hydrate({
     clouds,
