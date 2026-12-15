@@ -84,8 +84,12 @@ function isCoalescableTelemetryTopic(topic: string): boolean {
   return topic.endsWith("/osd") || topic.endsWith("/state") || topic.endsWith("/drc/up");
 }
 
-function isDeviceStateTopic(topic: string): boolean {
-  return isCoalescableTelemetryTopic(topic) || topic.endsWith("/status");
+function isDeviceStateTopic(topic: string, payload: string): boolean {
+  if (isCoalescableTelemetryTopic(topic) || topic.endsWith("/status")) {
+    return true;
+  }
+  // 低频 HMS 健康告警事件直推渲染层，驱动实时告警中心与起飞前体检
+  return topic.endsWith("/events") && payload.includes('"hms"');
 }
 
 function broadcast(channel: string, payload: unknown): void {
@@ -109,8 +113,8 @@ function flushMessageBuffer(): void {
 }
 
 function enqueueTelemetryForRenderer(message: MqttMessageEvent): void {
-  // 只有影响设备看板状态树的频道才推给渲染进程，抓包数据全留在主进程 SQLite
-  if (!isDeviceStateTopic(message.topic)) return;
+  // 只有影响设备看板状态树与 HMS 告警的频道才推给渲染进程，抓包数据全留在主进程 SQLite
+  if (!isDeviceStateTopic(message.topic, message.payload)) return;
 
   if (isCoalescableTelemetryTopic(message.topic)) {
     coalescedTelemetry.set(`${message.cloudId}:${message.topic}`, message);

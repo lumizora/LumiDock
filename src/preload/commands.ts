@@ -67,6 +67,8 @@ export const commands: RendererCommands = {
   captureExportBuffer: (jsonlContent: string) =>
     ipcRenderer.invoke("capture:exportBuffer", jsonlContent),
   captureOpenJsonl: () => ipcRenderer.invoke("capture:openJsonl"),
+  hmsExportReport: (markdownContent: string) =>
+    ipcRenderer.invoke("hms:exportReport", markdownContent),
 
   windowMinimize: () => ipcRenderer.invoke("window:minimize"),
   windowMaximize: () => ipcRenderer.invoke("window:maximize"),

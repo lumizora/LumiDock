@@ -8,6 +8,7 @@ describe("Zustand deviceStore & lightweight packetStore", () => {
       gatewaysByCloud: {},
       docksByCloud: {},
       aircraftByCloud: {},
+      hmsByCloud: {},
       dockNames: {},
       dockGenerations: {},
     });
@@ -72,5 +73,53 @@ describe("Zustand deviceStore & lightweight packetStore", () => {
     expect(dock?.sub_device?.device_sn).toBe("M5TDSN01");
 
     expect(usePacketStore.getState().statsByCloud.c1?.totalCount).toBe(2);
+  });
+
+  it("tracks active HMS alarms per device and marks cleared alarms inactive on empty list", () => {
+    useDeviceStore.getState().ingestBatch([
+      {
+        cloudId: "c1",
+        topic: "thing/product/8UUXNBS00A0UA0/events",
+        timestamp: 3000,
+        payload: JSON.stringify({
+          method: "hms",
+          gateway: "8UUXNBS00A0UA0",
+          data: {
+            list: [
+              {
+                code: "0x19110000",
+                level: 2,
+                module: 3,
+                in_the_sky: 0,
+                imminent: 1,
+                device_type: "3-3-0",
+                args: { component_index: 0, sensor_index: 0 },
+              },
+            ],
+          },
+        }),
+      },
+    ]);
+
+    const first = useDeviceStore.getState().hmsByCloud.c1?.["8UUXNBS00A0UA0:0x19110000:0:0"];
+    expect(first?.active).toBe(true);
+    expect(first?.message).toContain("舱盖电机堵转");
+
+    // 设备上报空列表后自动标为已消除
+    useDeviceStore.getState().ingestBatch([
+      {
+        cloudId: "c1",
+        topic: "thing/product/8UUXNBS00A0UA0/events",
+        timestamp: 4000,
+        payload: JSON.stringify({
+          method: "hms",
+          gateway: "8UUXNBS00A0UA0",
+          data: { list: [] },
+        }),
+      },
+    ]);
+
+    const after = useDeviceStore.getState().hmsByCloud.c1?.["8UUXNBS00A0UA0:0x19110000:0:0"];
+    expect(after?.active).toBe(false);
   });
 });

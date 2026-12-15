@@ -121,6 +121,7 @@ export interface IpcApi {
   captureGetStatus(): Promise<CaptureStatus>;
   captureExportBuffer(jsonlContent: string): Promise<CaptureFileResult>;
   captureOpenJsonl(): Promise<CaptureOpenResult>;
+  hmsExportReport(markdownContent: string): Promise<CaptureFileResult>;
 
   /** 窗口控制（无边框窗口的自定义标题栏用）。 */
   windowMinimize(): Promise<void>;

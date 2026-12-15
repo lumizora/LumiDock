@@ -13,11 +13,13 @@ import {
   DOCK_GENERATION_OPTIONS,
   DOCK_PROFILES,
   type DockGeneration,
+  evaluatePreFlightCheck,
+  type HmsAlarmRecord,
   MODE_DETAIL_MAP,
   modeBadge,
 } from "@shared/protocol";
-import { ArrowLeft, RadioTower, Warehouse } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowLeft, ClipboardCheck, RadioTower, ShieldAlert, Warehouse } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { CommandResponseCard } from "@/features/dock-detail/CommandResponseCard";
 import {
@@ -25,11 +27,14 @@ import {
   type SentCommandRecord,
 } from "@/features/dock-detail/CommandWorkbenchCard";
 import { DockTelemetryCards } from "@/features/dock-detail/DockTelemetryCards";
+import { PreFlightCheckDialog } from "@/features/dock-detail/PreFlightCheckDialog";
 import { useThrottledValue } from "@/hooks/useThrottledValue";
 import { useCloudStore } from "@/stores/cloudStore";
 import { useDeviceStore } from "@/stores/deviceStore";
 import { EMPTY_PACKET_STATS, usePacketStore } from "@/stores/packetStore";
 import { OFFLINE_REPLAY_CLOUD_ID } from "@/stores/replayStore";
+
+const EMPTY_HMS: Record<string, HmsAlarmRecord> = {};
 
 function formatTime(ts: number): string {
   if (!ts) return "--";
@@ -49,6 +54,7 @@ export const AirportDetailView = () => {
   const publishCommand = useCloudStore((s) => s.publishCommand);
 
   const dock = useDeviceStore((s) => s.docksByCloud[effectiveCloudId]?.[sn] ?? null);
+  const hmsMap = useDeviceStore((s) => s.hmsByCloud[effectiveCloudId] ?? EMPTY_HMS);
   const renameDock = useDeviceStore((s) => s.renameDock);
   const setDockGeneration = useDeviceStore((s) => s.setDockGeneration);
 
@@ -57,8 +63,28 @@ export const AirportDetailView = () => {
 
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState(dock?.name ?? sn);
+  const [preFlightOpen, setPreFlightOpen] = useState(false);
   const [sentHistory, setSentHistory] = useState<SentCommandRecord[]>([]);
   const [activeSentTid, setActiveSentTid] = useState<string | null>(null);
+
+  const activeDockHms = useMemo(() => {
+    if (!dock) return [];
+    const relatedSns = new Set<string>([dock.sn, dock.gatewaySn]);
+    if (dock.sub_device?.device_sn) relatedSns.add(dock.sub_device.device_sn);
+    if (dock.aircraft?.sn) relatedSns.add(dock.aircraft.sn);
+    if (dock.relaySn) relatedSns.add(dock.relaySn);
+    return Object.values(hmsMap).filter(
+      (alarm) =>
+        alarm.active &&
+        (relatedSns.has(alarm.deviceSn) ||
+          (alarm.gatewaySn != null && relatedSns.has(alarm.gatewaySn))),
+    );
+  }, [dock, hmsMap]);
+
+  const preFlightReport = useMemo(
+    () => (dock ? evaluatePreFlightCheck(dock, activeDockHms) : null),
+    [activeDockHms, dock],
+  );
 
   useEffect(() => {
     void sn;
@@ -203,6 +229,48 @@ export const AirportDetailView = () => {
                 }}
               />
             )}
+            {activeDockHms.length > 0 && (
+              <Button
+                label={`HMS ${activeDockHms.length}`}
+                variant="ghost"
+                size="sm"
+                icon={
+                  <Icon
+                    icon={ShieldAlert}
+                    size="xsm"
+                    color={activeDockHms.some((a) => a.level === 2) ? "error" : "warning"}
+                  />
+                }
+                onClick={() => navigate(`/hms?sn=${encodeURIComponent(dock.sn)}`)}
+              />
+            )}
+            {preFlightReport && (
+              <Button
+                label="起飞体检"
+                variant="secondary"
+                size="sm"
+                icon={<Icon icon={ClipboardCheck} size="xsm" />}
+                endContent={
+                  <Badge
+                    variant={
+                      preFlightReport.verdict === "go"
+                        ? "success"
+                        : preFlightReport.verdict === "caution"
+                          ? "warning"
+                          : "error"
+                    }
+                    label={
+                      preFlightReport.verdict === "go"
+                        ? "可飞"
+                        : preFlightReport.verdict === "caution"
+                          ? `${preFlightReport.warnCount} 风险`
+                          : `${preFlightReport.failCount} 阻断`
+                    }
+                  />
+                }
+                onClick={() => setPreFlightOpen(true)}
+              />
+            )}
             <Button
               label="指令飞行"
               variant="secondary"
@@ -245,6 +313,18 @@ export const AirportDetailView = () => {
           onOpenInInspector={() => navigate(`/inspector?sn=${encodeURIComponent(dock.sn)}`)}
         />
       </Grid>
+
+      {preFlightReport && (
+        <PreFlightCheckDialog
+          isOpen={preFlightOpen}
+          onOpenChange={setPreFlightOpen}
+          dockName={dock.name}
+          dockSn={dock.sn}
+          generationLabel={profile ? `${profile.name} (${profile.modelKey})` : "未识别机型"}
+          report={preFlightReport}
+          onOpenHmsCenter={() => navigate(`/hms?sn=${encodeURIComponent(dock.sn)}`)}
+        />
+      )}
     </VStack>
   );
 };

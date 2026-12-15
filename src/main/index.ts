@@ -401,6 +401,30 @@ const registerIpc = () => {
     return { ok: true, filePath: target, content };
   });
 
+  ipcMain.handle(
+    "hms:exportReport",
+    async (event, rawContent: unknown): Promise<CaptureFileResult> => {
+      if (typeof rawContent !== "string") {
+        return { ok: false, error: "报告内容必须为字符串" };
+      }
+      const win = BrowserWindow.fromWebContents(event.sender);
+      const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+      const dialogOpts: Electron.SaveDialogOptions = {
+        title: "导出 HMS 健康排障报告 (.md)",
+        defaultPath: `lumi-hms-report-${stamp}.md`,
+        filters: [{ name: "Markdown", extensions: ["md"] }],
+      };
+      const res = win
+        ? await dialog.showSaveDialog(win, dialogOpts)
+        : await dialog.showSaveDialog(dialogOpts);
+      if (res.canceled || !res.filePath) {
+        return { ok: false, error: "已取消导出" };
+      }
+      await fs.writeFile(res.filePath, rawContent, "utf-8");
+      return { ok: true, filePath: res.filePath };
+    },
+  );
+
   // --- Window controls ---
   const windowOf = (event: Electron.IpcMainInvokeEvent) =>
     BrowserWindow.fromWebContents(event.sender);

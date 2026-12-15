@@ -5,6 +5,7 @@ import {
   DOCK_PROFILES,
   detectDockGeneration,
   getCommandDangerLevel,
+  getModuleCommandsForGeneration,
   isAsyncCommand,
   parsePayloadForProfile,
 } from "./profiles";
@@ -155,5 +156,42 @@ describe("DOCK_PROFILES & danger classification", () => {
     expect(p1.bid).not.toBe(p2.bid);
     expect(p1.data).toEqual({});
     expect(p2.data).toEqual({});
+  });
+
+  it("merges handcrafted remote-debug commands with generated all-module downlink services", () => {
+    const dock3Modules = getModuleCommandsForGeneration("dock3");
+    const dock4Modules = getModuleCommandsForGeneration("dock4");
+
+    expect(dock3Modules[0]?.id).toBe("cmd");
+    expect(dock3Modules.some((m) => m.id === "wayline")).toBe(true);
+    expect(dock3Modules.some((m) => m.id === "live")).toBe(true);
+    expect(dock4Modules.some((m) => m.id === "fts")).toBe(true);
+    expect(getCommandDangerLevel("flighttask_execute")).toBe("danger");
+    expect(getCommandDangerLevel("fts_trigger")).toBe("danger");
+
+    // 校验自动抽取的 enum_int / enum_string / bool 参数均渲染为 select 下拉项并按真实类型序列化
+    const drcGroup = dock3Modules.find((m) => m.id === "drc");
+    const takeoff = drcGroup?.commands.find((c) => c.method === "takeoff_to_point");
+    const rthModeField = takeoff?.fields.find((f) => f.key === "rth_mode");
+    expect(rthModeField?.type).toBe("select");
+    expect(rthModeField?.options?.length).toBeGreaterThanOrEqual(2);
+
+    const cameraAim = drcGroup?.commands.find((c) => c.method === "camera_aim");
+    const camTypeField = cameraAim?.fields.find((f) => f.key === "camera_type");
+    const lockedField = cameraAim?.fields.find((f) => f.key === "locked");
+    expect(camTypeField?.type).toBe("select");
+    expect(camTypeField?.options?.some((o) => o.value === "wide")).toBe(true);
+    expect(lockedField?.type).toBe("select");
+
+    const rawAim = buildCommandPayload(
+      cameraAim!,
+      { camera_type: "zoom", locked: true },
+      { dockSn: "DOCK3", gatewaySn: "DOCK3", relaySn: null },
+    );
+    const parsedAim = JSON.parse(rawAim) as { data: Record<string, unknown> };
+    expect(parsedAim.data.camera_type).toBe("zoom");
+    expect(
+      typeof parsedAim.data.locked === "boolean" || typeof parsedAim.data.locked === "number",
+    ).toBe(true);
   });
 });

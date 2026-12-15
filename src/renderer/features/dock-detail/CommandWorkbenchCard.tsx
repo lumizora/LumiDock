@@ -8,12 +8,12 @@ import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
+import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
 import { NumberInput } from "@astryxdesign/core/NumberInput";
 import { Selector } from "@astryxdesign/core/Selector";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Switch } from "@astryxdesign/core/Switch";
 import { Text } from "@astryxdesign/core/Text";
-import { TextArea } from "@astryxdesign/core/TextArea";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import type { MqttStatusEvent, OperationResult, WorkMode } from "@shared/ipc";
 import {
@@ -22,11 +22,14 @@ import {
   DOCK_PROFILES,
   type DockCommandDef,
   getCommandDangerLevel,
+  getModuleCommandsForGeneration,
   isAsyncCommand,
   type MonitoredDock,
 } from "@shared/protocol";
 import { Lock, RefreshCw, Send, ShieldAlert } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+
+const JsonCodeEditor = lazy(() => import("@/components/JsonCodeEditor"));
 
 export interface SentCommandRecord {
   tid: string;
@@ -51,8 +54,8 @@ interface CommandWorkbenchCardProps {
 function initialFieldValues(
   cmd: DockCommandDef,
   ctx: { dockSn: string; relaySn: string | null },
-): Record<string, string | number> {
-  const out: Record<string, string | number> = {};
+): Record<string, string | number | boolean> {
+  const out: Record<string, string | number | boolean> = {};
   for (const field of cmd.fields) {
     if (field.autoFill === "dockSn") {
       out[field.key] = ctx.dockSn;
@@ -74,15 +77,39 @@ export const CommandWorkbenchCard = ({
   onUnlockActiveMode,
 }: CommandWorkbenchCardProps) => {
   const profile = dock.generation ? DOCK_PROFILES[dock.generation] : null;
-  const commands = profile?.commands ?? [];
+  const moduleGroups = useMemo(
+    () => (dock.generation ? getModuleCommandsForGeneration(dock.generation) : []),
+    [dock.generation],
+  );
+  const [selectedModule, setSelectedModule] = useState<string>("cmd");
+
+  const commands = useMemo(() => {
+    if (selectedModule === "all") {
+      return moduleGroups.flatMap((g) => g.commands);
+    }
+    return (
+      moduleGroups.find((g) => g.id === selectedModule)?.commands ?? moduleGroups[0]?.commands ?? []
+    );
+  }, [moduleGroups, selectedModule]);
 
   const [selectedMethod, setSelectedMethod] = useState<string>(commands[0]?.method ?? "cover_open");
-  const [fieldValues, setFieldValues] = useState<Record<string, string | number>>({});
+  const [fieldValues, setFieldValues] = useState<Record<string, string | number | boolean>>({});
   const [customJsonMode, setCustomJsonMode] = useState(false);
   const [payload, setPayload] = useState<string>("");
   const [errorText, setErrorText] = useState<string | null>(null);
   const [dangerDialogOpen, setDangerDialogOpen] = useState(false);
   const [confirmSnInput, setConfirmSnInput] = useState("");
+
+  const moduleOptions = useMemo(() => {
+    const total = moduleGroups.reduce((acc, g) => acc + g.commands.length, 0);
+    return [
+      ...moduleGroups.map((g) => ({
+        value: g.id,
+        label: `${g.label} (${g.commands.length})`,
+      })),
+      { value: "all", label: `全部模块 (${total})` },
+    ];
+  }, [moduleGroups]);
 
   const activeCommand = useMemo(
     () => commands.find((c) => c.method === selectedMethod) ?? commands[0] ?? null,
@@ -108,7 +135,7 @@ export const CommandWorkbenchCard = ({
     setPayload(nextPayload);
   }, [activeCommand, dock.gatewaySn, dock.relaySn, dock.sn]);
 
-  const updateFieldValue = (key: string, value: string | number) => {
+  const updateFieldValue = (key: string, value: string | number | boolean) => {
     if (!activeCommand) return;
     const nextVals = { ...fieldValues, [key]: value };
     setFieldValues(nextVals);
@@ -266,31 +293,57 @@ export const CommandWorkbenchCard = ({
               />
             ) : (
               <>
-                <Selector
-                  label={`选择指令（${commands.length} 项）`}
-                  size="sm"
-                  variant="secondary"
-                  width="100%"
-                  options={commandOptions}
-                  value={activeCommand?.method}
-                  onChange={(val) => {
-                    if (val) {
-                      setSelectedMethod(val);
-                      setErrorText(null);
-                    }
-                  }}
-                />
+                <HStack gap={2} align="end" width="100%">
+                  <VStack width={156}>
+                    <Selector
+                      label="协议模块"
+                      size="sm"
+                      variant="secondary"
+                      width="100%"
+                      options={moduleOptions}
+                      value={selectedModule}
+                      onChange={(val) => {
+                        if (val) {
+                          setSelectedModule(val);
+                          setErrorText(null);
+                        }
+                      }}
+                    />
+                  </VStack>
+                  <VStack width="100%">
+                    <Selector
+                      label={`选择指令（${commands.length} 项）`}
+                      size="sm"
+                      variant="secondary"
+                      width="100%"
+                      options={commandOptions}
+                      value={activeCommand?.method}
+                      onChange={(val) => {
+                        if (val) {
+                          setSelectedMethod(val);
+                          setErrorText(null);
+                        }
+                      }}
+                    />
+                  </VStack>
+                </HStack>
 
                 {customJsonMode ? (
-                  <TextArea
-                    label="自定义请求报文 (JSON)"
-                    value={payload}
-                    onChange={setPayload}
-                    rows={isObserver ? 4 : 5}
-                    width="100%"
-                  />
+                  <Suspense
+                    fallback={
+                      <Text type="supporting" color="secondary">
+                        正在加载 JSON 编辑器…
+                      </Text>
+                    }
+                  >
+                    <JsonCodeEditor
+                      value={payload}
+                      onChange={setPayload}
+                      height={isObserver ? "104px" : "136px"}
+                    />
+                  </Suspense>
                 ) : (
-                  <VStack gap={3}>
+                  <VStack gap={2}>
                     {/* 官方功能说明与路由摘要 */}
                     <Card variant="muted" padding={3} elevation="none">
                       <VStack gap={1.5}>
@@ -323,59 +376,67 @@ export const CommandWorkbenchCard = ({
                       </VStack>
                     </Card>
 
-                    {/* 仅当指令包含参数时才渲染参数表单 */}
+                    {/* 仅当指令包含参数时才渲染参数表单，多参数表单自动内部滚动 */}
                     {activeCommand && activeCommand.fields.length > 0 && (
-                      <Grid columns={{ minWidth: 180, max: 2 }} gap={2}>
-                        {activeCommand.fields.map((field) => {
-                          const currentVal = fieldValues[field.key] ?? field.defaultValue;
-                          if (field.type === "select" && field.options) {
+                      <VStack
+                        height={activeCommand.fields.length > 2 ? 124 : undefined}
+                        isScrollable={activeCommand.fields.length > 2}
+                      >
+                        <Grid columns={{ minWidth: 180, max: 2 }} gap={2}>
+                          {activeCommand.fields.map((field) => {
+                            const currentVal = fieldValues[field.key] ?? field.defaultValue;
+                            if (field.type === "select" && field.options) {
+                              return (
+                                <Selector
+                                  key={field.key}
+                                  label={field.label}
+                                  size="sm"
+                                  variant="secondary"
+                                  width="100%"
+                                  options={field.options}
+                                  value={String(currentVal)}
+                                  onChange={(val) => {
+                                    if (val != null) {
+                                      const coerced =
+                                        typeof field.defaultValue === "boolean"
+                                          ? val === "true"
+                                          : typeof field.defaultValue === "number"
+                                            ? Number(val)
+                                            : val;
+                                      updateFieldValue(field.key, coerced);
+                                    }
+                                  }}
+                                />
+                              );
+                            }
+                            if (field.type === "number") {
+                              return (
+                                <NumberInput
+                                  key={field.key}
+                                  label={field.label}
+                                  size="sm"
+                                  width="100%"
+                                  min={field.min}
+                                  max={field.max}
+                                  value={Number(currentVal)}
+                                  onChange={(val) => updateFieldValue(field.key, val)}
+                                />
+                              );
+                            }
                             return (
-                              <Selector
+                              <TextInput
                                 key={field.key}
                                 label={field.label}
                                 size="sm"
-                                variant="secondary"
                                 width="100%"
-                                options={field.options}
+                                placeholder={field.placeholder}
                                 value={String(currentVal)}
-                                onChange={(val) => {
-                                  if (val != null) {
-                                    updateFieldValue(
-                                      field.key,
-                                      typeof field.defaultValue === "number" ? Number(val) : val,
-                                    );
-                                  }
-                                }}
-                              />
-                            );
-                          }
-                          if (field.type === "number") {
-                            return (
-                              <NumberInput
-                                key={field.key}
-                                label={field.label}
-                                size="sm"
-                                width="100%"
-                                min={field.min}
-                                max={field.max}
-                                value={Number(currentVal)}
                                 onChange={(val) => updateFieldValue(field.key, val)}
                               />
                             );
-                          }
-                          return (
-                            <TextInput
-                              key={field.key}
-                              label={field.label}
-                              size="sm"
-                              width="100%"
-                              placeholder={field.placeholder}
-                              value={String(currentVal)}
-                              onChange={(val) => updateFieldValue(field.key, val)}
-                            />
-                          );
-                        })}
-                      </Grid>
+                          })}
+                        </Grid>
+                      </VStack>
                     )}
                   </VStack>
                 )}
@@ -418,43 +479,55 @@ export const CommandWorkbenchCard = ({
         width={440}
         purpose="form"
       >
-        <DialogHeader
-          title={`高危指令确认：${activeCommand?.label ?? ""}`}
-          subtitle={`方法 ${activeCommand?.method ?? ""} 可能直接影响真机安全或中断任务`}
-          onOpenChange={setDangerDialogOpen}
+        <Layout
+          header={
+            <DialogHeader
+              title={`高危指令确认：${activeCommand?.label ?? ""}`}
+              subtitle={`方法 ${activeCommand?.method ?? ""} 可能直接影响真机安全或中断任务`}
+              onOpenChange={setDangerDialogOpen}
+            />
+          }
+          content={
+            <LayoutContent>
+              <VStack gap={3}>
+                <Banner
+                  status="error"
+                  title="二次核对机场 SN"
+                  description={`请输入目标机场 SN 后四位（${snSuffix}）以确认发送此指令。`}
+                />
+                <TextInput
+                  label={`输入 SN 后四位（${snSuffix}）`}
+                  value={confirmSnInput}
+                  onChange={setConfirmSnInput}
+                  placeholder={snSuffix}
+                  width="100%"
+                />
+              </VStack>
+            </LayoutContent>
+          }
+          footer={
+            <LayoutFooter hasDivider>
+              <HStack justify="end" gap={2}>
+                <Button
+                  label="取消"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setDangerDialogOpen(false)}
+                />
+                <Button
+                  label="确认发送高危指令"
+                  variant="destructive"
+                  size="sm"
+                  isDisabled={confirmSnInput.trim().toUpperCase() !== snSuffix}
+                  onClick={() => {
+                    setDangerDialogOpen(false);
+                    void executePublish();
+                  }}
+                />
+              </HStack>
+            </LayoutFooter>
+          }
         />
-        <VStack gap={3} padding={4}>
-          <Banner
-            status="error"
-            title="二次核对机场 SN"
-            description={`请输入目标机场 SN 后四位（${snSuffix}）以确认发送此指令。`}
-          />
-          <TextInput
-            label={`输入 SN 后四位（${snSuffix}）`}
-            value={confirmSnInput}
-            onChange={setConfirmSnInput}
-            placeholder={snSuffix}
-            width="100%"
-          />
-          <HStack justify="end" gap={2} paddingBlockStart={1}>
-            <Button
-              label="取消"
-              variant="secondary"
-              size="sm"
-              onClick={() => setDangerDialogOpen(false)}
-            />
-            <Button
-              label="确认发送高危指令"
-              variant="destructive"
-              size="sm"
-              isDisabled={confirmSnInput.trim().toUpperCase() !== snSuffix}
-              onClick={() => {
-                setDangerDialogOpen(false);
-                void executePublish();
-              }}
-            />
-          </HStack>
-        </VStack>
       </Dialog>
     </>
   );

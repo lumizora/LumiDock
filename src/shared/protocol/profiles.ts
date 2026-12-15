@@ -3,6 +3,7 @@
  * 严格仅适配 Dock 2 (3-2-0)、Dock 3 (3-3-0)、Dock 4 (9-131-0 + O4 地面站 8-135-0)，不做任何通用兜底。
  */
 
+import { PROTOCOL_CATALOG, type ProtocolMethodEntry } from "./generated-catalog";
 import type { CommandDangerLevel, DockGeneration } from "./types";
 
 export type { CommandDangerLevel, DockGeneration };
@@ -13,7 +14,7 @@ export interface CommandFieldDef {
   key: string;
   label: string;
   type: CommandFieldType;
-  defaultValue: string | number;
+  defaultValue: string | number | boolean;
   placeholder?: string;
   min?: number;
   max?: number;
@@ -25,12 +26,12 @@ export interface CommandFieldDef {
 export interface DockCommandDef {
   method: string;
   label: string;
-  category: "调试与电源" | "舱盖与飞行器" | "环境与告警" | "链路与 eSIM" | "换电与标定";
+  category: string;
   /** 该指令是否需要 data 字段。 */
   fields: CommandFieldDef[];
   /** 可选自定义 data 构造器（如 rtk_calibration 的嵌套数组结构）。 */
   buildData?: (
-    values: Record<string, string | number>,
+    values: Record<string, string | number | boolean>,
     ctx: { dockSn: string; gatewaySn: string; relaySn: string | null },
   ) => Record<string, unknown> | null;
 }
@@ -815,6 +816,11 @@ const ASYNC_METHODS = new Set([
   "esim_operator_switch",
   "rtk_calibration",
   "manual_battery_swap",
+  "flighttask_prepare",
+  "flighttask_execute",
+  "takeoff_to_point",
+  "ota_create",
+  "fileupload_start",
 ]);
 
 /** 判断是否为过程性异步指令（会通过 events 持续上报多阶段进度直至终态）。 */
@@ -822,11 +828,180 @@ export function isAsyncCommand(method: string): boolean {
   return ASYNC_METHODS.has(method);
 }
 
+const EXTRA_DANGER_METHODS = new Set([
+  "flighttask_execute",
+  "takeoff_to_point",
+  "ota_create",
+  "emergency_stop",
+  "drone_emergency_stop",
+  "drc_force_landing",
+  "drc_emergency_landing",
+]);
+
 /** 根据方法名返回指令危险等级，用于真机安全护栏分级确认。 */
 export function getCommandDangerLevel(method: string): CommandDangerLevel {
-  if (DANGER_METHODS.has(method) || method.startsWith("fts_")) return "danger";
+  if (DANGER_METHODS.has(method) || EXTRA_DANGER_METHODS.has(method) || method.startsWith("fts_")) {
+    return "danger";
+  }
   if (CAUTION_METHODS.has(method)) return "caution";
   return "safe";
+}
+
+export const PROTOCOL_MODULE_LABELS: Record<string, string> = {
+  cmd: "远程调试",
+  wayline: "航线任务",
+  live: "直播推流",
+  media: "媒体管理",
+  firmware: "固件升级",
+  log: "远程日志",
+  config: "配置更新",
+  drc: "指令飞行",
+  flysafe: "远程解禁",
+  "custom-fly-region": "自定义飞行区",
+  fts: "飞行终止 (FTS)",
+  "payload-control": "负载控制",
+  "remote-control": "远程控制",
+  device: "设备管理",
+  organization: "组织管理",
+  airsense: "AirSense",
+};
+
+export interface ModuleCommandGroup {
+  id: string;
+  label: string;
+  commands: DockCommandDef[];
+}
+
+function catalogEntryToCommandDef(
+  entry: ProtocolMethodEntry,
+  generation: DockGeneration,
+): DockCommandDef {
+  const category = PROTOCOL_MODULE_LABELS[entry.module] ?? entry.module;
+  const fields: CommandFieldDef[] = entry.fields.map((f) => {
+    const lowerType = f.type.toLowerCase();
+    const label = f.name && f.name !== f.key ? `${f.name} (${f.key})` : f.key;
+
+    if (f.enumOptions && f.enumOptions.length > 0) {
+      const options = f.enumOptions.map((o) => ({ value: o.value, label: o.label }));
+      const firstVal = options[0]!.value;
+      let defaultValue: string | number | boolean = firstVal;
+      if (lowerType === "bool" && (firstVal === "true" || firstVal === "false")) {
+        defaultValue = firstVal === "true";
+      } else if (
+        (lowerType.includes("int") || lowerType === "bool") &&
+        firstVal.trim().length > 0 &&
+        Number.isFinite(Number(firstVal))
+      ) {
+        defaultValue = Number(firstVal);
+      }
+      return {
+        key: f.key,
+        label,
+        type: "select",
+        defaultValue,
+        options,
+      };
+    }
+
+    const isNum =
+      lowerType.includes("int") || lowerType.includes("float") || lowerType.includes("double");
+    const autoFill: CommandFieldDef["autoFill"] =
+      generation === "dock4" && f.key === "device_sn" ? "dockSn" : undefined;
+    return {
+      key: f.key,
+      label,
+      type: isNum ? "number" : "text",
+      defaultValue: isNum ? (f.min != null && f.min > 0 ? f.min : 0) : "",
+      min: f.min,
+      max: f.max,
+      placeholder: f.type,
+      autoFill,
+    };
+  });
+  return {
+    method: entry.method,
+    label: entry.title || entry.method,
+    category,
+    fields,
+  };
+}
+
+const moduleCatalogCache = new Map<DockGeneration, ModuleCommandGroup[]>();
+
+/**
+ * 合并手工精调的远程调试命令与 Codegen 生成的全模块下行 services 指令，按模块分组返回。
+ */
+export function getModuleCommandsForGeneration(generation: DockGeneration): ModuleCommandGroup[] {
+  const cached = moduleCatalogCache.get(generation);
+  if (cached) return cached;
+
+  const profile = DOCK_PROFILES[generation];
+  const groupsMap = new Map<string, DockCommandDef[]>();
+  const seenMethods = new Set<string>();
+
+  // 1. 远程调试模块优先保留手工精调的表单与枚举
+  groupsMap.set("cmd", [...profile.commands]);
+  for (const cmd of profile.commands) {
+    seenMethods.add(cmd.method);
+  }
+
+  // 2. 补充 Codegen 从官方文档抽取的全模块下行 services 指令
+  const catalogEntries = PROTOCOL_CATALOG[generation];
+  for (const entry of catalogEntries) {
+    if (entry.direction !== "down") continue;
+    if (!entry.topic.includes("/services") || entry.topic.includes("_reply")) continue;
+    if (seenMethods.has(entry.method)) continue;
+    seenMethods.add(entry.method);
+
+    const def = catalogEntryToCommandDef(entry, generation);
+    const list = groupsMap.get(entry.module);
+    if (list) list.push(def);
+    else groupsMap.set(entry.module, [def]);
+  }
+
+  const orderedModuleIds = [
+    "cmd",
+    "wayline",
+    "live",
+    "media",
+    "firmware",
+    "log",
+    "config",
+    "drc",
+    "payload-control",
+    "flysafe",
+    "custom-fly-region",
+    "fts",
+    "remote-control",
+    "device",
+    "organization",
+    "airsense",
+  ];
+
+  const result: ModuleCommandGroup[] = [];
+  for (const id of orderedModuleIds) {
+    const cmds = groupsMap.get(id);
+    if (cmds && cmds.length > 0) {
+      result.push({
+        id,
+        label: PROTOCOL_MODULE_LABELS[id] ?? id,
+        commands: cmds,
+      });
+      groupsMap.delete(id);
+    }
+  }
+  for (const [id, cmds] of groupsMap.entries()) {
+    if (cmds.length > 0) {
+      result.push({
+        id,
+        label: PROTOCOL_MODULE_LABELS[id] ?? id,
+        commands: cmds,
+      });
+    }
+  }
+
+  moduleCatalogCache.set(generation, result);
+  return result;
 }
 
 export const DOCK_GENERATION_OPTIONS: Array<{ value: DockGeneration; label: string }> = [
@@ -892,7 +1067,7 @@ export function detectDockGeneration(params: {
 
 export function buildCommandPayload(
   cmd: DockCommandDef,
-  values: Record<string, string | number>,
+  values: Record<string, string | number | boolean>,
   ctx: { dockSn: string; gatewaySn: string; relaySn: string | null },
   tid?: string,
   bid?: string,
@@ -913,6 +1088,9 @@ export function buildCommandPayload(
       const raw = values[field.key];
       if (field.type === "number") {
         dataObj[field.key] = Number(raw ?? field.defaultValue);
+      } else if (field.type === "select" && typeof field.defaultValue === "boolean") {
+        const effective = raw ?? field.defaultValue;
+        dataObj[field.key] = effective === true || effective === "true";
       } else if (field.type === "select" && typeof field.defaultValue === "number") {
         dataObj[field.key] = Number(raw ?? field.defaultValue);
       } else {

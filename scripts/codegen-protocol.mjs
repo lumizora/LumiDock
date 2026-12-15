@@ -18,11 +18,87 @@ const SOURCES = [
 
 function cleanMarkdown(text) {
   return text
-    .replace(/\\_/g, "_")
     .replace(/\*\*/g, "")
-    .replace(/_([^_]+)_/g, "$1")
+    .replace(/`/g, "")
+    .replace(/_\{([^}]+)\}_/g, "{$1}")
+    .replace(/(^|\s)_([^_\s][^_]*)_(?=\s|$|\/)/g, "$1$2")
+    .replace(/\\_/g, "_")
+    .replace(/\\+$/g, "")
+    .trim();
+}
+
+const META_CONSTRAINT_KEYS = new Set([
+  "min",
+  "max",
+  "step",
+  "unit_name",
+  "size",
+  "item_type",
+  "length",
+  "precision",
+]);
+
+function parseConstraintObject(rawCell) {
+  if (!rawCell) return null;
+  const normalized = rawCell
+    .replace(/\\_/g, "_")
+    .replace(/\\\[/g, "[")
+    .replace(/\\\]/g, "]")
     .replace(/`/g, "")
     .trim();
+  const jsonStart = normalized.indexOf("{");
+  const jsonEnd = normalized.lastIndexOf("}");
+  if (jsonStart < 0 || jsonEnd <= jsonStart) return null;
+  const candidate = normalized.slice(jsonStart, jsonEnd + 1);
+  try {
+    const parsed = JSON.parse(candidate);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    // 兼容部分官方文档中未加引号的数字 key，如 {1: "手动标定"}
+    try {
+      const quoted = candidate.replace(/([{,]\s*)(-?\d+)\s*:/g, '$1"$2":');
+      const parsed = JSON.parse(quoted);
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+}
+
+function extractFieldConstraints(type, rawConstraint) {
+  const lowerType = type.toLowerCase();
+  const obj = parseConstraintObject(rawConstraint);
+  const out = {};
+
+  if (obj) {
+    const minVal = Number(obj.min);
+    if (obj.min !== undefined && obj.min !== "" && Number.isFinite(minVal)) {
+      out.min = minVal;
+    }
+    const maxVal = Number(obj.max);
+    if (obj.max !== undefined && obj.max !== "" && Number.isFinite(maxVal)) {
+      out.max = maxVal;
+    }
+
+    const enumEntries = Object.entries(obj).filter(
+      ([k, v]) => !META_CONSTRAINT_KEYS.has(k) && (typeof v === "string" || typeof v === "number"),
+    );
+    if (enumEntries.length > 0 && (lowerType.includes("enum") || lowerType.includes("bool"))) {
+      out.enumOptions = enumEntries.map(([k, v]) => ({
+        value: String(k),
+        label: `${k} — ${String(v).trim()}`,
+      }));
+    }
+  }
+
+  if (!out.enumOptions && lowerType === "bool") {
+    out.enumOptions = [
+      { value: "false", label: "false — 关闭 / 否" },
+      { value: "true", label: "true — 开启 / 是" },
+    ];
+  }
+
+  return out;
 }
 
 function parseDocFile(content, moduleName, docPath) {
@@ -42,7 +118,7 @@ function parseDocFile(content, moduleName, docPath) {
     const topicMatch = section.match(/\*\*Topic:\*\*\s*([^\r\n]+)/i);
     const dirMatch = section.match(/\*\*Direction:\*\*\s*(up|down)/i);
 
-    const topic = topicMatch ? cleanMarkdown(topicMatch[1]) : "";
+    const topic = topicMatch ? cleanMarkdown(topicMatch[1]).replace(/\/\s+\{/g, "/{") : "";
     const direction = dirMatch ? dirMatch[1].toLowerCase() : "unknown";
 
     // Parse top-level Data fields (stop before reply topic block if present)
@@ -58,15 +134,16 @@ function parseDocFile(content, moduleName, docPath) {
       if (!inTable) continue;
       if (line.startsWith("| ---")) continue;
       if (!line.startsWith("|")) break;
-      const cells = line
-        .split("|")
-        .slice(1, -1)
-        .map((c) => cleanMarkdown(c));
+      const rawCells = line.split("|").slice(1, -1);
+      const cells = rawCells.map((c) => cleanMarkdown(c));
       if (cells.length >= 3 && cells[0] && !cells[0].startsWith("»")) {
+        const fieldType = cells[2] ?? "unknown";
+        const constraints = extractFieldConstraints(fieldType, rawCells[3] ?? "");
         fields.push({
           key: cells[0],
           name: cells[1] ?? cells[0],
-          type: cells[2] ?? "unknown",
+          type: fieldType,
+          ...constraints,
         });
       }
     }
@@ -110,6 +187,9 @@ export interface ProtocolMethodField {
   readonly key: string;
   readonly name: string;
   readonly type: string;
+  readonly enumOptions?: ReadonlyArray<{ readonly value: string; readonly label: string }>;
+  readonly min?: number;
+  readonly max?: number;
 }
 
 export interface ProtocolMethodEntry {
@@ -234,3 +314,44 @@ await writeFile(ERROR_CODE_OUT, errorBanner, "utf-8");
 console.log(
   `[codegen] Generated ${ERROR_CODE_OUT}: ${Object.keys(errorCodes).length} error codes, ${Object.keys(errorSolutions).length} troubleshooting hints`,
 );
+
+// 3. 从 docs/reference/hms.json 与可选 hms-extra.json 提取官方中文 HMS 健康告警文案字典
+const HMS_DOC = path.join(DOCS_ROOT, "reference", "hms.json");
+const HMS_EXTRA_DOC = path.join(DOCS_ROOT, "reference", "hms-extra.json");
+const HMS_OUT = path.join(ROOT, "src/shared/protocol/generated-hms.ts");
+
+function mergeHmsEntries(target, raw) {
+  for (const [rawKey, entry] of Object.entries(raw)) {
+    if (!entry || typeof entry !== "object") continue;
+    const normalizedKey = rawKey.toLowerCase();
+    // 跳过官方源中的拼写重复键（如 fpv_tip_0x0x161000c5）
+    if (normalizedKey.includes("0x0x")) continue;
+    const zh = typeof entry.zh === "string" ? entry.zh.trim() : "";
+    const en = typeof entry.en === "string" ? entry.en.trim() : "";
+    const text = zh || en;
+    if (!text) continue;
+    target[normalizedKey] = text;
+  }
+}
+
+const hmsRaw = JSON.parse(await readFile(HMS_DOC, "utf-8"));
+const hmsDict = {};
+mergeHmsEntries(hmsDict, hmsRaw);
+
+try {
+  const extraRaw = JSON.parse(await readFile(HMS_EXTRA_DOC, "utf-8"));
+  mergeHmsEntries(hmsDict, extraRaw);
+} catch {
+  // hms-extra.json 为可选补充源，用于登记官方 hms.json 暂未同步的新固件告警码
+}
+
+const hmsBanner = `/**
+ * AUTO-GENERATED by scripts/codegen-protocol.mjs from docs/reference/hms.json & optional hms-extra.json.
+ * Do not edit manually; re-run \`pnpm protocol:codegen\` after updating docs/.
+ */
+
+export const DJI_HMS_MESSAGES: Record<string, string> = ${JSON.stringify(hmsDict, null, 2)};
+`;
+
+await writeFile(HMS_OUT, hmsBanner, "utf-8");
+console.log(`[codegen] Generated ${HMS_OUT}: ${Object.keys(hmsDict).length} HMS templates`);

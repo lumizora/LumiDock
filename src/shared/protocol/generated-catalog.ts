@@ -7,6 +7,9 @@ export interface ProtocolMethodField {
   readonly key: string;
   readonly name: string;
   readonly type: string;
+  readonly enumOptions?: ReadonlyArray<{ readonly value: string; readonly label: string }>;
+  readonly min?: number;
+  readonly max?: number;
 }
 
 export interface ProtocolMethodEntry {
@@ -27,7 +30,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "airsense_warning",
       "title": "Airsense 告警通知",
       "module": "airsense",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/airsense.md",
       "fields": [
@@ -39,17 +42,43 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "warning_level",
           "name": "告警等级",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 无危险"
+            },
+            {
+              "value": "1",
+              "label": "1 — 等级一"
+            },
+            {
+              "value": "2",
+              "label": "2 — 等级二"
+            },
+            {
+              "value": "3",
+              "label": "3 — 等级三"
+            },
+            {
+              "value": "4",
+              "label": "4 — 等级四"
+            }
+          ]
         },
         {
           "key": "latitude",
           "name": "纬度",
-          "type": "float"
+          "type": "float",
+          "min": -90,
+          "max": 90
         },
         {
           "key": "longitude",
           "name": "经度",
-          "type": "float"
+          "type": "float",
+          "min": -180,
+          "max": 180
         },
         {
           "key": "altitude",
@@ -59,7 +88,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "altitude_type",
           "name": "绝对高度类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 椭球高"
+            },
+            {
+              "value": "1",
+              "label": "1 — 海拔高"
+            }
+          ]
         },
         {
           "key": "heading",
@@ -74,7 +113,21 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "vert_trend",
           "name": "相对高度变化趋势",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 相对高度不变"
+            },
+            {
+              "value": "1",
+              "label": "1 — 相对高度上升"
+            },
+            {
+              "value": "2",
+              "label": "2 — 相对高度下降"
+            }
+          ]
         },
         {
           "key": "distance",
@@ -84,10 +137,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "coverforceclose",
+      "method": "cover_force_close",
       "title": "强制关舱盖进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/cmd.md",
       "fields": [
@@ -107,7 +160,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "drone_close",
       "title": "飞行器关机进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/cmd.md",
       "fields": [
@@ -127,7 +180,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "device_reboot",
       "title": "机场重启进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/cmd.md",
       "fields": [
@@ -147,7 +200,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "cover_close",
       "title": "关闭舱盖进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/cmd.md",
       "fields": [
@@ -167,7 +220,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "cover_open",
       "title": "打开舱盖进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/cmd.md",
       "fields": [
@@ -187,7 +240,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "charge_open",
       "title": "打开充电进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/cmd.md",
       "fields": [
@@ -207,7 +260,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "charge_close",
       "title": "关闭充电进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/cmd.md",
       "fields": [
@@ -227,7 +280,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "drone_format",
       "title": "飞行器数据格式化进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/cmd.md",
       "fields": [
@@ -247,7 +300,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "device_format",
       "title": "机场数据格式化进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/cmd.md",
       "fields": [
@@ -267,7 +320,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "esim_activate",
       "title": "eSIM 激活进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/cmd.md",
       "fields": [
@@ -284,10 +337,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "esimoperatorswitch",
+      "method": "esim_operator_switch",
       "title": "eSIM 的运营商切换进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/cmd.md",
       "fields": [
@@ -304,107 +357,155 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "coverforceclose",
+      "method": "cover_force_close",
       "title": "强制关舱盖",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/cmd.md",
       "fields": []
     },
     {
-      "method": "debugmodeopen",
+      "method": "debug_mode_open",
       "title": "调试模式开启",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/cmd.md",
       "fields": []
     },
     {
-      "method": "debugmodeclose",
+      "method": "debug_mode_close",
       "title": "调试模式关闭",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/cmd.md",
       "fields": []
     },
     {
-      "method": "supplementlightopen",
+      "method": "supplement_light_open",
       "title": "打开补光灯",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/cmd.md",
       "fields": []
     },
     {
-      "method": "supplementlightclose",
+      "method": "supplement_light_close",
       "title": "关闭补光灯",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/cmd.md",
       "fields": []
     },
     {
-      "method": "batterymaintenanceswitch",
+      "method": "battery_maintenance_switch",
       "title": "电池保养状态切换",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/cmd.md",
       "fields": [
         {
           "key": "action",
           "name": "操作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "airconditionermode_switch",
+      "method": "air_conditioner_mode_switch",
       "title": "机场空调工作模式切换",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/cmd.md",
       "fields": [
         {
           "key": "action",
           "name": "操作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 使机场空调进入空闲模式(关闭制冷、制热或除湿)"
+            },
+            {
+              "value": "1",
+              "label": "1 — 使机场空调进入制冷模式"
+            },
+            {
+              "value": "2",
+              "label": "2 — 使机场空调进入制热模式"
+            },
+            {
+              "value": "3",
+              "label": "3 — 使机场空调进入除湿模式(除湿包含制冷除湿及制热除湿，由设备端根据自身所处情况自动化处理，无需用户介入)"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "alarmstateswitch",
+      "method": "alarm_state_switch",
       "title": "机场声光报警开关",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/cmd.md",
       "fields": [
         {
           "key": "action",
           "name": "操作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "batterystoremode_switch",
+      "method": "battery_store_mode_switch",
       "title": "电池运行模式切换",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/cmd.md",
       "fields": [
         {
           "key": "action",
           "name": "操作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "1",
+              "label": "1 — 计划模式"
+            },
+            {
+              "value": "2",
+              "label": "2 — 待命模式"
+            }
+          ]
         }
       ]
     },
@@ -412,7 +513,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "device_reboot",
       "title": "机场重启",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/cmd.md",
       "fields": []
@@ -421,7 +522,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "drone_open",
       "title": "飞行器开机",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/cmd.md",
       "fields": []
@@ -430,7 +531,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "drone_close",
       "title": "飞行器关机",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/cmd.md",
       "fields": []
@@ -439,7 +540,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "device_format",
       "title": "机场数据格式化",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/cmd.md",
       "fields": []
@@ -448,7 +549,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "drone_format",
       "title": "飞行器数据格式化",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/cmd.md",
       "fields": []
@@ -457,7 +558,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "cover_open",
       "title": "打开舱盖",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/cmd.md",
       "fields": []
@@ -466,7 +567,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "cover_close",
       "title": "关闭舱盖",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/cmd.md",
       "fields": []
@@ -475,7 +576,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "charge_open",
       "title": "打开充电",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/cmd.md",
       "fields": []
@@ -484,23 +585,33 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "charge_close",
       "title": "关闭充电",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/cmd.md",
       "fields": []
     },
     {
-      "method": "sdrworkmodeswitch",
+      "method": "sdr_workmode_switch",
       "title": "增强图传开关",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/cmd.md",
       "fields": [
         {
           "key": "link_workmode",
           "name": "图传模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 仅使用 SDR"
+            },
+            {
+              "value": "1",
+              "label": "1 — 4G 增强模式"
+            }
+          ]
         }
       ]
     },
@@ -508,7 +619,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "esim_activate",
       "title": "eSIM 激活",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/cmd.md",
       "fields": [
@@ -520,15 +631,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "device_type",
           "name": "目标设备类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "dock",
+              "label": "dock — 设置机场 Dongle"
+            },
+            {
+              "value": "drone",
+              "label": "drone — 设置飞行器 Dongle"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "simslotswitch",
+      "method": "sim_slot_switch",
       "title": "eSIM 和 SIM 切换",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/cmd.md",
       "fields": [
@@ -540,20 +661,40 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "device_type",
           "name": "目标设备类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "dock",
+              "label": "dock — 设置机场 Dongle"
+            },
+            {
+              "value": "drone",
+              "label": "drone — 设置飞行器 Dongle"
+            }
+          ]
         },
         {
           "key": "sim_slot",
           "name": "切换的目标卡槽",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "1",
+              "label": "1 — 实体 SIM 卡"
+            },
+            {
+              "value": "2",
+              "label": "2 — eSIM"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "esimoperatorswitch",
+      "method": "esim_operator_switch",
       "title": "eSIM 的运营商切换",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/cmd.md",
       "fields": [
@@ -565,12 +706,36 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "device_type",
           "name": "目标设备类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "dock",
+              "label": "dock — 设置机场 Dongle"
+            },
+            {
+              "value": "drone",
+              "label": "drone — 设置飞行器 Dongle"
+            }
+          ]
         },
         {
           "key": "esim_operator",
           "name": "切换的目标运营商",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "1",
+              "label": "1 — 移动"
+            },
+            {
+              "value": "2",
+              "label": "2 — 联通"
+            },
+            {
+              "value": "3",
+              "label": "3 — 电信"
+            }
+          ]
         }
       ]
     },
@@ -578,34 +743,68 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "config",
       "title": "获取配置",
       "module": "config",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "dock2/config.md",
       "fields": [
         {
           "key": "config_type",
           "name": "配置类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "json",
+              "label": "json — json 格式"
+            }
+          ]
         },
         {
           "key": "config_scope",
           "name": "配置范围",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "product",
+              "label": "product — 产品维度"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "flightareassync_progress",
+      "method": "flight_areas_sync_progress",
       "title": "自定义飞行区文件同步状态",
       "module": "custom-flight-area",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/custom-flight-area.md",
       "fields": [
         {
           "key": "status",
           "name": "同步状态",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "fail",
+              "label": "fail — 失败"
+            },
+            {
+              "value": "switch_fail",
+              "label": "switch_fail — 使能开关失败"
+            },
+            {
+              "value": "synchronized",
+              "label": "synchronized — 已同步"
+            },
+            {
+              "value": "synchronizing",
+              "label": "synchronizing — 同步中"
+            },
+            {
+              "value": "wait_sync",
+              "label": "wait_sync — 待同步"
+            }
+          ]
         },
         {
           "key": "reason",
@@ -620,10 +819,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "flightareasdrone_location",
+      "method": "flight_areas_drone_location",
       "title": "自定义飞行区告警信息推送",
       "module": "custom-flight-area",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/custom-flight-area.md",
       "fields": [
@@ -635,19 +834,19 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "flightareasupdate",
+      "method": "flight_areas_update",
       "title": "自定义飞行区更新指令",
       "module": "custom-flight-area",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/custom-flight-area.md",
       "fields": []
     },
     {
-      "method": "flightareasget",
+      "method": "flight_areas_get",
       "title": "自定义飞行区文件获取",
       "module": "custom-flight-area",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "dock2/custom-flight-area.md",
       "fields": []
@@ -698,22 +897,40 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "flytopoint_progress",
+      "method": "fly_to_point_progress",
       "title": "flyto 执行结果事件通知",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/drc.md",
       "fields": [
         {
-          "key": "flytoid",
+          "key": "fly_to_id",
           "name": "飞向目标点 ID",
           "type": "text"
         },
         {
           "key": "status",
           "name": "状态",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wayline_cancel",
+              "label": "wayline_cancel — 取消飞向目标点"
+            },
+            {
+              "value": "wayline_failed",
+              "label": "wayline_failed — 执行失败"
+            },
+            {
+              "value": "wayline_ok",
+              "label": "wayline_ok — 执行成功，已飞向目标点"
+            },
+            {
+              "value": "wayline_progress",
+              "label": "wayline_progress — 执行中"
+            }
+          ]
         },
         {
           "key": "result",
@@ -721,7 +938,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "int"
         },
         {
-          "key": "waypointindex",
+          "key": "way_point_index",
           "name": "当前执行到第几个航点",
           "type": "int"
         },
@@ -736,24 +953,50 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "float"
         },
         {
-          "key": "plannedpathpoints",
+          "key": "planned_path_points",
           "name": "规划的轨迹点列表",
           "type": "array"
         }
       ]
     },
     {
-      "method": "takeofftopoint_progress",
+      "method": "takeoff_to_point_progress",
       "title": "一键起飞结果事件通知",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/drc.md",
       "fields": [
         {
           "key": "status",
           "name": "任务状态",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "task_finish",
+              "label": "task_finish — 一键起飞任务完成"
+            },
+            {
+              "value": "task_ready",
+              "label": "task_ready — 准备起飞"
+            },
+            {
+              "value": "wayline_cancel",
+              "label": "wayline_cancel — 取消飞向目标点"
+            },
+            {
+              "value": "wayline_failed",
+              "label": "wayline_failed — 执行失败"
+            },
+            {
+              "value": "wayline_ok",
+              "label": "wayline_ok — 执行成功，已飞向目标点"
+            },
+            {
+              "value": "wayline_progress",
+              "label": "wayline_progress — 执行中"
+            }
+          ]
         },
         {
           "key": "result",
@@ -771,7 +1014,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "waypointindex",
+          "key": "way_point_index",
           "name": "当前执行到第几个航点",
           "type": "int"
         },
@@ -786,17 +1029,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "float"
         },
         {
-          "key": "plannedpathpoints",
+          "key": "planned_path_points",
           "name": "规划的轨迹点列表",
           "type": "array"
         }
       ]
     },
     {
-      "method": "drcstatusnotify",
+      "method": "drc_status_notify",
       "title": "DRC 链路状态通知（已废弃）",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -808,15 +1051,29 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "drc_state",
           "name": "DRC 状态",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 未连接"
+            },
+            {
+              "value": "1",
+              "label": "1 — 连接中"
+            },
+            {
+              "value": "2",
+              "label": "2 — 已连接"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "joystickinvalidnotify",
+      "method": "joystick_invalid_notify",
       "title": "DRC-飞行控制无效原因通知",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -828,10 +1085,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "cameraphototake_progress",
+      "method": "camera_photo_take_progress",
       "title": "上报拍照进度",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -848,19 +1105,19 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "flightauthoritygrab",
+      "method": "flight_authority_grab",
       "title": "飞行控制权抢夺",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": []
     },
     {
-      "method": "payloadauthoritygrab",
+      "method": "payload_authority_grab",
       "title": "负载控制权抢夺",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -872,10 +1129,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcmodeenter",
+      "method": "drc_mode_enter",
       "title": "进入指令飞行控制模式",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -887,81 +1144,141 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "osd_frequency",
           "name": "OSD 频率",
-          "type": "int"
+          "type": "int",
+          "min": 1,
+          "max": 30
         },
         {
           "key": "hsi_frequency",
           "name": "HSI 频率",
-          "type": "int"
+          "type": "int",
+          "min": 1,
+          "max": 30
         }
       ]
     },
     {
-      "method": "drcmodeexit",
+      "method": "drc_mode_exit",
       "title": "退出指令飞行控制模式",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": []
     },
     {
-      "method": "takeofftopoint",
+      "method": "takeoff_to_point",
       "title": "一键起飞",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
         {
           "key": "target_latitude",
           "name": "目标点纬度",
-          "type": "double"
+          "type": "double",
+          "min": -90,
+          "max": 90
         },
         {
           "key": "target_longitude",
           "name": "目标点经度",
-          "type": "double"
+          "type": "double",
+          "min": -180,
+          "max": 180
         },
         {
           "key": "target_height",
           "name": "目标点高度",
-          "type": "float"
+          "type": "float",
+          "min": 2,
+          "max": 1500
         },
         {
-          "key": "securitytakeoffheight",
+          "key": "security_takeoff_height",
           "name": "安全起飞高度",
-          "type": "float"
+          "type": "float",
+          "min": 20,
+          "max": 1500
         },
         {
           "key": "rth_mode",
           "name": "【必填】返航模式设置值",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 智能高度"
+            },
+            {
+              "value": "1",
+              "label": "1 — 设定高度"
+            }
+          ]
         },
         {
           "key": "rth_altitude",
           "name": "返航高度",
-          "type": "int"
+          "type": "int",
+          "min": 2,
+          "max": 1500
         },
         {
-          "key": "rclostaction",
+          "key": "rc_lost_action",
           "name": "遥控器失控动作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 悬停"
+            },
+            {
+              "value": "1",
+              "label": "1 — 着陆(降落)"
+            },
+            {
+              "value": "2",
+              "label": "2 — 返航"
+            }
+          ]
         },
         {
-          "key": "commandermodelost_action",
+          "key": "commander_mode_lost_action",
           "name": "【必填】指点飞行失控动作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 继续执行指点飞行任务"
+            },
+            {
+              "value": "1",
+              "label": "1 — 退出指点飞行任务，执行普通失控行为"
+            }
+          ]
         },
         {
-          "key": "commanderflightmode",
+          "key": "commander_flight_mode",
           "name": "【必填】指点飞行模式设置值",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 智能高度飞行"
+            },
+            {
+              "value": "1",
+              "label": "1 — 设定高度飞行"
+            }
+          ]
         },
         {
-          "key": "commanderflightheight",
+          "key": "commander_flight_height",
           "name": "【必填】指点飞行高度",
-          "type": "float"
+          "type": "float",
+          "min": 2,
+          "max": 3000
         },
         {
           "key": "flight_id",
@@ -971,7 +1288,9 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "max_speed",
           "name": "一键起飞的飞行过程中能达到的最大速度",
-          "type": "int"
+          "type": "int",
+          "min": 1,
+          "max": 15
         },
         {
           "key": "simulate_mission",
@@ -979,29 +1298,41 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "struct"
         },
         {
-          "key": "flightsafetyadvance_check",
+          "key": "flight_safety_advance_check",
           "name": "飞行安全预检查",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "flytopoint",
+      "method": "fly_to_point",
       "title": "flyto 飞向目标点",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
         {
-          "key": "flytoid",
+          "key": "fly_to_id",
           "name": "飞向目标点 ID",
           "type": "text"
         },
         {
           "key": "max_speed",
           "name": "flyto 的飞行过程中能达到的最大速度",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 15
         },
         {
           "key": "points",
@@ -1011,26 +1342,28 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "flytopoint_stop",
+      "method": "fly_to_point_stop",
       "title": "结束 flyto 飞向目标点任务",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": []
     },
     {
-      "method": "flytopoint_update",
+      "method": "fly_to_point_update",
       "title": "更新 flyto 目标点",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
         {
           "key": "max_speed",
           "name": "指令飞行过程中能达到的最大速度",
-          "type": "int"
+          "type": "int",
+          "min": 1,
+          "max": 15
         },
         {
           "key": "points",
@@ -1040,10 +1373,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "cameraframezoom",
+      "method": "camera_frame_zoom",
       "title": "负载控制-框选变焦",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -1055,40 +1388,72 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "ir",
+              "label": "ir — 红外"
+            },
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "locked",
           "name": "机头和云台的相对关系是否锁定",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 仅云台转，机身不转"
+            },
+            {
+              "value": "1",
+              "label": "1 — 锁定机头，云台和机身一起转"
+            }
+          ]
         },
         {
           "key": "x",
           "name": "目标框左上角点坐标x",
-          "type": "float"
+          "type": "float",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "y",
           "name": "目标框左上角点坐标y",
-          "type": "float"
+          "type": "float",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "width",
           "name": "目标框宽度",
-          "type": "float"
+          "type": "float",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "height",
           "name": "目标框高度",
-          "type": "float"
+          "type": "float",
+          "min": 0,
+          "max": 1
         }
       ]
     },
     {
-      "method": "cameramodeswitch",
+      "method": "camera_mode_switch",
       "title": "负载控制—切换相机模式",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -1100,15 +1465,33 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_mode",
           "name": "相机模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 拍照"
+            },
+            {
+              "value": "1",
+              "label": "1 — 录像"
+            },
+            {
+              "value": "2",
+              "label": "2 — 智能低光"
+            },
+            {
+              "value": "3",
+              "label": "3 — 全景拍照"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "cameraphototake",
+      "method": "camera_photo_take",
       "title": "负载控制—开始拍照",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -1120,10 +1503,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "cameraphotostop",
+      "method": "camera_photo_stop",
       "title": "负载控制—停止拍照",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -1135,10 +1518,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "camerarecordingstart",
+      "method": "camera_recording_start",
       "title": "负载控制—开始录像",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -1150,10 +1533,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "camerarecordingstop",
+      "method": "camera_recording_stop",
       "title": "负载控制—停止录像",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -1165,10 +1548,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "camerascreendrag",
+      "method": "camera_screen_drag",
       "title": "负载控制—画面拖动控制",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -1180,7 +1563,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "locked",
           "name": "机头和云台的相对关系是否锁定",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 仅云台转，机身不转"
+            },
+            {
+              "value": "true",
+              "label": "true — 锁定机头，云台和机身一起转"
+            }
+          ]
         },
         {
           "key": "pitch_speed",
@@ -1198,7 +1591,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "camera_aim",
       "title": "负载控制—双击成为 AIM",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -1210,30 +1603,58 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "ir",
+              "label": "ir — 红外"
+            },
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "locked",
           "name": "机头和云台的相对关系是否锁定",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 仅云台转，机身不转"
+            },
+            {
+              "value": "true",
+              "label": "true — 锁定机头，云台和机身一起转"
+            }
+          ]
         },
         {
           "key": "x",
           "name": "目标坐标 x",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "y",
           "name": "目标坐标 y",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         }
       ]
     },
     {
-      "method": "camerafocallength_set",
+      "method": "camera_focal_length_set",
       "title": "负载控制—变焦",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -1245,12 +1666,28 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "ir",
+              "label": "ir — 红外"
+            },
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "zoom_factor",
           "name": "变焦倍数",
-          "type": "double"
+          "type": "double",
+          "min": 2,
+          "max": 200
         }
       ]
     },
@@ -1258,7 +1695,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "gimbal_reset",
       "title": "负载控制—重置云台",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -1270,15 +1707,33 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "reset_mode",
           "name": "重置模式类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 回中"
+            },
+            {
+              "value": "1",
+              "label": "1 — 向下"
+            },
+            {
+              "value": "2",
+              "label": "2 — 偏航回中"
+            },
+            {
+              "value": "3",
+              "label": "3 — 俯仰向下"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "cameralookat",
+      "method": "camera_look_at",
       "title": "负载控制—Look At",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -1290,30 +1745,46 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "locked",
           "name": "机头和云台的相对关系是否锁定",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 仅云台转，机身不转"
+            },
+            {
+              "value": "true",
+              "label": "true — 锁定机头，云台和机身一起转"
+            }
+          ]
         },
         {
           "key": "latitude",
           "name": "目标点纬度",
-          "type": "double"
+          "type": "double",
+          "min": -90,
+          "max": 90
         },
         {
           "key": "longitude",
           "name": "目标点经度",
-          "type": "double"
+          "type": "double",
+          "min": -180,
+          "max": 180
         },
         {
           "key": "height",
           "name": "目标点高度",
-          "type": "float"
+          "type": "float",
+          "min": 2,
+          "max": 10000
         }
       ]
     },
     {
-      "method": "camerascreensplit",
+      "method": "camera_screen_split",
       "title": "负载控制—分屏",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -1325,15 +1796,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "enable",
           "name": "是否使能分屏",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "photostorageset",
+      "method": "photo_storage_set",
       "title": "负载控制—照片存储设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -1343,17 +1824,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "photostoragesettings",
+          "key": "photo_storage_settings",
           "name": "照片存储设置集合",
           "type": "array"
         }
       ]
     },
     {
-      "method": "videostorageset",
+      "method": "video_storage_set",
       "title": "负载控制—视频存储设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -1363,17 +1844,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "videostoragesettings",
+          "key": "video_storage_settings",
           "name": "视频存储设置集合",
           "type": "array"
         }
       ]
     },
     {
-      "method": "cameraexposuremode_set",
+      "method": "camera_exposure_mode_set",
       "title": "负载控制—相机曝光模式设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -1385,20 +1866,48 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "exposure_mode",
           "name": "曝光模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "1",
+              "label": "1 — 自动"
+            },
+            {
+              "value": "2",
+              "label": "2 — 快门优先曝光"
+            },
+            {
+              "value": "3",
+              "label": "3 — 光圈优先曝光"
+            },
+            {
+              "value": "4",
+              "label": "4 — 手动曝光"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "cameraexposureset",
+      "method": "camera_exposure_set",
       "title": "负载控制—相机曝光值调节",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -1410,20 +1919,160 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "exposure_value",
           "name": "曝光值",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "1",
+              "label": "1 — -5.0EV"
+            },
+            {
+              "value": "2",
+              "label": "2 — -4.7EV"
+            },
+            {
+              "value": "3",
+              "label": "3 — -4.3EV"
+            },
+            {
+              "value": "4",
+              "label": "4 — -4.0EV"
+            },
+            {
+              "value": "5",
+              "label": "5 — -3.7EV"
+            },
+            {
+              "value": "6",
+              "label": "6 — -3.3EV"
+            },
+            {
+              "value": "7",
+              "label": "7 — -3.0EV"
+            },
+            {
+              "value": "8",
+              "label": "8 — -2.7EV"
+            },
+            {
+              "value": "9",
+              "label": "9 — -2.3EV"
+            },
+            {
+              "value": "10",
+              "label": "10 — -2.0EV"
+            },
+            {
+              "value": "11",
+              "label": "11 — -1.7EV"
+            },
+            {
+              "value": "12",
+              "label": "12 — -1.3EV"
+            },
+            {
+              "value": "13",
+              "label": "13 — -1.0EV"
+            },
+            {
+              "value": "14",
+              "label": "14 — -0.7EV"
+            },
+            {
+              "value": "15",
+              "label": "15 — -0.3EV"
+            },
+            {
+              "value": "16",
+              "label": "16 — 0EV"
+            },
+            {
+              "value": "17",
+              "label": "17 — 0.3EV"
+            },
+            {
+              "value": "18",
+              "label": "18 — 0.7EV"
+            },
+            {
+              "value": "19",
+              "label": "19 — 1.0EV"
+            },
+            {
+              "value": "20",
+              "label": "20 — 1.3EV"
+            },
+            {
+              "value": "21",
+              "label": "21 — 1.7EV"
+            },
+            {
+              "value": "22",
+              "label": "22 — 2.0EV"
+            },
+            {
+              "value": "23",
+              "label": "23 — 2.3EV"
+            },
+            {
+              "value": "24",
+              "label": "24 — 2.7EV"
+            },
+            {
+              "value": "25",
+              "label": "25 — 3.0EV"
+            },
+            {
+              "value": "26",
+              "label": "26 — 3.3EV"
+            },
+            {
+              "value": "27",
+              "label": "27 — 3.7EV"
+            },
+            {
+              "value": "28",
+              "label": "28 — 4.0EV"
+            },
+            {
+              "value": "29",
+              "label": "29 — 4.3EV"
+            },
+            {
+              "value": "30",
+              "label": "30 — 4.7EV"
+            },
+            {
+              "value": "31",
+              "label": "31 — 5.0EV"
+            },
+            {
+              "value": "255",
+              "label": "255 — FIXED"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "camerafocusmode_set",
+      "method": "camera_focus_mode_set",
       "title": "负载控制—相机对焦模式设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -1435,20 +2084,44 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "focus_mode",
           "name": "对焦模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — MF"
+            },
+            {
+              "value": "1",
+              "label": "1 — AFS"
+            },
+            {
+              "value": "2",
+              "label": "2 — AFC"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "camerafocusvalue_set",
+      "method": "camera_focus_value_set",
       "title": "负载控制—相机对焦值设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -1460,7 +2133,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "focus_value",
@@ -1470,10 +2153,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "camerapointfocus_action",
+      "method": "camera_point_focus_action",
       "title": "负载控制—点对焦",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -1485,25 +2168,39 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "x",
           "name": "对焦点坐标 x",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "y",
           "name": "对焦点坐标 y",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         }
       ]
     },
     {
-      "method": "irmeteringmode_set",
+      "method": "ir_metering_mode_set",
       "title": "负载控制—红外测温模式设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -1515,15 +2212,29 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "mode",
           "name": "测温模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭测温"
+            },
+            {
+              "value": "1",
+              "label": "1 — 点测温"
+            },
+            {
+              "value": "2",
+              "label": "2 — 区域测温"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "irmeteringpoint_set",
+      "method": "ir_metering_point_set",
       "title": "负载控制—红外测温点设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -1535,20 +2246,24 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "x",
           "name": "测温点坐标 x",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "y",
           "name": "测温点坐标 y",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         }
       ]
     },
     {
-      "method": "irmeteringarea_set",
+      "method": "ir_metering_area_set",
       "title": "负载控制—红外测温区域设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -1560,22 +2275,30 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "x",
           "name": "测温区域左上角点坐标 x",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "y",
           "name": "测温区域左上角点坐标 y",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "width",
           "name": "测温区域宽度",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "height",
           "name": "测温区域高度",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         }
       ]
     },
@@ -1583,29 +2306,37 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "stick_control",
       "title": "DRC-杆量控制",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
         {
           "key": "roll",
           "name": "横滚通道",
-          "type": "int"
+          "type": "int",
+          "min": 364,
+          "max": 1684
         },
         {
           "key": "pitch",
           "name": "俯仰通道",
-          "type": "int"
+          "type": "int",
+          "min": 364,
+          "max": 1684
         },
         {
           "key": "throttle",
           "name": "升降通道",
-          "type": "int"
+          "type": "int",
+          "min": 364,
+          "max": 1684
         },
         {
           "key": "yaw",
           "name": "偏航通道",
-          "type": "int"
+          "type": "int",
+          "min": 364,
+          "max": 1684
         }
       ]
     },
@@ -1613,7 +2344,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "drone_control",
       "title": "DRC-飞行控制（已废弃）",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -1625,30 +2356,38 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "x",
           "name": "前进后退方向的速度",
-          "type": "double"
+          "type": "double",
+          "min": -17,
+          "max": 17
         },
         {
           "key": "y",
           "name": "左右方向的速度",
-          "type": "double"
+          "type": "double",
+          "min": -17,
+          "max": 17
         },
         {
           "key": "h",
           "name": "上下方向的速度",
-          "type": "double"
+          "type": "double",
+          "min": -4,
+          "max": 5
         },
         {
           "key": "w",
           "name": "机身角速度",
-          "type": "double"
+          "type": "double",
+          "min": -90,
+          "max": 90
         }
       ]
     },
     {
-      "method": "droneemergencystop",
+      "method": "drone_emergency_stop",
       "title": "DRC-飞行器急停",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": []
@@ -1657,7 +2396,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "heart_beat",
       "title": "DRC-心跳",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -1674,10 +2413,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "hsiinfopush",
+      "method": "hsi_info_push",
       "title": "DRC-避障信息上报",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -1694,82 +2433,242 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "up_enable",
           "name": "上视避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "up_work",
           "name": "上视避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "down_enable",
           "name": "下视避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "down_work",
           "name": "下视避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "left_enable",
           "name": "左视避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "left_work",
           "name": "左视避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "right_enable",
           "name": "右视避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "right_work",
           "name": "右视避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "front_enable",
           "name": "前视避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "front_work",
           "name": "前视避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "back_enable",
           "name": "后视避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "back_work",
           "name": "后视避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "vertical_enable",
           "name": "垂直避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "vertical_work",
           "name": "垂直避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "horizontal_enable",
           "name": "水平避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "horizontal_work",
           "name": "水平避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "around_distances",
@@ -1779,30 +2678,30 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "delayinfopush\\",
-      "title": "DRC-图传链路延时信息上报\\",
+      "method": "delay_info_push",
+      "title": "DRC-图传链路延时信息上报",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/drc/up\\",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock2/drc.md",
       "fields": [
         {
-          "key": "sdrcmddelay",
+          "key": "sdr_cmd_delay",
           "name": "图传协议命令链路延时",
           "type": "int"
         },
         {
-          "key": "liveviewdelaylist",
+          "key": "liveview_delay_list",
           "name": "图传视频码流延时",
           "type": "array"
         }
       ]
     },
     {
-      "method": "osdinfopush\\",
-      "title": "DRC-高频 osd 信息上报\\",
+      "method": "osd_info_push",
+      "title": "DRC-高频 osd 信息上报",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/drc/up\\",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock2/drc.md",
       "fields": [
@@ -1859,10 +2758,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "customdatatransmissionfromesdk",
+      "method": "custom_data_transmission_from_esdk",
       "title": "自定义消息推送cloud",
       "module": "esdk-transmit-custom-data",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/esdk-transmit-custom-data.md",
       "fields": [
@@ -1874,10 +2773,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "customdatatransmissiontoesdk",
+      "method": "custom_data_transmission_to_esdk",
       "title": "cloud-自定义消息推送到esdk",
       "module": "esdk-transmit-custom-data",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/esdk-transmit-custom-data.md",
       "fields": [
@@ -1889,10 +2788,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "highestpriorityuploadflighttaskmedia",
+      "method": "highest_priority_upload_flighttask_media",
       "title": "媒体文件上传优先级上报",
       "module": "file",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/file.md",
       "fields": [
@@ -1904,10 +2803,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "fileuploadcallback",
+      "method": "file_upload_callback",
       "title": "媒体文件上传结果上报",
       "module": "file",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/file.md",
       "fields": [
@@ -1919,10 +2818,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "uploadflighttaskmedia_prioritize",
+      "method": "upload_flighttask_media_prioritize",
       "title": "调整上传的文件为最高优先级",
       "module": "file",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/file.md",
       "fields": [
@@ -1934,17 +2833,23 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "storageconfigget",
+      "method": "storage_config_get",
       "title": "获取上传临时凭证",
       "module": "file",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "dock2/file.md",
       "fields": [
         {
           "key": "module",
           "name": "模块枚举值",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 媒体"
+            }
+          ]
         }
       ]
     },
@@ -1952,7 +2857,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "ota_progress",
       "title": "固件升级进度",
       "module": "firmware",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/firmware.md",
       "fields": [
@@ -1972,7 +2877,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "ota_create",
       "title": "固件升级",
       "module": "firmware",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/firmware.md",
       "fields": [
@@ -1984,10 +2889,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "unlocklicenseswitch",
+      "method": "unlock_license_switch",
       "title": "启用/禁用设备的单个解禁证书",
       "module": "flysafe",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/flysafe.md",
       "fields": [
@@ -1999,15 +2904,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "enable",
           "name": "是否启用",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "unlocklicenseupdate",
+      "method": "unlock_license_update",
       "title": "更新设备的解禁证书",
       "module": "flysafe",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/flysafe.md",
       "fields": [
@@ -2019,17 +2934,27 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "unlocklicenselist",
+      "method": "unlock_license_list",
       "title": "获取设备的解禁证书列表",
       "module": "flysafe",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/flysafe.md",
       "fields": [
         {
-          "key": "devicemodeldomain",
+          "key": "device_model_domain",
           "name": "指定证书拉取位置",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 飞行器"
+            },
+            {
+              "value": "3",
+              "label": "3 — 机场"
+            }
+          ]
         }
       ]
     },
@@ -2037,7 +2962,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "hms",
       "title": "健康告警",
       "module": "hms",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/hms.md",
       "fields": [
@@ -2049,10 +2974,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "livecamerachange",
+      "method": "live_camera_change",
       "title": "直播相机切换",
       "module": "live",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/live.md",
       "fields": [
@@ -2064,22 +2989,50 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_position",
           "name": "FPV 位置",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 舱内"
+            },
+            {
+              "value": "1",
+              "label": "1 — 舱外"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "livestartpush",
+      "method": "live_start_push",
       "title": "开始直播",
       "module": "live",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/live.md",
       "fields": [
         {
           "key": "url_type",
           "name": "直播协议类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 声网 Agora"
+            },
+            {
+              "value": "1",
+              "label": "1 — RTMP"
+            },
+            {
+              "value": "3",
+              "label": "3 — GB28181"
+            },
+            {
+              "value": "4",
+              "label": "4 — WebRTC"
+            }
+          ]
         },
         {
           "key": "url",
@@ -2094,15 +3047,37 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "video_quality",
           "name": "直播质量",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 自适应"
+            },
+            {
+              "value": "1",
+              "label": "1 — 流畅"
+            },
+            {
+              "value": "2",
+              "label": "2 — 标清"
+            },
+            {
+              "value": "3",
+              "label": "3 — 高清"
+            },
+            {
+              "value": "4",
+              "label": "4 — 超清"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "livestoppush",
+      "method": "live_stop_push",
       "title": "停止直播",
       "module": "live",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/live.md",
       "fields": [
@@ -2114,10 +3089,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "livesetquality",
+      "method": "live_set_quality",
       "title": "设置直播清晰度",
       "module": "live",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/live.md",
       "fields": [
@@ -2129,22 +3104,62 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "video_quality",
           "name": "直播质量",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 自适应"
+            },
+            {
+              "value": "1",
+              "label": "1 — 流畅"
+            },
+            {
+              "value": "2",
+              "label": "2 — 标清"
+            },
+            {
+              "value": "3",
+              "label": "3 — 高清"
+            },
+            {
+              "value": "4",
+              "label": "4 — 超清"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "livelenschange",
+      "method": "live_lens_change",
       "title": "设置直播镜头",
       "module": "live",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/live.md",
       "fields": [
         {
           "key": "video_type",
           "name": "直播视频流镜头类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "ir",
+              "label": "ir — 红外"
+            },
+            {
+              "value": "normal",
+              "label": "normal — 默认"
+            },
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         }
       ]
     },
@@ -2152,7 +3167,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "fileupload_progress",
       "title": "文件上传进度通知",
       "module": "log",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/log.md",
       "fields": [
@@ -2172,7 +3187,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "fileupload_list",
       "title": "获取设备可上传的文件列表",
       "module": "log",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/log.md",
       "fields": [
@@ -2187,7 +3202,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "fileupload_start",
       "title": "发起日志文件上传",
       "module": "log",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/log.md",
       "fields": [
@@ -2214,7 +3229,21 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "provider",
           "name": "云厂商枚举值",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "ali",
+              "label": "ali — 阿里云"
+            },
+            {
+              "value": "aws",
+              "label": "aws — 亚马逊云"
+            },
+            {
+              "value": "minio",
+              "label": "minio — minio"
+            }
+          ]
         },
         {
           "key": "params",
@@ -2227,14 +3256,20 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "fileupload_update",
       "title": "上传状态更新",
       "module": "log",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/log.md",
       "fields": [
         {
           "key": "status",
           "name": "上传状态",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "cancel",
+              "label": "cancel — 取消"
+            }
+          ]
         },
         {
           "key": "module_list",
@@ -2244,10 +3279,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "airportbindstatus",
+      "method": "airport_bind_status",
       "title": "获取设备绑定信息",
       "module": "organization",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "dock2/organization.md",
       "fields": [
@@ -2259,15 +3294,15 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "airportorganizationget",
+      "method": "airport_organization_get",
       "title": "查询设备绑定对应的组织信息",
       "module": "organization",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "dock2/organization.md",
       "fields": [
         {
-          "key": "devicebindingcode",
+          "key": "device_binding_code",
           "name": "设备绑定码",
           "type": "text"
         },
@@ -2279,10 +3314,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "airportorganizationbind",
+      "method": "airport_organization_bind",
       "title": "设备绑定到组织",
       "module": "organization",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "dock2/organization.md",
       "fields": [
@@ -2294,10 +3329,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "customdatatransmissionfrompsdk",
+      "method": "custom_data_transmission_from_psdk",
       "title": "自定义消息推送 Cloud",
       "module": "psdk-transmit-custom-data",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/psdk-transmit-custom-data.md",
       "fields": [
@@ -2309,10 +3344,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "customdatatransmissiontopsdk",
+      "method": "custom_data_transmission_to_psdk",
       "title": "Cloud - 自定义消息推送到 PSDK",
       "module": "psdk-transmit-custom-data",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/psdk-transmit-custom-data.md",
       "fields": [
@@ -2324,17 +3359,19 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "psdkuiresourceuploadresult",
+      "method": "psdk_ui_resource_upload_result",
       "title": "psdk-ui资源包上传结果上报",
       "module": "psdk",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/psdk.md",
       "fields": [
         {
           "key": "psdk_index",
           "name": "psdk 负载设备索引",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 3
         },
         {
           "key": "object_key",
@@ -2354,17 +3391,19 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "psdkfloatingwindow_text",
+      "method": "psdk_floating_window_text",
       "title": "psdk-浮窗文本推送",
       "module": "psdk",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/psdk.md",
       "fields": [
         {
           "key": "psdk_index",
           "name": "psdk 负载设备索引",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 3
         },
         {
           "key": "value",
@@ -2374,10 +3413,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "speakeraudioplaystartprogress",
+      "method": "speaker_audio_play_start_progress",
       "title": "喊话器-音频播放进度通知",
       "module": "psdk",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/psdk.md",
       "fields": [
@@ -2394,10 +3433,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "speakerttsplaystartprogress",
+      "method": "speaker_tts_play_start_progress",
       "title": "喊话器-tts播放进度通知",
       "module": "psdk",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/psdk.md",
       "fields": [
@@ -2414,22 +3453,24 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "psdkwidgetvalue_set",
+      "method": "psdk_widget_value_set",
       "title": "psdk-设置控件值",
       "module": "psdk",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/psdk.md",
       "fields": [
         {
           "key": "psdk_index",
           "name": "psdk 负载设备索引",
-          "type": "int"
+          "type": "int",
+          "min": 0
         },
         {
           "key": "index",
           "name": "控件编号",
-          "type": "int"
+          "type": "int",
+          "min": 0
         },
         {
           "key": "value",
@@ -2439,17 +3480,18 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "psdkinputboxtextset",
+      "method": "psdk_input_box_text_set",
       "title": "psdk-发送文本框内容",
       "module": "psdk",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/psdk.md",
       "fields": [
         {
           "key": "psdk_index",
           "name": "psdk 负载设备索引",
-          "type": "int"
+          "type": "int",
+          "min": 0
         },
         {
           "key": "value",
@@ -2459,17 +3501,18 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "speakeraudioplay_start",
+      "method": "speaker_audio_play_start",
       "title": "喊话器-开始播放音频",
       "module": "psdk",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/psdk.md",
       "fields": [
         {
           "key": "psdk_index",
           "name": "psdk 负载设备索引",
-          "type": "int"
+          "type": "int",
+          "min": 0
         },
         {
           "key": "file",
@@ -2479,17 +3522,18 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "speakerttsplay_start",
+      "method": "speaker_tts_play_start",
       "title": "喊话器-开始播放TTS文本",
       "module": "psdk",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/psdk.md",
       "fields": [
         {
           "key": "psdk_index",
           "name": "psdk 负载设备索引",
-          "type": "int"
+          "type": "int",
+          "min": 0
         },
         {
           "key": "tts",
@@ -2502,92 +3546,120 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "speaker_replay",
       "title": "喊话器-重新播放",
       "module": "psdk",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/psdk.md",
       "fields": [
         {
           "key": "psdk_index",
           "name": "psdk 负载设备索引",
-          "type": "int"
+          "type": "int",
+          "min": 0
         }
       ]
     },
     {
-      "method": "speakerplaystop",
+      "method": "speaker_play_stop",
       "title": "喊话器-停止播放",
       "module": "psdk",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/psdk.md",
       "fields": [
         {
           "key": "psdk_index",
           "name": "psdk 负载设备索引",
-          "type": "int"
+          "type": "int",
+          "min": 0
         }
       ]
     },
     {
-      "method": "speakerplaymode_set",
+      "method": "speaker_play_mode_set",
       "title": "喊话器-设置播放模式",
       "module": "psdk",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/psdk.md",
       "fields": [
         {
           "key": "psdk_index",
           "name": "psdk 负载设备索引",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 3
         },
         {
           "key": "play_mode",
           "name": "喊话器播放模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 单次播放"
+            },
+            {
+              "value": "1",
+              "label": "1 — 循环播放(单曲)"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "speakerplayvolume_set",
+      "method": "speaker_play_volume_set",
       "title": "喊话器-设置音量",
       "module": "psdk",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/psdk.md",
       "fields": [
         {
           "key": "psdk_index",
           "name": "psdk 负载设备索引",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 3
         },
         {
           "key": "play_volume",
           "name": "喊话器音量",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 100
         }
       ]
     },
     {
-      "method": "storageconfigget",
+      "method": "storage_config_get",
       "title": "获取上传临时凭证",
       "module": "psdk",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "dock2/psdk.md",
       "fields": [
         {
           "key": "module",
           "name": "模块枚举值",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 媒体"
+            },
+            {
+              "value": "1",
+              "label": "1 — psdk ui 资源"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameraphotoinfopush",
+      "method": "drc_camera_photo_info_push",
       "title": "拍照信息上报",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock2/remote-control.md",
       "fields": [
@@ -2604,7 +3676,21 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "status",
           "name": "状态",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "fail",
+              "label": "fail — 失败"
+            },
+            {
+              "value": "in_progress",
+              "label": "in_progress — 执行中"
+            },
+            {
+              "value": "ok",
+              "label": "ok — 完成"
+            }
+          ]
         },
         {
           "key": "progress",
@@ -2619,10 +3705,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drccamerastate_push",
+      "method": "drc_camera_state_push",
       "title": "相机状态上报",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock2/remote-control.md",
       "fields": [
@@ -2644,45 +3730,179 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcdronestate_push",
+      "method": "drc_drone_state_push",
       "title": "飞行器状态信息上报",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock2/remote-control.md",
       "fields": [
         {
           "key": "stealth_state",
           "name": "隐蔽模式状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         },
         {
-          "key": "nightlightsstate",
+          "key": "night_lights_state",
           "name": "夜航灯状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         },
         {
           "key": "mode_code",
           "name": "飞行器状态",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 待机"
+            },
+            {
+              "value": "1",
+              "label": "1 — 起飞准备"
+            },
+            {
+              "value": "2",
+              "label": "2 — 起飞准备完毕"
+            },
+            {
+              "value": "3",
+              "label": "3 — 手动飞行"
+            },
+            {
+              "value": "4",
+              "label": "4 — 自动起飞"
+            },
+            {
+              "value": "5",
+              "label": "5 — 航线飞行"
+            },
+            {
+              "value": "6",
+              "label": "6 — 全景拍照"
+            },
+            {
+              "value": "7",
+              "label": "7 — 智能跟随"
+            },
+            {
+              "value": "8",
+              "label": "8 — ADS-B 躲避"
+            },
+            {
+              "value": "9",
+              "label": "9 — 自动返航"
+            },
+            {
+              "value": "10",
+              "label": "10 — 自动降落"
+            },
+            {
+              "value": "11",
+              "label": "11 — 强制降落"
+            },
+            {
+              "value": "12",
+              "label": "12 — 三桨叶降落"
+            },
+            {
+              "value": "13",
+              "label": "13 — 升级中"
+            },
+            {
+              "value": "14",
+              "label": "14 — 未连接"
+            },
+            {
+              "value": "15",
+              "label": "15 — APAS"
+            },
+            {
+              "value": "16",
+              "label": "16 — 虚拟摇杆状态"
+            },
+            {
+              "value": "17",
+              "label": "17 — 指令飞行"
+            }
+          ]
         },
         {
           "key": "landing_type",
           "name": "降落类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 未降落"
+            },
+            {
+              "value": "1",
+              "label": "1 — 机场内降落"
+            },
+            {
+              "value": "2",
+              "label": "2 — 备降点降落"
+            },
+            {
+              "value": "3",
+              "label": "3 — 用户主动触发降落"
+            },
+            {
+              "value": "4",
+              "label": "4 — 飞行器自身触发降落"
+            }
+          ]
         },
         {
-          "key": "landingprotectiontype",
+          "key": "landing_protection_type",
           "name": "降落检测类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 未开启检测"
+            },
+            {
+              "value": "1",
+              "label": "1 — 检测到地面不平或者下方是水面，不适合降落，降落任务退出"
+            },
+            {
+              "value": "2",
+              "label": "2 — 没有检测出地面情况，降落任务退出"
+            },
+            {
+              "value": "3",
+              "label": "3 — 机场内降落检测"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameraosdinfopush",
+      "method": "drc_camera_osd_info_push",
       "title": "摄像头 osd 推送",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock2/remote-control.md",
       "fields": [
@@ -2719,10 +3939,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drccameramode_switch",
+      "method": "drc_camera_mode_switch",
       "title": "负载控制—切换相机模式",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock2/remote-control.md",
       "fields": [
@@ -2734,42 +3954,64 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_mode",
           "name": "模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 拍照"
+            },
+            {
+              "value": "1",
+              "label": "1 — 录像"
+            },
+            {
+              "value": "2",
+              "label": "2 — 智能低光"
+            },
+            {
+              "value": "3",
+              "label": "3 — 全景拍照"
+            },
+            {
+              "value": "4",
+              "label": "4 — 定时拍"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcforcelanding",
+      "method": "drc_force_landing",
       "title": "强制降落",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock2/remote-control.md",
       "fields": []
     },
     {
-      "method": "droneemergencystop",
+      "method": "drone_emergency_stop",
       "title": "急停",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock2/remote-control.md",
       "fields": []
     },
     {
-      "method": "drcemergencylanding",
+      "method": "drc_emergency_landing",
       "title": "紧急降落",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock2/remote-control.md",
       "fields": []
     },
     {
-      "method": "drclinkagezoom_set",
+      "method": "drc_linkage_zoom_set",
       "title": "负载控制—红外联动变焦",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock2/remote-control.md",
       "fields": [
@@ -2781,15 +4023,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "state",
           "name": "联动变焦状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcvideoresolution_set",
+      "method": "drc_video_resolution_set",
       "title": "负载控制—视频分辨率设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock2/remote-control.md",
       "fields": [
@@ -2801,15 +4053,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "video_resolution",
           "name": "视频分辨率",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 1920 _1080"
+            },
+            {
+              "value": "1",
+              "label": "1 — 3840_ 2160"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameraphotosizeset",
+      "method": "drc_camera_photo_size_set",
       "title": "负载控制—照片分辨率设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock2/remote-control.md",
       "fields": [
@@ -2821,15 +4083,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "photo_size",
           "name": "照片分辨率",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 4K"
+            },
+            {
+              "value": "4",
+              "label": "4 — 8K"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcvideostorage_set",
+      "method": "drc_video_storage_set",
       "title": "负载控制—视频存储设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock2/remote-control.md",
       "fields": [
@@ -2839,17 +4111,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "videostoragesettings",
+          "key": "video_storage_settings",
           "name": "视频存储",
           "type": "array"
         }
       ]
     },
     {
-      "method": "drcphotostorage_set",
+      "method": "drc_photo_storage_set",
       "title": "负载控制—照片存储设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock2/remote-control.md",
       "fields": [
@@ -2859,17 +4131,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "photostoragesettings",
+          "key": "photo_storage_settings",
           "name": "照片存储设置",
           "type": "array"
         }
       ]
     },
     {
-      "method": "drcintervalphoto_set",
+      "method": "drc_interval_photo_set",
       "title": "负载控制—设置定时拍",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock2/remote-control.md",
       "fields": [
@@ -2881,54 +4153,120 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "interval",
           "name": "定时拍照间隔",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "1",
+              "label": "1 — 1s"
+            },
+            {
+              "value": "2",
+              "label": "2 — 2s"
+            },
+            {
+              "value": "3",
+              "label": "3 — 3s"
+            },
+            {
+              "value": "5",
+              "label": "5 — 5s"
+            },
+            {
+              "value": "7",
+              "label": "7 — 7s"
+            },
+            {
+              "value": "10",
+              "label": "10 — 10s"
+            },
+            {
+              "value": "15",
+              "label": "15 — 15s"
+            },
+            {
+              "value": "20",
+              "label": "20 — 20s"
+            },
+            {
+              "value": "30",
+              "label": "30 — 30s"
+            },
+            {
+              "value": "60",
+              "label": "60 — 60s"
+            },
+            {
+              "value": "0.7",
+              "label": "0.7 — 0.7s"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcinitialstate_subscribe",
+      "method": "drc_initial_state_subscribe",
       "title": "DRC初始状态订阅",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock2/remote-control.md",
       "fields": []
     },
     {
-      "method": "drcnightlightsstateset",
+      "method": "drc_night_lights_state_set",
       "title": "夜航灯设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock2/remote-control.md",
       "fields": [
         {
-          "key": "nightlightsstate",
+          "key": "night_lights_state",
           "name": "状态",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcstealthstate_set",
+      "method": "drc_stealth_state_set",
       "title": "飞行控制—隐蔽模式",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock2/remote-control.md",
       "fields": [
         {
           "key": "stealth_state",
           "name": "隐蔽模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameraaperturevalueset",
+      "method": "drc_camera_aperture_value_set",
       "title": "负载控制—相机光圈",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock2/remote-control.md",
       "fields": [
@@ -2940,20 +4278,292 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "aperture_value",
           "name": "光圈值",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — F_AUTO"
+            },
+            {
+              "value": "50",
+              "label": "50 — F0_5"
+            },
+            {
+              "value": "70",
+              "label": "70 — F0_7"
+            },
+            {
+              "value": "80",
+              "label": "80 — F0_8"
+            },
+            {
+              "value": "90",
+              "label": "90 — F0_9"
+            },
+            {
+              "value": "95",
+              "label": "95 — F0_95"
+            },
+            {
+              "value": "100",
+              "label": "100 — F1_0"
+            },
+            {
+              "value": "110",
+              "label": "110 — F1_1"
+            },
+            {
+              "value": "120",
+              "label": "120 — F1_2"
+            },
+            {
+              "value": "140",
+              "label": "140 — F1_4"
+            },
+            {
+              "value": "160",
+              "label": "160 — F1_6"
+            },
+            {
+              "value": "170",
+              "label": "170 — F1_7"
+            },
+            {
+              "value": "180",
+              "label": "180 — F1_8"
+            },
+            {
+              "value": "200",
+              "label": "200 — F2"
+            },
+            {
+              "value": "220",
+              "label": "220 — F2_2"
+            },
+            {
+              "value": "240",
+              "label": "240 — F2_4"
+            },
+            {
+              "value": "250",
+              "label": "250 — F2_5"
+            },
+            {
+              "value": "280",
+              "label": "280 — F2_8"
+            },
+            {
+              "value": "320",
+              "label": "320 — F3_2"
+            },
+            {
+              "value": "330",
+              "label": "330 — F3_3"
+            },
+            {
+              "value": "340",
+              "label": "340 — F3_4"
+            },
+            {
+              "value": "350",
+              "label": "350 — F3_5"
+            },
+            {
+              "value": "400",
+              "label": "400 — F4"
+            },
+            {
+              "value": "440",
+              "label": "440 — F4_4"
+            },
+            {
+              "value": "450",
+              "label": "450 — F4_5"
+            },
+            {
+              "value": "480",
+              "label": "480 — F4_8"
+            },
+            {
+              "value": "500",
+              "label": "500 — F5"
+            },
+            {
+              "value": "560",
+              "label": "560 — F5_6"
+            },
+            {
+              "value": "630",
+              "label": "630 — F6_3"
+            },
+            {
+              "value": "670",
+              "label": "670 — F6_7"
+            },
+            {
+              "value": "680",
+              "label": "680 — F6_8"
+            },
+            {
+              "value": "710",
+              "label": "710 — F7_1"
+            },
+            {
+              "value": "800",
+              "label": "800 — F8"
+            },
+            {
+              "value": "900",
+              "label": "900 — F9"
+            },
+            {
+              "value": "950",
+              "label": "950 — F9_5"
+            },
+            {
+              "value": "960",
+              "label": "960 — F9_6"
+            },
+            {
+              "value": "1000",
+              "label": "1000 — F10"
+            },
+            {
+              "value": "1100",
+              "label": "1100 — F11"
+            },
+            {
+              "value": "1300",
+              "label": "1300 — F13"
+            },
+            {
+              "value": "1400",
+              "label": "1400 — F14"
+            },
+            {
+              "value": "1600",
+              "label": "1600 — F16"
+            },
+            {
+              "value": "1800",
+              "label": "1800 — F18"
+            },
+            {
+              "value": "1900",
+              "label": "1900 — F19"
+            },
+            {
+              "value": "2000",
+              "label": "2000 — F20"
+            },
+            {
+              "value": "2200",
+              "label": "2200 — F22"
+            },
+            {
+              "value": "2500",
+              "label": "2500 — F25"
+            },
+            {
+              "value": "2700",
+              "label": "2700 — F27"
+            },
+            {
+              "value": "2900",
+              "label": "2900 — F29"
+            },
+            {
+              "value": "3200",
+              "label": "3200 — F32"
+            },
+            {
+              "value": "3600",
+              "label": "3600 — F36"
+            },
+            {
+              "value": "3800",
+              "label": "3800 — F38"
+            },
+            {
+              "value": "4000",
+              "label": "4000 — F40"
+            },
+            {
+              "value": "4500",
+              "label": "4500 — F45"
+            },
+            {
+              "value": "5100",
+              "label": "5100 — F51"
+            },
+            {
+              "value": "5400",
+              "label": "5400 — F54"
+            },
+            {
+              "value": "5700",
+              "label": "5700 — F57"
+            },
+            {
+              "value": "6400",
+              "label": "6400 — F64"
+            },
+            {
+              "value": "7200",
+              "label": "7200 — F72"
+            },
+            {
+              "value": "7600",
+              "label": "7600 — F76"
+            },
+            {
+              "value": "8000",
+              "label": "8000 — F80"
+            },
+            {
+              "value": "9000",
+              "label": "9000 — F90"
+            },
+            {
+              "value": "10700",
+              "label": "10700 — F107"
+            },
+            {
+              "value": "12800",
+              "label": "12800 — F128"
+            },
+            {
+              "value": "18000",
+              "label": "18000 — F180"
+            },
+            {
+              "value": "25600",
+              "label": "25600 — F256"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccamerashutter_set",
+      "method": "drc_camera_shutter_set",
       "title": "负载控制—相机快门",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock2/remote-control.md",
       "fields": [
@@ -2965,20 +4575,276 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "shutter_value",
           "name": "快门设置",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 1/8000 s"
+            },
+            {
+              "value": "1",
+              "label": "1 — 1/6400 s"
+            },
+            {
+              "value": "2",
+              "label": "2 — 1/6000 s"
+            },
+            {
+              "value": "3",
+              "label": "3 — 1/5000 s"
+            },
+            {
+              "value": "4",
+              "label": "4 — 1/4000 s"
+            },
+            {
+              "value": "5",
+              "label": "5 — 1/3200 s"
+            },
+            {
+              "value": "6",
+              "label": "6 — 1/3000 s"
+            },
+            {
+              "value": "7",
+              "label": "7 — 1/2500 s"
+            },
+            {
+              "value": "8",
+              "label": "8 — 1/2000 s"
+            },
+            {
+              "value": "9",
+              "label": "9 — 1/1600 s"
+            },
+            {
+              "value": "10",
+              "label": "10 — 1/1500 s"
+            },
+            {
+              "value": "11",
+              "label": "11 — 1/1250 s"
+            },
+            {
+              "value": "12",
+              "label": "12 — 1/1000 s"
+            },
+            {
+              "value": "13",
+              "label": "13 — 1/800 s"
+            },
+            {
+              "value": "14",
+              "label": "14 — 1/725 s"
+            },
+            {
+              "value": "15",
+              "label": "15 — 1/640 s"
+            },
+            {
+              "value": "16",
+              "label": "16 — 1/500 s"
+            },
+            {
+              "value": "17",
+              "label": "17 — 1/400 s"
+            },
+            {
+              "value": "18",
+              "label": "18 — 1/350 s"
+            },
+            {
+              "value": "19",
+              "label": "19 — 1/320 s"
+            },
+            {
+              "value": "20",
+              "label": "20 — 1/250 s"
+            },
+            {
+              "value": "21",
+              "label": "21 — 1/240 s"
+            },
+            {
+              "value": "22",
+              "label": "22 — 1/200 s"
+            },
+            {
+              "value": "23",
+              "label": "23 — 1/180 s"
+            },
+            {
+              "value": "24",
+              "label": "24 — 1/160 s"
+            },
+            {
+              "value": "25",
+              "label": "25 — 1/125 s"
+            },
+            {
+              "value": "26",
+              "label": "26 — 1/120 s"
+            },
+            {
+              "value": "27",
+              "label": "27 — 1/100 s"
+            },
+            {
+              "value": "28",
+              "label": "28 — 1/90 s"
+            },
+            {
+              "value": "29",
+              "label": "29 — 1/80 s"
+            },
+            {
+              "value": "30",
+              "label": "30 — 1/60 s"
+            },
+            {
+              "value": "31",
+              "label": "31 — 1/50 s"
+            },
+            {
+              "value": "32",
+              "label": "32 — 1/40 s"
+            },
+            {
+              "value": "33",
+              "label": "33 — 1/30 s"
+            },
+            {
+              "value": "34",
+              "label": "34 — 1/25 s"
+            },
+            {
+              "value": "35",
+              "label": "35 — 1/20 s"
+            },
+            {
+              "value": "36",
+              "label": "36 — 1/15 s"
+            },
+            {
+              "value": "37",
+              "label": "37 — 1/12.5 s"
+            },
+            {
+              "value": "38",
+              "label": "38 — 1/10 s"
+            },
+            {
+              "value": "39",
+              "label": "39 — 1/8 s"
+            },
+            {
+              "value": "40",
+              "label": "40 — 1/6.25 s"
+            },
+            {
+              "value": "41",
+              "label": "41 — 1/5 s"
+            },
+            {
+              "value": "42",
+              "label": "42 — 1/4 s"
+            },
+            {
+              "value": "43",
+              "label": "43 — 1/3 s"
+            },
+            {
+              "value": "44",
+              "label": "44 — 1/2.5 s"
+            },
+            {
+              "value": "45",
+              "label": "45 — 1/2 s"
+            },
+            {
+              "value": "46",
+              "label": "46 — 1/1.67 s"
+            },
+            {
+              "value": "47",
+              "label": "47 — 1/1.25 s"
+            },
+            {
+              "value": "48",
+              "label": "48 — 1.0 s"
+            },
+            {
+              "value": "49",
+              "label": "49 — 1.3 s"
+            },
+            {
+              "value": "50",
+              "label": "50 — 1.6 s"
+            },
+            {
+              "value": "51",
+              "label": "51 — 2.0 s"
+            },
+            {
+              "value": "52",
+              "label": "52 — 2.5 s"
+            },
+            {
+              "value": "53",
+              "label": "53 — 3.0 s"
+            },
+            {
+              "value": "54",
+              "label": "54 — 3.2 s"
+            },
+            {
+              "value": "55",
+              "label": "55 — 4.0 s"
+            },
+            {
+              "value": "56",
+              "label": "56 — 5.0 s"
+            },
+            {
+              "value": "57",
+              "label": "57 — 6.0 s"
+            },
+            {
+              "value": "58",
+              "label": "58 — 7.0 s"
+            },
+            {
+              "value": "59",
+              "label": "59 — 8.0 s"
+            },
+            {
+              "value": "60",
+              "label": "60 — Auto"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameraiso_set",
+      "method": "drc_camera_iso_set",
       "title": "负载控制—ISO设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock2/remote-control.md",
       "fields": [
@@ -2990,20 +4856,88 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "iso_value",
           "name": "ISO值",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — ISO_AUTO"
+            },
+            {
+              "value": "2",
+              "label": "2 — ISO_50"
+            },
+            {
+              "value": "3",
+              "label": "3 — ISO_100"
+            },
+            {
+              "value": "4",
+              "label": "4 — ISO_200"
+            },
+            {
+              "value": "5",
+              "label": "5 — ISO_400"
+            },
+            {
+              "value": "6",
+              "label": "6 — ISO_800"
+            },
+            {
+              "value": "7",
+              "label": "7 — ISO_1600"
+            },
+            {
+              "value": "8",
+              "label": "8 — ISO_3200"
+            },
+            {
+              "value": "9",
+              "label": "9 — ISO_6400"
+            },
+            {
+              "value": "10",
+              "label": "10 — ISO_12800"
+            },
+            {
+              "value": "11",
+              "label": "11 — ISO_25600"
+            },
+            {
+              "value": "12",
+              "label": "12 — ISO_51200"
+            },
+            {
+              "value": "13",
+              "label": "13 — ISO_102400"
+            },
+            {
+              "value": "255",
+              "label": "255 — ISO_FIXED"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameramechanicalshutterset",
+      "method": "drc_camera_mechanical_shutter_set",
       "title": "负载控制—机械快门",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock2/remote-control.md",
       "fields": [
@@ -3015,20 +4949,36 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            }
+          ]
         },
         {
-          "key": "mechanicalshutterstate",
+          "key": "mechanical_shutter_state",
           "name": "是否使能机械快门",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameradewarping_set",
+      "method": "drc_camera_dewarping_set",
       "title": "负载控制—镜头去畸变",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock2/remote-control.md",
       "fields": [
@@ -3040,32 +4990,58 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            }
+          ]
         },
         {
           "key": "dewarping_state",
           "name": "是否使能去畸变",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "returnhomeinfo",
+      "method": "return_home_info",
       "title": "返航信息",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/wayline.md",
       "fields": [
         {
-          "key": "plannedpathpoints",
+          "key": "planned_path_points",
           "name": "规划的轨迹点列表",
           "type": "array"
         },
         {
-          "key": "lastpointtype",
+          "key": "last_point_type",
           "name": "返航路径最后一个点的类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 轨迹最后一个点在返航点的上空"
+            },
+            {
+              "value": "1",
+              "label": "1 — 轨迹最后一个点不在返航点上空"
+            }
+          ]
         },
         {
           "key": "flight_id",
@@ -3073,12 +5049,12 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "homedocksn",
+          "key": "home_dock_sn",
           "name": "home点机场sn",
           "type": "text"
         },
         {
-          "key": "multidockhome_info",
+          "key": "multi_dock_home_info",
           "name": "蛙跳任务机场返航信息",
           "type": "array"
         }
@@ -3088,7 +5064,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_ready",
       "title": "任务就绪通知",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/wayline.md",
       "fields": [
@@ -3103,7 +5079,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_progress",
       "title": "上报航线任务进度",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/wayline.md",
       "fields": [
@@ -3115,7 +5091,45 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "status",
           "name": "任务状态",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "canceled",
+              "label": "canceled — 取消或终止"
+            },
+            {
+              "value": "failed",
+              "label": "failed — 失败"
+            },
+            {
+              "value": "in_progress",
+              "label": "in_progress — 执行中"
+            },
+            {
+              "value": "ok",
+              "label": "ok — 执行成功"
+            },
+            {
+              "value": "partially_done",
+              "label": "partially_done — 部分完成"
+            },
+            {
+              "value": "paused",
+              "label": "paused — 暂停"
+            },
+            {
+              "value": "rejected",
+              "label": "rejected — 拒绝"
+            },
+            {
+              "value": "sent",
+              "label": "sent — 已下发"
+            },
+            {
+              "value": "timeout",
+              "label": "timeout — 超时"
+            }
+          ]
         },
         {
           "key": "progress",
@@ -3125,10 +5139,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "deviceexithoming_notify",
+      "method": "device_exit_homing_notify",
       "title": "设备返航退出状态通知",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock2/wayline.md",
       "fields": [
@@ -3140,17 +5154,73 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "action",
           "name": "退出返航通知消息类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 退出”返航退出状态“"
+            },
+            {
+              "value": "1",
+              "label": "1 — 进入”返航退出状态“"
+            }
+          ]
         },
         {
           "key": "reason",
           "name": "退出返航原因",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 操纵杆油门添加"
+            },
+            {
+              "value": "1",
+              "label": "1 — 操纵杆间距添加"
+            },
+            {
+              "value": "2",
+              "label": "2 — 行为树初始化失败"
+            },
+            {
+              "value": "3",
+              "label": "3 — 被障碍物包围"
+            },
+            {
+              "value": "4",
+              "label": "4 — 触发限飞限制"
+            },
+            {
+              "value": "5",
+              "label": "5 — 障碍物距离太近"
+            },
+            {
+              "value": "6",
+              "label": "6 — 无 GPS 信号"
+            },
+            {
+              "value": "7",
+              "label": "7 — GPS 和 VIO 位置输出标志为 false"
+            },
+            {
+              "value": "8",
+              "label": "8 — GPS 和 VIO 融合位置误差太大"
+            },
+            {
+              "value": "9",
+              "label": "9 — 短距离回溯"
+            },
+            {
+              "value": "10",
+              "label": "10 — 近距离触发返航"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "inflightwayline_progress",
+      "method": "in_flight_wayline_progress",
       "title": "空中下发航线状态上报",
       "module": "wayline",
       "topic": "thing/product/{gateway_sn}/events",
@@ -3158,7 +5228,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "docPath": "dock2/wayline.md",
       "fields": [
         {
-          "key": "inflightwayline_id",
+          "key": "in_flight_wayline_id",
           "name": "航线任务ID",
           "type": "string"
         },
@@ -3183,7 +5253,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "int"
         },
         {
-          "key": "waypointindex",
+          "key": "way_point_index",
           "name": "当前航点索引",
           "type": "int"
         }
@@ -3193,7 +5263,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_execute",
       "title": "执行任务",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/wayline.md",
       "fields": [
@@ -3203,22 +5273,22 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "multidocktask",
+          "key": "multi_dock_task",
           "name": "蛙跳任务参数",
           "type": "struct"
         }
       ]
     },
     {
-      "method": "returnspecifichome",
+      "method": "return_specific_home",
       "title": "指定home点的返航",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/wayline.md",
       "fields": [
         {
-          "key": "homedocksn",
+          "key": "home_dock_sn",
           "name": "返航的目的机场SN",
           "type": "text"
         }
@@ -3228,7 +5298,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_stop",
       "title": "任务终止",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/wayline.md",
       "fields": [
@@ -3240,15 +5310,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "reason",
           "name": "结束原因",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 正常结束"
+            },
+            {
+              "value": "1",
+              "label": "1 — 另一机场状态机异常"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "returnhomecancel",
+      "method": "return_home_cancel",
       "title": "取消返航",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/wayline.md",
       "fields": []
@@ -3257,7 +5337,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "return_home",
       "title": "一键返航",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/wayline.md",
       "fields": []
@@ -3266,7 +5346,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_recovery",
       "title": "航线恢复",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/wayline.md",
       "fields": []
@@ -3275,7 +5355,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_pause",
       "title": "航线暂停",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/wayline.md",
       "fields": []
@@ -3284,7 +5364,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_undo",
       "title": "取消任务",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/wayline.md",
       "fields": [
@@ -3299,7 +5379,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_prepare",
       "title": "下发任务",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/wayline.md",
       "fields": [
@@ -3316,7 +5396,21 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "task_type",
           "name": "任务类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 立即任务"
+            },
+            {
+              "value": "1",
+              "label": "1 — 定时任务"
+            },
+            {
+              "value": "2",
+              "label": "2 — 条件任务"
+            }
+          ]
         },
         {
           "key": "file",
@@ -3341,27 +5435,73 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "rth_altitude",
           "name": "返航高度",
-          "type": "int"
+          "type": "int",
+          "min": 20,
+          "max": 1500
         },
         {
           "key": "rth_mode",
           "name": "返航高度模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 智能高度"
+            },
+            {
+              "value": "1",
+              "label": "1 — 设定高度"
+            }
+          ]
         },
         {
-          "key": "outofcontrol_action",
+          "key": "out_of_control_action",
           "name": "遥控器失控动作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 返航"
+            },
+            {
+              "value": "1",
+              "label": "1 — 悬停"
+            },
+            {
+              "value": "2",
+              "label": "2 — 降落"
+            }
+          ]
         },
         {
-          "key": "exitwaylinewhenrclost",
+          "key": "exit_wayline_when_rc_lost",
           "name": "航线失控动作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 继续执行航线任务"
+            },
+            {
+              "value": "1",
+              "label": "1 — 退出航线任务，执行遥控器失控动作"
+            }
+          ]
         },
         {
-          "key": "waylineprecisiontype",
+          "key": "wayline_precision_type",
           "name": "航线精度类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — GPS 任务"
+            },
+            {
+              "value": "1",
+              "label": "1 — 高精度 RTK 任务"
+            }
+          ]
         },
         {
           "key": "simulate_mission",
@@ -3369,9 +5509,19 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "struct"
         },
         {
-          "key": "flightsafetyadvance_check",
+          "key": "flight_safety_advance_check",
           "name": "飞行安全预检查",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
@@ -3379,7 +5529,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_create",
       "title": "创建航线任务（废弃）",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock2/wayline.md",
       "fields": [
@@ -3401,7 +5551,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "inflightwayline_deliver",
+      "method": "in_flight_wayline_deliver",
       "title": "空中下发航线",
       "module": "wayline",
       "topic": "thing/product/{gateway_sn}/services",
@@ -3449,17 +5599,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "string"
         },
         {
-          "key": "data.inflightwayline_id",
+          "key": "data.in_flight_wayline_id",
           "name": "航线任务ID",
           "type": "string"
         },
         {
-          "key": "data.outofcontrol_action",
+          "key": "data.out_of_control_action",
           "name": "失控动作",
           "type": "int"
         },
         {
-          "key": "data.exitwaylinewhenrclost",
+          "key": "data.exit_wayline_when_rc_lost",
           "name": "失联动作",
           "type": "int"
         },
@@ -3474,14 +5624,14 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "int"
         },
         {
-          "key": "data.waylineprecisiontype",
+          "key": "data.wayline_precision_type",
           "name": "航线精度类型",
           "type": "int"
         }
       ]
     },
     {
-      "method": "inflightwayline_stop",
+      "method": "in_flight_wayline_stop",
       "title": "暂停空中航线",
       "module": "wayline",
       "topic": "thing/product/{gateway_sn}/services",
@@ -3514,14 +5664,14 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "object"
         },
         {
-          "key": "data.inflightwayline_id",
+          "key": "data.in_flight_wayline_id",
           "name": "航线任务ID",
           "type": "string"
         }
       ]
     },
     {
-      "method": "inflightwayline_recover",
+      "method": "in_flight_wayline_recover",
       "title": "恢复空中航线",
       "module": "wayline",
       "topic": "thing/product/{gateway_sn}/services",
@@ -3554,14 +5704,14 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "object"
         },
         {
-          "key": "data.inflightwayline_id",
+          "key": "data.in_flight_wayline_id",
           "name": "航线任务ID",
           "type": "string"
         }
       ]
     },
     {
-      "method": "inflightwayline_cancel",
+      "method": "in_flight_wayline_cancel",
       "title": "取消空中航线",
       "module": "wayline",
       "topic": "thing/product/{gateway_sn}/services",
@@ -3596,10 +5746,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "flighttaskprogressget",
+      "method": "flighttask_progress_get",
       "title": "机场任务状态获取",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "dock2/wayline.md",
       "fields": [
@@ -3616,10 +5766,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "flighttaskresourceget",
+      "method": "flighttask_resource_get",
       "title": "任务资源获取",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "dock2/wayline.md",
       "fields": [
@@ -3636,7 +5786,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "airsense_warning",
       "title": "Airsense 告警通知",
       "module": "airsense",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/airsense.md",
       "fields": [
@@ -3648,17 +5798,43 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "warning_level",
           "name": "告警等级",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 无危险"
+            },
+            {
+              "value": "1",
+              "label": "1 — 等级一"
+            },
+            {
+              "value": "2",
+              "label": "2 — 等级二"
+            },
+            {
+              "value": "3",
+              "label": "3 — 等级三"
+            },
+            {
+              "value": "4",
+              "label": "4 — 等级四"
+            }
+          ]
         },
         {
           "key": "latitude",
           "name": "纬度",
-          "type": "float"
+          "type": "float",
+          "min": -90,
+          "max": 90
         },
         {
           "key": "longitude",
           "name": "经度",
-          "type": "float"
+          "type": "float",
+          "min": -180,
+          "max": 180
         },
         {
           "key": "altitude",
@@ -3668,7 +5844,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "altitude_type",
           "name": "绝对高度类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 椭球高"
+            },
+            {
+              "value": "1",
+              "label": "1 — 海拔高"
+            }
+          ]
         },
         {
           "key": "heading",
@@ -3683,7 +5869,21 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "vert_trend",
           "name": "相对高度变化趋势",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 相对高度不变"
+            },
+            {
+              "value": "1",
+              "label": "1 — 相对高度上升"
+            },
+            {
+              "value": "2",
+              "label": "2 — 相对高度下降"
+            }
+          ]
         },
         {
           "key": "distance",
@@ -3693,10 +5893,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "esimoperatorswitch",
+      "method": "esim_operator_switch",
       "title": "eSIM 的运营商切换进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/cmd.md",
       "fields": [
@@ -3716,7 +5916,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "esim_activate",
       "title": "eSIM 激活进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/cmd.md",
       "fields": [
@@ -3736,7 +5936,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "device_format",
       "title": "机场数据格式化进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/cmd.md",
       "fields": [
@@ -3756,7 +5956,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "drone_format",
       "title": "飞行器数据格式化进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/cmd.md",
       "fields": [
@@ -3776,7 +5976,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "charge_close",
       "title": "关闭充电进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/cmd.md",
       "fields": [
@@ -3796,7 +5996,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "charge_open",
       "title": "打开充电进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/cmd.md",
       "fields": [
@@ -3816,7 +6016,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "cover_open",
       "title": "打开舱盖进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/cmd.md",
       "fields": [
@@ -3836,7 +6036,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "cover_close",
       "title": "关闭舱盖进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/cmd.md",
       "fields": [
@@ -3856,7 +6056,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "device_reboot",
       "title": "机场重启进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/cmd.md",
       "fields": [
@@ -3873,10 +6073,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "coverforceclose",
+      "method": "cover_force_close",
       "title": "强制关舱盖进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/cmd.md",
       "fields": [
@@ -3896,7 +6096,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "drone_close",
       "title": "飞行器关机进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/cmd.md",
       "fields": [
@@ -3916,7 +6116,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "drone_open",
       "title": "飞行器开机进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/cmd.md",
       "fields": [
@@ -3936,7 +6136,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "rtk_calibration",
       "title": "一键标定结果",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/cmd.md",
       "fields": [
@@ -3953,10 +6153,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "esimoperatorswitch",
+      "method": "esim_operator_switch",
       "title": "eSIM 的运营商切换",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/cmd.md",
       "fields": [
@@ -3968,20 +6168,44 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "device_type",
           "name": "目标设备类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "dock",
+              "label": "dock — 设置机场 Dongle"
+            },
+            {
+              "value": "drone",
+              "label": "drone — 设置飞行器 Dongle"
+            }
+          ]
         },
         {
           "key": "esim_operator",
           "name": "切换的目标运营商",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "1",
+              "label": "1 — 移动"
+            },
+            {
+              "value": "2",
+              "label": "2 — 联通"
+            },
+            {
+              "value": "3",
+              "label": "3 — 电信"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "simslotswitch",
+      "method": "sim_slot_switch",
       "title": "eSIM 和 SIM 切换",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/cmd.md",
       "fields": [
@@ -3993,12 +6217,32 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "device_type",
           "name": "目标设备类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "dock",
+              "label": "dock — 设置机场 Dongle"
+            },
+            {
+              "value": "drone",
+              "label": "drone — 设置飞行器 Dongle"
+            }
+          ]
         },
         {
           "key": "sim_slot",
           "name": "切换的目标卡槽",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "1",
+              "label": "1 — 实体 SIM 卡"
+            },
+            {
+              "value": "2",
+              "label": "2 — eSIM"
+            }
+          ]
         }
       ]
     },
@@ -4006,7 +6250,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "esim_activate",
       "title": "eSIM 激活",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/cmd.md",
       "fields": [
@@ -4018,22 +6262,42 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "device_type",
           "name": "目标设备类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "dock",
+              "label": "dock — 设置机场 Dongle"
+            },
+            {
+              "value": "drone",
+              "label": "drone — 设置飞行器 Dongle"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "sdrworkmodeswitch",
+      "method": "sdr_workmode_switch",
       "title": "增强图传开关",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/cmd.md",
       "fields": [
         {
           "key": "link_workmode",
           "name": "图传模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 仅使用 SDR"
+            },
+            {
+              "value": "1",
+              "label": "1 — 4G 增强模式"
+            }
+          ]
         }
       ]
     },
@@ -4041,7 +6305,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "charge_close",
       "title": "关闭充电",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/cmd.md",
       "fields": []
@@ -4050,7 +6314,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "charge_open",
       "title": "打开充电",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/cmd.md",
       "fields": []
@@ -4059,7 +6323,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "cover_close",
       "title": "关闭舱盖",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/cmd.md",
       "fields": []
@@ -4068,7 +6332,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "cover_open",
       "title": "打开舱盖",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/cmd.md",
       "fields": []
@@ -4077,7 +6341,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "drone_format",
       "title": "飞行器数据格式化",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/cmd.md",
       "fields": []
@@ -4086,7 +6350,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "device_format",
       "title": "机场数据格式化",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/cmd.md",
       "fields": []
@@ -4095,7 +6359,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "drone_close",
       "title": "飞行器关机",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/cmd.md",
       "fields": []
@@ -4104,7 +6368,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "drone_open",
       "title": "飞行器开机",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/cmd.md",
       "fields": []
@@ -4113,103 +6377,151 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "device_reboot",
       "title": "机场重启",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/cmd.md",
       "fields": []
     },
     {
-      "method": "batterystoremode_switch",
+      "method": "battery_store_mode_switch",
       "title": "电池运行模式切换",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/cmd.md",
       "fields": [
         {
           "key": "action",
           "name": "操作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "1",
+              "label": "1 — 计划模式"
+            },
+            {
+              "value": "2",
+              "label": "2 — 待命模式"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "alarmstateswitch",
+      "method": "alarm_state_switch",
       "title": "机场声光报警开关",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/cmd.md",
       "fields": [
         {
           "key": "action",
           "name": "操作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "airconditionermode_switch",
+      "method": "air_conditioner_mode_switch",
       "title": "机场空调工作模式切换",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/cmd.md",
       "fields": [
         {
           "key": "action",
           "name": "操作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 使机场空调进入空闲模式(关闭制冷、制热或除湿)"
+            },
+            {
+              "value": "1",
+              "label": "1 — 使机场空调进入制冷模式"
+            },
+            {
+              "value": "2",
+              "label": "2 — 使机场空调进入制热模式"
+            },
+            {
+              "value": "3",
+              "label": "3 — 使机场空调进入除湿模式(除湿包含制冷除湿及制热除湿，由设备端根据自身所处情况自动化处理，无需用户介入)"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "batterymaintenanceswitch",
+      "method": "battery_maintenance_switch",
       "title": "电池保养状态切换",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/cmd.md",
       "fields": [
         {
           "key": "action",
           "name": "操作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "supplementlightclose",
+      "method": "supplement_light_close",
       "title": "关闭补光灯",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/cmd.md",
       "fields": []
     },
     {
-      "method": "supplementlightopen",
+      "method": "supplement_light_open",
       "title": "打开补光灯",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/cmd.md",
       "fields": []
     },
     {
-      "method": "debugmodeclose",
+      "method": "debug_mode_close",
       "title": "调试模式关闭",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/cmd.md",
       "fields": []
     },
     {
-      "method": "debugmodeopen",
+      "method": "debug_mode_open",
       "title": "调试模式开启",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/cmd.md",
       "fields": []
@@ -4218,7 +6530,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "rtk_calibration",
       "title": "一键标定",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/cmd.md",
       "fields": [
@@ -4230,10 +6542,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "coverforceclose",
+      "method": "cover_force_close",
       "title": "强制关舱盖",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/cmd.md",
       "fields": []
@@ -4242,27 +6554,39 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "config",
       "title": "获取配置",
       "module": "config",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "dock3/config.md",
       "fields": [
         {
           "key": "config_type",
           "name": "配置类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "json",
+              "label": "json — json 格式"
+            }
+          ]
         },
         {
           "key": "config_scope",
           "name": "配置范围",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "product",
+              "label": "product — 产品维度"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "flightareasdrone_location",
+      "method": "flight_areas_drone_location",
       "title": "自定义飞行区告警信息推送",
       "module": "custom-fly-region",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/custom-fly-region.md",
       "fields": [
@@ -4274,17 +6598,39 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "flightareassync_progress",
+      "method": "flight_areas_sync_progress",
       "title": "自定义飞行区文件同步状态",
       "module": "custom-fly-region",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/custom-fly-region.md",
       "fields": [
         {
           "key": "status",
           "name": "同步状态",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "fail",
+              "label": "fail — 失败"
+            },
+            {
+              "value": "switch_fail",
+              "label": "switch_fail — 使能开关失败"
+            },
+            {
+              "value": "synchronized",
+              "label": "synchronized — 已同步"
+            },
+            {
+              "value": "synchronizing",
+              "label": "synchronizing — 同步中"
+            },
+            {
+              "value": "wait_sync",
+              "label": "wait_sync — 待同步"
+            }
+          ]
         },
         {
           "key": "reason",
@@ -4299,19 +6645,19 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "flightareasupdate",
+      "method": "flight_areas_update",
       "title": "自定义飞行区更新指令",
       "module": "custom-fly-region",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/custom-fly-region.md",
       "fields": []
     },
     {
-      "method": "flightareasget",
+      "method": "flight_areas_get",
       "title": "自定义飞行区文件获取",
       "module": "custom-fly-region",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "dock3/custom-fly-region.md",
       "fields": []
@@ -4362,10 +6708,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "obstacleavoidancenotify",
+      "method": "obstacle_avoidance_notify",
       "title": "避障记录上报事件通知",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -4385,29 +6731,47 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "array"
         },
         {
-          "key": "isfinalreport",
+          "key": "is_final_report",
           "name": "是否最后一条避障记录",
           "type": "boolean"
         }
       ]
     },
     {
-      "method": "flytopoint_progress",
+      "method": "fly_to_point_progress",
       "title": "flyto 执行结果事件通知",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/drc.md",
       "fields": [
         {
-          "key": "flytoid",
+          "key": "fly_to_id",
           "name": "飞向目标点 ID",
           "type": "text"
         },
         {
           "key": "status",
           "name": "状态",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wayline_cancel",
+              "label": "wayline_cancel — 取消飞向目标点"
+            },
+            {
+              "value": "wayline_failed",
+              "label": "wayline_failed — 执行失败"
+            },
+            {
+              "value": "wayline_ok",
+              "label": "wayline_ok — 执行成功，已飞向目标点"
+            },
+            {
+              "value": "wayline_progress",
+              "label": "wayline_progress — 执行中"
+            }
+          ]
         },
         {
           "key": "result",
@@ -4415,7 +6779,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "int"
         },
         {
-          "key": "waypointindex",
+          "key": "way_point_index",
           "name": "当前执行到第几个航点",
           "type": "int"
         },
@@ -4430,24 +6794,50 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "float"
         },
         {
-          "key": "plannedpathpoints",
+          "key": "planned_path_points",
           "name": "规划的轨迹点列表",
           "type": "array"
         }
       ]
     },
     {
-      "method": "takeofftopoint_progress",
+      "method": "takeoff_to_point_progress",
       "title": "一键起飞结果事件通知",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/drc.md",
       "fields": [
         {
           "key": "status",
           "name": "任务状态",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "task_finish",
+              "label": "task_finish — 一键起飞任务完成"
+            },
+            {
+              "value": "task_ready",
+              "label": "task_ready — 准备起飞"
+            },
+            {
+              "value": "wayline_cancel",
+              "label": "wayline_cancel — 取消飞向目标点"
+            },
+            {
+              "value": "wayline_failed",
+              "label": "wayline_failed — 执行失败"
+            },
+            {
+              "value": "wayline_ok",
+              "label": "wayline_ok — 执行成功，已飞向目标点"
+            },
+            {
+              "value": "wayline_progress",
+              "label": "wayline_progress — 执行中"
+            }
+          ]
         },
         {
           "key": "result",
@@ -4465,7 +6855,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "waypointindex",
+          "key": "way_point_index",
           "name": "当前执行到第几个航点",
           "type": "int"
         },
@@ -4480,17 +6870,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "float"
         },
         {
-          "key": "plannedpathpoints",
+          "key": "planned_path_points",
           "name": "规划的轨迹点列表",
           "type": "array"
         }
       ]
     },
     {
-      "method": "drcstatusnotify",
+      "method": "drc_status_notify",
       "title": "DRC 链路状态通知（已废弃）",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -4502,15 +6892,29 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "drc_state",
           "name": "DRC 状态",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 未连接"
+            },
+            {
+              "value": "1",
+              "label": "1 — 连接中"
+            },
+            {
+              "value": "2",
+              "label": "2 — 已连接"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "joystickinvalidnotify",
+      "method": "joystick_invalid_notify",
       "title": "DRC-飞行控制无效原因通知",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -4522,10 +6926,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "cameraphototake_progress",
+      "method": "camera_photo_take_progress",
       "title": "上报拍照进度",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -4542,19 +6946,19 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "flightauthoritygrab",
+      "method": "flight_authority_grab",
       "title": "飞行控制权抢夺",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": []
     },
     {
-      "method": "payloadauthoritygrab",
+      "method": "payload_authority_grab",
       "title": "负载控制权抢夺",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -4566,10 +6970,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcmodeenter",
+      "method": "drc_mode_enter",
       "title": "进入指令飞行控制模式",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -4581,81 +6985,141 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "osd_frequency",
           "name": "OSD 频率",
-          "type": "int"
+          "type": "int",
+          "min": 1,
+          "max": 30
         },
         {
           "key": "hsi_frequency",
           "name": "HSI 频率",
-          "type": "int"
+          "type": "int",
+          "min": 1,
+          "max": 30
         }
       ]
     },
     {
-      "method": "drcmodeexit",
+      "method": "drc_mode_exit",
       "title": "退出指令飞行控制模式",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": []
     },
     {
-      "method": "takeofftopoint",
+      "method": "takeoff_to_point",
       "title": "一键起飞",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
         {
           "key": "target_latitude",
           "name": "目标点纬度",
-          "type": "double"
+          "type": "double",
+          "min": -90,
+          "max": 90
         },
         {
           "key": "target_longitude",
           "name": "目标点经度",
-          "type": "double"
+          "type": "double",
+          "min": -180,
+          "max": 180
         },
         {
           "key": "target_height",
           "name": "目标点高度",
-          "type": "float"
+          "type": "float",
+          "min": 2,
+          "max": 1500
         },
         {
-          "key": "securitytakeoffheight",
+          "key": "security_takeoff_height",
           "name": "安全起飞高度",
-          "type": "float"
+          "type": "float",
+          "min": 20,
+          "max": 1500
         },
         {
           "key": "rth_mode",
           "name": "【必填】返航模式设置值",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 智能高度"
+            },
+            {
+              "value": "1",
+              "label": "1 — 设定高度"
+            }
+          ]
         },
         {
           "key": "rth_altitude",
           "name": "返航高度",
-          "type": "int"
+          "type": "int",
+          "min": 2,
+          "max": 1500
         },
         {
-          "key": "rclostaction",
+          "key": "rc_lost_action",
           "name": "遥控器失控动作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 悬停"
+            },
+            {
+              "value": "1",
+              "label": "1 — 着陆(降落)"
+            },
+            {
+              "value": "2",
+              "label": "2 — 返航"
+            }
+          ]
         },
         {
-          "key": "commandermodelost_action",
+          "key": "commander_mode_lost_action",
           "name": "【必填】指点飞行失控动作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 继续执行指点飞行任务"
+            },
+            {
+              "value": "1",
+              "label": "1 — 退出指点飞行任务，执行普通失控行为"
+            }
+          ]
         },
         {
-          "key": "commanderflightmode",
+          "key": "commander_flight_mode",
           "name": "【必填】指点飞行模式设置值",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 智能高度飞行"
+            },
+            {
+              "value": "1",
+              "label": "1 — 设定高度飞行"
+            }
+          ]
         },
         {
-          "key": "commanderflightheight",
+          "key": "commander_flight_height",
           "name": "【必填】指点飞行高度",
-          "type": "float"
+          "type": "float",
+          "min": 2,
+          "max": 3000
         },
         {
           "key": "flight_id",
@@ -4665,7 +7129,9 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "max_speed",
           "name": "一键起飞的飞行过程中能达到的最大速度",
-          "type": "int"
+          "type": "int",
+          "min": 1,
+          "max": 15
         },
         {
           "key": "simulate_mission",
@@ -4673,34 +7139,46 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "struct"
         },
         {
-          "key": "flightsafetyadvance_check",
+          "key": "flight_safety_advance_check",
           "name": "飞行安全预检查",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         },
         {
-          "key": "multidevicetask",
+          "key": "multi_device_task",
           "name": "多机组网信息（单站漫游）",
           "type": "struct"
         }
       ]
     },
     {
-      "method": "flytopoint",
+      "method": "fly_to_point",
       "title": "flyto 飞向目标点",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
         {
-          "key": "flytoid",
+          "key": "fly_to_id",
           "name": "飞向目标点 ID",
           "type": "text"
         },
         {
           "key": "max_speed",
           "name": "flyto 的飞行过程中能达到的最大速度",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 15
         },
         {
           "key": "points",
@@ -4710,26 +7188,28 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "flytopoint_stop",
+      "method": "fly_to_point_stop",
       "title": "结束 flyto 飞向目标点任务",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": []
     },
     {
-      "method": "flytopoint_update",
+      "method": "fly_to_point_update",
       "title": "更新 flyto 目标点",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
         {
           "key": "max_speed",
           "name": "指令飞行过程中能达到的最大速度",
-          "type": "int"
+          "type": "int",
+          "min": 1,
+          "max": 15
         },
         {
           "key": "points",
@@ -4739,10 +7219,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "cameraframezoom",
+      "method": "camera_frame_zoom",
       "title": "负载控制-框选变焦",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -4754,40 +7234,72 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "ir",
+              "label": "ir — 红外"
+            },
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "locked",
           "name": "机头和云台的相对关系是否锁定",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 仅云台转，机身不转"
+            },
+            {
+              "value": "1",
+              "label": "1 — 锁定机头，云台和机身一起转"
+            }
+          ]
         },
         {
           "key": "x",
           "name": "目标框左上角点坐标x",
-          "type": "float"
+          "type": "float",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "y",
           "name": "目标框左上角点坐标y",
-          "type": "float"
+          "type": "float",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "width",
           "name": "目标框宽度",
-          "type": "float"
+          "type": "float",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "height",
           "name": "目标框高度",
-          "type": "float"
+          "type": "float",
+          "min": 0,
+          "max": 1
         }
       ]
     },
     {
-      "method": "cameramodeswitch",
+      "method": "camera_mode_switch",
       "title": "负载控制—切换相机模式",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -4799,15 +7311,33 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_mode",
           "name": "相机模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 拍照"
+            },
+            {
+              "value": "1",
+              "label": "1 — 录像"
+            },
+            {
+              "value": "2",
+              "label": "2 — 智能低光"
+            },
+            {
+              "value": "3",
+              "label": "3 — 全景拍照"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "cameraphototake",
+      "method": "camera_photo_take",
       "title": "负载控制—开始拍照",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -4819,10 +7349,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "cameraphotostop",
+      "method": "camera_photo_stop",
       "title": "负载控制—停止拍照",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -4834,10 +7364,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "camerarecordingstart",
+      "method": "camera_recording_start",
       "title": "负载控制—开始录像",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -4849,10 +7379,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "camerarecordingstop",
+      "method": "camera_recording_stop",
       "title": "负载控制—停止录像",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -4864,10 +7394,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "camerascreendrag",
+      "method": "camera_screen_drag",
       "title": "负载控制—画面拖动控制",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -4879,7 +7409,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "locked",
           "name": "机头和云台的相对关系是否锁定",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 仅云台转，机身不转"
+            },
+            {
+              "value": "true",
+              "label": "true — 锁定机头，云台和机身一起转"
+            }
+          ]
         },
         {
           "key": "pitch_speed",
@@ -4897,7 +7437,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "camera_aim",
       "title": "负载控制—双击成为 AIM",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -4909,30 +7449,58 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "ir",
+              "label": "ir — 红外"
+            },
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "locked",
           "name": "机头和云台的相对关系是否锁定",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 仅云台转，机身不转"
+            },
+            {
+              "value": "true",
+              "label": "true — 锁定机头，云台和机身一起转"
+            }
+          ]
         },
         {
           "key": "x",
           "name": "目标坐标 x",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "y",
           "name": "目标坐标 y",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         }
       ]
     },
     {
-      "method": "camerafocallength_set",
+      "method": "camera_focal_length_set",
       "title": "负载控制—变焦",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -4944,12 +7512,28 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "ir",
+              "label": "ir — 红外"
+            },
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "zoom_factor",
           "name": "变焦倍数",
-          "type": "double"
+          "type": "double",
+          "min": 2,
+          "max": 200
         }
       ]
     },
@@ -4957,7 +7541,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "gimbal_reset",
       "title": "负载控制—重置云台",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -4969,15 +7553,33 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "reset_mode",
           "name": "重置模式类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 回中"
+            },
+            {
+              "value": "1",
+              "label": "1 — 向下"
+            },
+            {
+              "value": "2",
+              "label": "2 — 偏航回中"
+            },
+            {
+              "value": "3",
+              "label": "3 — 俯仰向下"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "cameralookat",
+      "method": "camera_look_at",
       "title": "负载控制—Look At",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -4989,30 +7591,46 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "locked",
           "name": "机头和云台的相对关系是否锁定",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 仅云台转，机身不转"
+            },
+            {
+              "value": "true",
+              "label": "true — 锁定机头，云台和机身一起转"
+            }
+          ]
         },
         {
           "key": "latitude",
           "name": "目标点纬度",
-          "type": "double"
+          "type": "double",
+          "min": -90,
+          "max": 90
         },
         {
           "key": "longitude",
           "name": "目标点经度",
-          "type": "double"
+          "type": "double",
+          "min": -180,
+          "max": 180
         },
         {
           "key": "height",
           "name": "目标点高度",
-          "type": "float"
+          "type": "float",
+          "min": 2,
+          "max": 10000
         }
       ]
     },
     {
-      "method": "camerascreensplit",
+      "method": "camera_screen_split",
       "title": "负载控制—分屏",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -5024,15 +7642,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "enable",
           "name": "是否使能分屏",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "photostorageset",
+      "method": "photo_storage_set",
       "title": "负载控制—照片存储设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -5042,17 +7670,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "photostoragesettings",
+          "key": "photo_storage_settings",
           "name": "照片存储设置集合",
           "type": "array"
         }
       ]
     },
     {
-      "method": "videostorageset",
+      "method": "video_storage_set",
       "title": "负载控制—视频存储设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -5062,17 +7690,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "videostoragesettings",
+          "key": "video_storage_settings",
           "name": "视频存储设置集合",
           "type": "array"
         }
       ]
     },
     {
-      "method": "cameraexposuremode_set",
+      "method": "camera_exposure_mode_set",
       "title": "负载控制—相机曝光模式设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -5084,20 +7712,48 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "exposure_mode",
           "name": "曝光模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "1",
+              "label": "1 — 自动"
+            },
+            {
+              "value": "2",
+              "label": "2 — 快门优先曝光"
+            },
+            {
+              "value": "3",
+              "label": "3 — 光圈优先曝光"
+            },
+            {
+              "value": "4",
+              "label": "4 — 手动曝光"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "cameraexposureset",
+      "method": "camera_exposure_set",
       "title": "负载控制—相机曝光值调节",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -5109,20 +7765,160 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "exposure_value",
           "name": "曝光值",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "1",
+              "label": "1 — -5.0EV"
+            },
+            {
+              "value": "2",
+              "label": "2 — -4.7EV"
+            },
+            {
+              "value": "3",
+              "label": "3 — -4.3EV"
+            },
+            {
+              "value": "4",
+              "label": "4 — -4.0EV"
+            },
+            {
+              "value": "5",
+              "label": "5 — -3.7EV"
+            },
+            {
+              "value": "6",
+              "label": "6 — -3.3EV"
+            },
+            {
+              "value": "7",
+              "label": "7 — -3.0EV"
+            },
+            {
+              "value": "8",
+              "label": "8 — -2.7EV"
+            },
+            {
+              "value": "9",
+              "label": "9 — -2.3EV"
+            },
+            {
+              "value": "10",
+              "label": "10 — -2.0EV"
+            },
+            {
+              "value": "11",
+              "label": "11 — -1.7EV"
+            },
+            {
+              "value": "12",
+              "label": "12 — -1.3EV"
+            },
+            {
+              "value": "13",
+              "label": "13 — -1.0EV"
+            },
+            {
+              "value": "14",
+              "label": "14 — -0.7EV"
+            },
+            {
+              "value": "15",
+              "label": "15 — -0.3EV"
+            },
+            {
+              "value": "16",
+              "label": "16 — 0EV"
+            },
+            {
+              "value": "17",
+              "label": "17 — 0.3EV"
+            },
+            {
+              "value": "18",
+              "label": "18 — 0.7EV"
+            },
+            {
+              "value": "19",
+              "label": "19 — 1.0EV"
+            },
+            {
+              "value": "20",
+              "label": "20 — 1.3EV"
+            },
+            {
+              "value": "21",
+              "label": "21 — 1.7EV"
+            },
+            {
+              "value": "22",
+              "label": "22 — 2.0EV"
+            },
+            {
+              "value": "23",
+              "label": "23 — 2.3EV"
+            },
+            {
+              "value": "24",
+              "label": "24 — 2.7EV"
+            },
+            {
+              "value": "25",
+              "label": "25 — 3.0EV"
+            },
+            {
+              "value": "26",
+              "label": "26 — 3.3EV"
+            },
+            {
+              "value": "27",
+              "label": "27 — 3.7EV"
+            },
+            {
+              "value": "28",
+              "label": "28 — 4.0EV"
+            },
+            {
+              "value": "29",
+              "label": "29 — 4.3EV"
+            },
+            {
+              "value": "30",
+              "label": "30 — 4.7EV"
+            },
+            {
+              "value": "31",
+              "label": "31 — 5.0EV"
+            },
+            {
+              "value": "255",
+              "label": "255 — FIXED"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "camerafocusmode_set",
+      "method": "camera_focus_mode_set",
       "title": "负载控制—相机对焦模式设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -5134,20 +7930,44 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "focus_mode",
           "name": "对焦模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — MF"
+            },
+            {
+              "value": "1",
+              "label": "1 — AFS"
+            },
+            {
+              "value": "2",
+              "label": "2 — AFC"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "camerafocusvalue_set",
+      "method": "camera_focus_value_set",
       "title": "负载控制—相机对焦值设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -5159,7 +7979,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "focus_value",
@@ -5169,10 +7999,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "camerapointfocus_action",
+      "method": "camera_point_focus_action",
       "title": "负载控制—点对焦",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -5184,25 +8014,39 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "x",
           "name": "对焦点坐标 x",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "y",
           "name": "对焦点坐标 y",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         }
       ]
     },
     {
-      "method": "irmeteringmode_set",
+      "method": "ir_metering_mode_set",
       "title": "负载控制—红外测温模式设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -5214,15 +8058,29 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "mode",
           "name": "测温模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭测温"
+            },
+            {
+              "value": "1",
+              "label": "1 — 点测温"
+            },
+            {
+              "value": "2",
+              "label": "2 — 区域测温"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "irmeteringpoint_set",
+      "method": "ir_metering_point_set",
       "title": "负载控制—红外测温点设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -5234,20 +8092,24 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "x",
           "name": "测温点坐标 x",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "y",
           "name": "测温点坐标 y",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         }
       ]
     },
     {
-      "method": "irmeteringarea_set",
+      "method": "ir_metering_area_set",
       "title": "负载控制—红外测温区域设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -5259,22 +8121,30 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "x",
           "name": "测温区域左上角点坐标 x",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "y",
           "name": "测温区域左上角点坐标 y",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "width",
           "name": "测温区域宽度",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "height",
           "name": "测温区域高度",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         }
       ]
     },
@@ -5282,29 +8152,37 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "stick_control",
       "title": "DRC-杆量控制",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
         {
           "key": "roll",
           "name": "横滚通道",
-          "type": "int"
+          "type": "int",
+          "min": 364,
+          "max": 1684
         },
         {
           "key": "pitch",
           "name": "俯仰通道",
-          "type": "int"
+          "type": "int",
+          "min": 364,
+          "max": 1684
         },
         {
           "key": "throttle",
           "name": "升降通道",
-          "type": "int"
+          "type": "int",
+          "min": 364,
+          "max": 1684
         },
         {
           "key": "yaw",
           "name": "偏航通道",
-          "type": "int"
+          "type": "int",
+          "min": 364,
+          "max": 1684
         }
       ]
     },
@@ -5312,7 +8190,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "drone_control",
       "title": "DRC-飞行控制（已废弃）",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -5324,30 +8202,38 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "x",
           "name": "前进后退方向的速度",
-          "type": "double"
+          "type": "double",
+          "min": -17,
+          "max": 17
         },
         {
           "key": "y",
           "name": "左右方向的速度",
-          "type": "double"
+          "type": "double",
+          "min": -17,
+          "max": 17
         },
         {
           "key": "h",
           "name": "上下方向的速度",
-          "type": "double"
+          "type": "double",
+          "min": -4,
+          "max": 5
         },
         {
           "key": "w",
           "name": "机身角速度",
-          "type": "double"
+          "type": "double",
+          "min": -90,
+          "max": 90
         }
       ]
     },
     {
-      "method": "droneemergencystop",
+      "method": "drone_emergency_stop",
       "title": "DRC-飞行器急停",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": []
@@ -5356,7 +8242,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "heart_beat",
       "title": "DRC-心跳",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -5373,10 +8259,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "hsiinfopush",
+      "method": "hsi_info_push",
       "title": "DRC-避障信息上报",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -5393,82 +8279,242 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "up_enable",
           "name": "上视避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "up_work",
           "name": "上视避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "down_enable",
           "name": "下视避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "down_work",
           "name": "下视避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "left_enable",
           "name": "左视避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "left_work",
           "name": "左视避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "right_enable",
           "name": "右视避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "right_work",
           "name": "右视避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "front_enable",
           "name": "前视避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "front_work",
           "name": "前视避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "back_enable",
           "name": "后视避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "back_work",
           "name": "后视避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "vertical_enable",
           "name": "垂直避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "vertical_work",
           "name": "垂直避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "horizontal_enable",
           "name": "水平避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "horizontal_work",
           "name": "水平避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "around_distances",
@@ -5478,30 +8524,30 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "delayinfopush\\",
-      "title": "DRC-图传链路延时信息上报\\",
+      "method": "delay_info_push",
+      "title": "DRC-图传链路延时信息上报",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/drc/up\\",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock3/drc.md",
       "fields": [
         {
-          "key": "sdrcmddelay",
+          "key": "sdr_cmd_delay",
           "name": "图传协议命令链路延时",
           "type": "int"
         },
         {
-          "key": "liveviewdelaylist",
+          "key": "liveview_delay_list",
           "name": "图传视频码流延时",
           "type": "array"
         }
       ]
     },
     {
-      "method": "osdinfopush\\",
-      "title": "DRC-高频 osd 信息上报\\",
+      "method": "osd_info_push",
+      "title": "DRC-高频 osd 信息上报",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/drc/up\\",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock3/drc.md",
       "fields": [
@@ -5558,10 +8604,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "customdatatransmissionfromesdk",
+      "method": "custom_data_transmission_from_esdk",
       "title": "自定义消息推送cloud",
       "module": "esdk-transmit-custom-data",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/esdk-transmit-custom-data.md",
       "fields": [
@@ -5573,10 +8619,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "customdatatransmissiontoesdk",
+      "method": "custom_data_transmission_to_esdk",
       "title": "cloud-自定义消息推送到esdk",
       "module": "esdk-transmit-custom-data",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/esdk-transmit-custom-data.md",
       "fields": [
@@ -5591,7 +8637,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "ota_progress",
       "title": "固件升级进度",
       "module": "firmware",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/firmware.md",
       "fields": [
@@ -5611,7 +8657,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "ota_create",
       "title": "固件升级",
       "module": "firmware",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/firmware.md",
       "fields": [
@@ -5623,10 +8669,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "unlocklicenseswitch",
+      "method": "unlock_license_switch",
       "title": "启用/禁用设备的单个解禁证书",
       "module": "flysafe",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/flysafe.md",
       "fields": [
@@ -5638,15 +8684,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "enable",
           "name": "是否启用",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 未启用"
+            },
+            {
+              "value": "true",
+              "label": "true — 已启用"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "unlocklicenseupdate",
+      "method": "unlock_license_update",
       "title": "更新设备的解禁证书",
       "module": "flysafe",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/flysafe.md",
       "fields": [
@@ -5658,17 +8714,27 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "unlocklicenselist",
+      "method": "unlock_license_list",
       "title": "获取设备的解禁证书列表",
       "module": "flysafe",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/flysafe.md",
       "fields": [
         {
-          "key": "devicemodeldomain",
+          "key": "device_model_domain",
           "name": "指定证书拉取位置",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 飞行器"
+            },
+            {
+              "value": "3",
+              "label": "3 — 机场"
+            }
+          ]
         }
       ]
     },
@@ -5676,14 +8742,24 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "fts_config",
       "title": "设置 FTS 服务器配置",
       "module": "fts",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/fts.md",
       "fields": [
         {
-          "key": "ftsservertype",
+          "key": "fts_server_type",
           "name": "FTS 服务器类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — DJI FTS 服务器"
+            },
+            {
+              "value": "1",
+              "label": "1 — 自定义 FTS 服务器"
+            }
+          ]
         },
         {
           "key": "mqtt_broker",
@@ -5693,15 +8769,15 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "dronepropellerstop_v1",
+      "method": "drone_propeller_stop_v1",
       "title": "触发 FTS 停桨",
       "module": "fts",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/fts.md",
       "fields": [
         {
-          "key": "ftsverificationcode",
+          "key": "fts_verification_code",
           "name": "FTS 验证码",
           "type": "text"
         }
@@ -5711,7 +8787,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "hms",
       "title": "健康告警",
       "module": "hms",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/hms.md",
       "fields": [
@@ -5723,10 +8799,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "livecamerachange",
+      "method": "live_camera_change",
       "title": "直播相机切换",
       "module": "live",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/live.md",
       "fields": [
@@ -5738,30 +8814,58 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_position",
           "name": "FPV 位置",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 舱内"
+            },
+            {
+              "value": "1",
+              "label": "1 — 舱外"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "livelenschange",
+      "method": "live_lens_change",
       "title": "设置直播镜头",
       "module": "live",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/live.md",
       "fields": [
         {
           "key": "video_type",
           "name": "直播视频流镜头类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "ir",
+              "label": "ir — 红外"
+            },
+            {
+              "value": "normal",
+              "label": "normal — 默认"
+            },
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "livesetquality",
+      "method": "live_set_quality",
       "title": "设置直播清晰度",
       "module": "live",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/live.md",
       "fields": [
@@ -5773,15 +8877,37 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "video_quality",
           "name": "直播质量",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 自适应"
+            },
+            {
+              "value": "1",
+              "label": "1 — 流畅"
+            },
+            {
+              "value": "2",
+              "label": "2 — 标清"
+            },
+            {
+              "value": "3",
+              "label": "3 — 高清"
+            },
+            {
+              "value": "4",
+              "label": "4 — 超清"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "livestoppush",
+      "method": "live_stop_push",
       "title": "停止直播",
       "module": "live",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/live.md",
       "fields": [
@@ -5793,17 +8919,35 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "livestartpush",
+      "method": "live_start_push",
       "title": "开始直播",
       "module": "live",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/live.md",
       "fields": [
         {
           "key": "url_type",
           "name": "直播协议类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 声网 Agora"
+            },
+            {
+              "value": "1",
+              "label": "1 — RTMP"
+            },
+            {
+              "value": "3",
+              "label": "3 — GB28181"
+            },
+            {
+              "value": "4",
+              "label": "4 — WebRTC"
+            }
+          ]
         },
         {
           "key": "url",
@@ -5818,7 +8962,29 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "video_quality",
           "name": "直播质量",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 自适应"
+            },
+            {
+              "value": "1",
+              "label": "1 — 流畅"
+            },
+            {
+              "value": "2",
+              "label": "2 — 标清"
+            },
+            {
+              "value": "3",
+              "label": "3 — 高清"
+            },
+            {
+              "value": "4",
+              "label": "4 — 超清"
+            }
+          ]
         }
       ]
     },
@@ -5826,7 +8992,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "fileupload_progress",
       "title": "文件上传进度通知",
       "module": "log",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/log.md",
       "fields": [
@@ -5846,14 +9012,20 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "fileupload_update",
       "title": "上传状态更新",
       "module": "log",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/log.md",
       "fields": [
         {
           "key": "status",
           "name": "上传状态",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "cancel",
+              "label": "cancel — 取消"
+            }
+          ]
         },
         {
           "key": "module_list",
@@ -5866,7 +9038,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "fileupload_start",
       "title": "发起日志文件上传",
       "module": "log",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/log.md",
       "fields": [
@@ -5893,7 +9065,21 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "provider",
           "name": "云厂商枚举值",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "ali",
+              "label": "ali — 阿里云"
+            },
+            {
+              "value": "aws",
+              "label": "aws — 亚马逊云"
+            },
+            {
+              "value": "minio",
+              "label": "minio — minio"
+            }
+          ]
         },
         {
           "key": "params",
@@ -5906,7 +9092,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "fileupload_list",
       "title": "获取设备可上传的文件列表",
       "module": "log",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/log.md",
       "fields": [
@@ -5918,10 +9104,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "highestpriorityuploadflighttaskmedia",
+      "method": "highest_priority_upload_flighttask_media",
       "title": "媒体文件上传优先级上报",
       "module": "media",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/media.md",
       "fields": [
@@ -5933,10 +9119,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "fileuploadcallback",
+      "method": "file_upload_callback",
       "title": "媒体文件上传结果上报",
       "module": "media",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/media.md",
       "fields": [
@@ -5948,10 +9134,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "uploadflighttaskmedia_prioritize",
+      "method": "upload_flighttask_media_prioritize",
       "title": "调整上传的文件为最高优先级",
       "module": "media",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/media.md",
       "fields": [
@@ -5963,25 +9149,31 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "storageconfigget",
+      "method": "storage_config_get",
       "title": "获取上传临时凭证",
       "module": "media",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "dock3/media.md",
       "fields": [
         {
           "key": "module",
           "name": "模块枚举值",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 媒体"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "airportorganizationbind",
+      "method": "airport_organization_bind",
       "title": "设备绑定到组织",
       "module": "organization",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "dock3/organization.md",
       "fields": [
@@ -5993,15 +9185,15 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "airportorganizationget",
+      "method": "airport_organization_get",
       "title": "查询设备绑定对应的组织信息",
       "module": "organization",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "dock3/organization.md",
       "fields": [
         {
-          "key": "devicebindingcode",
+          "key": "device_binding_code",
           "name": "设备绑定码",
           "type": "text"
         },
@@ -6013,10 +9205,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "airportbindstatus",
+      "method": "airport_bind_status",
       "title": "获取设备绑定信息",
       "module": "organization",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "dock3/organization.md",
       "fields": [
@@ -6028,10 +9220,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "customdatatransmissionfrompsdk",
+      "method": "custom_data_transmission_from_psdk",
       "title": "自定义消息推送cloud",
       "module": "psdk-transmit-custom-data",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/psdk-transmit-custom-data.md",
       "fields": [
@@ -6043,10 +9235,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "customdatatransmissiontopsdk",
+      "method": "custom_data_transmission_to_psdk",
       "title": "cloud-自定义消息推送到psdk",
       "module": "psdk-transmit-custom-data",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/psdk-transmit-custom-data.md",
       "fields": [
@@ -6058,10 +9250,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "speakerttsplaystartprogress",
+      "method": "speaker_tts_play_start_progress",
       "title": "喊话器-tts播放进度通知",
       "module": "psdk",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/psdk.md",
       "fields": [
@@ -6078,10 +9270,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "speakeraudioplaystartprogress",
+      "method": "speaker_audio_play_start_progress",
       "title": "喊话器-音频播放进度通知",
       "module": "psdk",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/psdk.md",
       "fields": [
@@ -6098,17 +9290,19 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "psdkfloatingwindow_text",
+      "method": "psdk_floating_window_text",
       "title": "psdk-浮窗文本推送",
       "module": "psdk",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/psdk.md",
       "fields": [
         {
           "key": "psdk_index",
           "name": "psdk 负载设备索引",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 3
         },
         {
           "key": "value",
@@ -6118,17 +9312,19 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "psdkuiresourceuploadresult",
+      "method": "psdk_ui_resource_upload_result",
       "title": "psdk-ui资源包上传结果上报",
       "module": "psdk",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/psdk.md",
       "fields": [
         {
           "key": "psdk_index",
           "name": "psdk 负载设备索引",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 3
         },
         {
           "key": "object_key",
@@ -6148,57 +9344,74 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "speakerplayvolume_set",
+      "method": "speaker_play_volume_set",
       "title": "喊话器-设置音量",
       "module": "psdk",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/psdk.md",
       "fields": [
         {
           "key": "psdk_index",
           "name": "psdk 负载设备索引",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 3
         },
         {
           "key": "play_volume",
           "name": "喊话器音量",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 100
         }
       ]
     },
     {
-      "method": "speakerplaymode_set",
+      "method": "speaker_play_mode_set",
       "title": "喊话器-设置播放模式",
       "module": "psdk",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/psdk.md",
       "fields": [
         {
           "key": "psdk_index",
           "name": "psdk 负载设备索引",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 3
         },
         {
           "key": "play_mode",
           "name": "喊话器播放模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 单次播放"
+            },
+            {
+              "value": "1",
+              "label": "1 — 循环播放(单曲)"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "speakerplaystop",
+      "method": "speaker_play_stop",
       "title": "喊话器-停止播放",
       "module": "psdk",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/psdk.md",
       "fields": [
         {
           "key": "psdk_index",
           "name": "psdk 负载设备索引",
-          "type": "int"
+          "type": "int",
+          "min": 0
         }
       ]
     },
@@ -6206,29 +9419,31 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "speaker_replay",
       "title": "喊话器-重新播放",
       "module": "psdk",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/psdk.md",
       "fields": [
         {
           "key": "psdk_index",
           "name": "psdk 负载设备索引",
-          "type": "int"
+          "type": "int",
+          "min": 0
         }
       ]
     },
     {
-      "method": "speakerttsplay_start",
+      "method": "speaker_tts_play_start",
       "title": "喊话器-开始播放TTS文本",
       "module": "psdk",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/psdk.md",
       "fields": [
         {
           "key": "psdk_index",
           "name": "psdk 负载设备索引",
-          "type": "int"
+          "type": "int",
+          "min": 0
         },
         {
           "key": "tts",
@@ -6238,17 +9453,18 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "speakeraudioplay_start",
+      "method": "speaker_audio_play_start",
       "title": "喊话器-开始播放音频",
       "module": "psdk",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/psdk.md",
       "fields": [
         {
           "key": "psdk_index",
           "name": "psdk 负载设备索引",
-          "type": "int"
+          "type": "int",
+          "min": 0
         },
         {
           "key": "file",
@@ -6258,17 +9474,18 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "psdkinputboxtextset",
+      "method": "psdk_input_box_text_set",
       "title": "psdk-发送文本框内容",
       "module": "psdk",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/psdk.md",
       "fields": [
         {
           "key": "psdk_index",
           "name": "psdk 负载设备索引",
-          "type": "int"
+          "type": "int",
+          "min": 0
         },
         {
           "key": "value",
@@ -6278,22 +9495,24 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "psdkwidgetvalue_set",
+      "method": "psdk_widget_value_set",
       "title": "psdk-设置控件值",
       "module": "psdk",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/psdk.md",
       "fields": [
         {
           "key": "psdk_index",
           "name": "psdk 负载设备索引",
-          "type": "int"
+          "type": "int",
+          "min": 0
         },
         {
           "key": "index",
           "name": "控件编号",
-          "type": "int"
+          "type": "int",
+          "min": 0
         },
         {
           "key": "value",
@@ -6303,25 +9522,35 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "storageconfigget",
+      "method": "storage_config_get",
       "title": "获取上传临时凭证",
       "module": "psdk",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "dock3/psdk.md",
       "fields": [
         {
           "key": "module",
           "name": "模块枚举值",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 媒体"
+            },
+            {
+              "value": "1",
+              "label": "1 — psdk ui 资源"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcpsdkfloatingwindowtext",
+      "method": "drc_psdk_floating_window_text",
       "title": "PSDK—浮窗推送",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -6331,17 +9560,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "int"
         },
         {
-          "key": "floatingwindowtext",
+          "key": "floating_window_text",
           "name": "浮窗内容",
           "type": "text"
         }
       ]
     },
     {
-      "method": "drcspeakerplay_progress",
+      "method": "drc_speaker_play_progress",
       "title": "喊话器—音频播放进度",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -6353,12 +9582,32 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "result",
           "name": "结果",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 成功"
+            }
+          ]
         },
         {
           "key": "status",
           "name": "状态",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "failed",
+              "label": "failed — 失败"
+            },
+            {
+              "value": "in_progress",
+              "label": "in_progress — 进度中"
+            },
+            {
+              "value": "success",
+              "label": "success — 成功"
+            }
+          ]
         },
         {
           "key": "progress",
@@ -6373,10 +9622,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcpsdkstate_info",
+      "method": "drc_psdk_state_info",
       "title": "PSDK—状态上报",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -6388,12 +9637,32 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "psdk_type",
           "name": "psdk类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "4",
+              "label": "4 — 三方"
+            },
+            {
+              "value": "5",
+              "label": "5 — 大疆自研"
+            }
+          ]
         },
         {
           "key": "psdk_name",
           "name": "名称",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "Searchlight",
+              "label": "Searchlight — 探照灯"
+            },
+            {
+              "value": "Speaker",
+              "label": "Speaker — 喊话器"
+            }
+          ]
         },
         {
           "key": "psdk_sn",
@@ -6406,7 +9675,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "psdklibversion",
+          "key": "psdk_lib_version",
           "name": "lib版本",
           "type": "text"
         },
@@ -6428,10 +9697,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcpsdkui_resource",
+      "method": "drc_psdk_ui_resource",
       "title": "PSDK—UI资源包上传",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -6443,7 +9712,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "psdk_ready",
           "name": "是否准备就绪",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 未就绪"
+            },
+            {
+              "value": "1",
+              "label": "1 — 就绪"
+            }
+          ]
         },
         {
           "key": "object_key",
@@ -6453,35 +9732,129 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcdronestate_push",
+      "method": "drc_drone_state_push",
       "title": "飞行器状态信息上报",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock3/remote-control.md",
       "fields": [
         {
           "key": "stealth_state",
           "name": "隐蔽模式状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         },
         {
-          "key": "nightlightsstate",
+          "key": "night_lights_state",
           "name": "夜航灯状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         },
         {
           "key": "mode_code",
           "name": "飞行器状态",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 待机"
+            },
+            {
+              "value": "1",
+              "label": "1 — 起飞准备"
+            },
+            {
+              "value": "2",
+              "label": "2 — 起飞准备完毕"
+            },
+            {
+              "value": "3",
+              "label": "3 — 手动飞行"
+            },
+            {
+              "value": "4",
+              "label": "4 — 自动起飞"
+            },
+            {
+              "value": "5",
+              "label": "5 — 航线飞行"
+            },
+            {
+              "value": "6",
+              "label": "6 — 全景拍照"
+            },
+            {
+              "value": "7",
+              "label": "7 — 智能跟随"
+            },
+            {
+              "value": "8",
+              "label": "8 — ADS-B 躲避"
+            },
+            {
+              "value": "9",
+              "label": "9 — 自动返航"
+            },
+            {
+              "value": "10",
+              "label": "10 — 自动降落"
+            },
+            {
+              "value": "11",
+              "label": "11 — 强制降落"
+            },
+            {
+              "value": "12",
+              "label": "12 — 三桨叶降落"
+            },
+            {
+              "value": "13",
+              "label": "13 — 升级中"
+            },
+            {
+              "value": "14",
+              "label": "14 — 未连接"
+            },
+            {
+              "value": "15",
+              "label": "15 — APAS"
+            },
+            {
+              "value": "16",
+              "label": "16 — 虚拟摇杆状态"
+            },
+            {
+              "value": "17",
+              "label": "17 — 指令飞行"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccamerastate_push",
+      "method": "drc_camera_state_push",
       "title": "相机状态上报",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -6503,10 +9876,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drccameraosdinfopush",
+      "method": "drc_camera_osd_info_push",
       "title": "摄像头osd 推送",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -6543,10 +9916,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drccameraphotoinfopush",
+      "method": "drc_camera_photo_info_push",
       "title": "拍照信息上报",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -6563,7 +9936,21 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "status",
           "name": "状态",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "fail",
+              "label": "fail — 失败"
+            },
+            {
+              "value": "in_progress",
+              "label": "in_progress — 执行中"
+            },
+            {
+              "value": "ok",
+              "label": "ok — 完成"
+            }
+          ]
         },
         {
           "key": "progress",
@@ -6578,45 +9965,65 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcaiinfo_push",
+      "method": "drc_ai_info_push",
       "title": "AI状态上报",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock3/remote-control.md",
       "fields": [
         {
           "key": "identify_on",
           "name": "识别开关",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         },
         {
-          "key": "spotlightzoomon",
+          "key": "spotlight_zoom_on",
           "name": "跟随开关",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         },
         {
-          "key": "aispotlightzoom",
+          "key": "ai_spotlight_zoom",
           "name": "AI跟随状态",
           "type": "struct"
         },
         {
-          "key": "aimodellist",
+          "key": "ai_model_list",
           "name": "模型列表",
           "type": "array"
         },
         {
-          "key": "selectedaimodel",
+          "key": "selected_ai_model",
           "name": "当前选中模型",
           "type": "struct"
         }
       ]
     },
     {
-      "method": "drccameranightmodeset",
+      "method": "drc_camera_night_mode_set",
       "title": "夜景模式设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -6628,15 +10035,29 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "mode",
           "name": "夜景模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            },
+            {
+              "value": "2",
+              "label": "2 — 自动"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameradenoiselevelset",
+      "method": "drc_camera_denoise_level_set",
       "title": "降噪等级设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -6648,15 +10069,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "level",
           "name": "降噪等级",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "2",
+              "label": "2 — 增强降噪 15fps"
+            },
+            {
+              "value": "3",
+              "label": "3 — 超强降噪 5fps"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameranightvisionenable",
+      "method": "drc_camera_night_vision_enable",
       "title": "黑白夜视使能",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -6668,15 +10099,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "enable",
           "name": "使能状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcinfraredfilllightenable",
+      "method": "drc_infrared_fill_light_enable",
       "title": "近红外补光使能",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -6688,42 +10129,52 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "enable",
           "name": "使能状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcforcelanding",
+      "method": "drc_force_landing",
       "title": "强制降落",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": []
     },
     {
-      "method": "droneemergencystop",
+      "method": "drone_emergency_stop",
       "title": "急停",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": []
     },
     {
-      "method": "drcemergencylanding",
+      "method": "drc_emergency_landing",
       "title": "紧急降落",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": []
     },
     {
-      "method": "drclightbrightness_set",
+      "method": "drc_light_brightness_set",
       "title": "探照灯—亮度设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -6735,7 +10186,13 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "group",
           "name": "类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 主探照灯"
+            }
+          ]
         },
         {
           "key": "brightness",
@@ -6745,10 +10202,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drclightmode_set",
+      "method": "drc_light_mode_set",
       "title": "探照灯—模式设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -6760,20 +10217,48 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "group",
           "name": "类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 主探照灯"
+            }
+          ]
         },
         {
           "key": "mode",
           "name": "模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 常亮"
+            },
+            {
+              "value": "2",
+              "label": "2 — 爆闪"
+            },
+            {
+              "value": "3",
+              "label": "3 — 快速爆闪"
+            },
+            {
+              "value": "4",
+              "label": "4 — 交替爆闪"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drclightfinetuningset",
+      "method": "drc_light_fine_tuning_set",
       "title": "探照灯—左右角度微调",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -6785,7 +10270,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "position",
           "name": "灯",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 左灯"
+            },
+            {
+              "value": "1",
+              "label": "1 — 右灯"
+            }
+          ]
         },
         {
           "key": "value",
@@ -6795,15 +10290,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "saved",
           "name": "是否保存",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 否"
+            },
+            {
+              "value": "1",
+              "label": "1 — 是"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drclightcalibration",
+      "method": "drc_light_calibration",
       "title": "探照灯—云台校准",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -6815,10 +10320,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcspeakerplaymodeset",
+      "method": "drc_speaker_play_mode_set",
       "title": "喊话器—模式设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -6830,15 +10335,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "play_mode",
           "name": "喊话器播放模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 单次播放"
+            },
+            {
+              "value": "1",
+              "label": "1 — 循环播放(单曲)"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcspeakertts_set",
+      "method": "drc_speaker_tts_set",
       "title": "喊话器—TTS喊话设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -6855,12 +10370,32 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "type",
           "name": "类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 男声"
+            },
+            {
+              "value": "1",
+              "label": "1 — 女声"
+            }
+          ]
         },
         {
           "key": "language",
           "name": "语言",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 中文"
+            },
+            {
+              "value": "1",
+              "label": "1 — 英文"
+            }
+          ]
         },
         {
           "key": "speed",
@@ -6870,10 +10405,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcspeakerplayvolumeset",
+      "method": "drc_speaker_play_volume_set",
       "title": "喊话器—设置音量",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -6885,15 +10420,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "play_volume",
           "name": "喊话器音量",
-          "type": "int"
+          "type": "int",
+          "min": 1,
+          "max": 100
         }
       ]
     },
     {
-      "method": "drcspeakerplay_stop",
+      "method": "drc_speaker_play_stop",
       "title": "喊话器—停止播放",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -6905,10 +10442,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcspeakerreplay",
+      "method": "drc_speaker_replay",
       "title": "喊话器—重新播放",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -6920,10 +10457,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcspeakerttsplaystart",
+      "method": "drc_speaker_tts_play_start",
       "title": "喊话器—播放TTS文本",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -6940,10 +10477,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcpsdkinputboxtext_set",
+      "method": "drc_psdk_input_box_text_set",
       "title": "PSDK-发送文本框内容",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -6960,10 +10497,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcpsdkwidgetvalueset",
+      "method": "drc_psdk_widget_value_set",
       "title": "PSDK-设置控件值",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -6985,10 +10522,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcinitialstate_subscribe",
+      "method": "drc_initial_state_subscribe",
       "title": "DRC初始状态订阅",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -7000,40 +10537,60 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcnightlightsstateset",
+      "method": "drc_night_lights_state_set",
       "title": "夜航灯设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
         {
-          "key": "nightlightsstate",
+          "key": "night_lights_state",
           "name": "状态",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcstealthstate_set",
+      "method": "drc_stealth_state_set",
       "title": "飞行控制—隐蔽模式",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
         {
           "key": "stealth_state",
           "name": "隐蔽模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameraaperturevalueset",
+      "method": "drc_camera_aperture_value_set",
       "title": "负载控制—相机光圈",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -7045,20 +10602,292 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "aperture_value",
           "name": "光圈值",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — F_AUTO"
+            },
+            {
+              "value": "50",
+              "label": "50 — F0_5"
+            },
+            {
+              "value": "70",
+              "label": "70 — F0_7"
+            },
+            {
+              "value": "80",
+              "label": "80 — F0_8"
+            },
+            {
+              "value": "90",
+              "label": "90 — F0_9"
+            },
+            {
+              "value": "95",
+              "label": "95 — F0_95"
+            },
+            {
+              "value": "100",
+              "label": "100 — F1_0"
+            },
+            {
+              "value": "110",
+              "label": "110 — F1_1"
+            },
+            {
+              "value": "120",
+              "label": "120 — F1_2"
+            },
+            {
+              "value": "140",
+              "label": "140 — F1_4"
+            },
+            {
+              "value": "160",
+              "label": "160 — F1_6"
+            },
+            {
+              "value": "170",
+              "label": "170 — F1_7"
+            },
+            {
+              "value": "180",
+              "label": "180 — F1_8"
+            },
+            {
+              "value": "200",
+              "label": "200 — F2"
+            },
+            {
+              "value": "220",
+              "label": "220 — F2_2"
+            },
+            {
+              "value": "240",
+              "label": "240 — F2_4"
+            },
+            {
+              "value": "250",
+              "label": "250 — F2_5"
+            },
+            {
+              "value": "280",
+              "label": "280 — F2_8"
+            },
+            {
+              "value": "320",
+              "label": "320 — F3_2"
+            },
+            {
+              "value": "330",
+              "label": "330 — F3_3"
+            },
+            {
+              "value": "340",
+              "label": "340 — F3_4"
+            },
+            {
+              "value": "350",
+              "label": "350 — F3_5"
+            },
+            {
+              "value": "400",
+              "label": "400 — F4"
+            },
+            {
+              "value": "440",
+              "label": "440 — F4_4"
+            },
+            {
+              "value": "450",
+              "label": "450 — F4_5"
+            },
+            {
+              "value": "480",
+              "label": "480 — F4_8"
+            },
+            {
+              "value": "500",
+              "label": "500 — F5"
+            },
+            {
+              "value": "560",
+              "label": "560 — F5_6"
+            },
+            {
+              "value": "630",
+              "label": "630 — F6_3"
+            },
+            {
+              "value": "670",
+              "label": "670 — F6_7"
+            },
+            {
+              "value": "680",
+              "label": "680 — F6_8"
+            },
+            {
+              "value": "710",
+              "label": "710 — F7_1"
+            },
+            {
+              "value": "800",
+              "label": "800 — F8"
+            },
+            {
+              "value": "900",
+              "label": "900 — F9"
+            },
+            {
+              "value": "950",
+              "label": "950 — F9_5"
+            },
+            {
+              "value": "960",
+              "label": "960 — F9_6"
+            },
+            {
+              "value": "1000",
+              "label": "1000 — F10"
+            },
+            {
+              "value": "1100",
+              "label": "1100 — F11"
+            },
+            {
+              "value": "1300",
+              "label": "1300 — F13"
+            },
+            {
+              "value": "1400",
+              "label": "1400 — F14"
+            },
+            {
+              "value": "1600",
+              "label": "1600 — F16"
+            },
+            {
+              "value": "1800",
+              "label": "1800 — F18"
+            },
+            {
+              "value": "1900",
+              "label": "1900 — F19"
+            },
+            {
+              "value": "2000",
+              "label": "2000 — F20"
+            },
+            {
+              "value": "2200",
+              "label": "2200 — F22"
+            },
+            {
+              "value": "2500",
+              "label": "2500 — F25"
+            },
+            {
+              "value": "2700",
+              "label": "2700 — F27"
+            },
+            {
+              "value": "2900",
+              "label": "2900 — F29"
+            },
+            {
+              "value": "3200",
+              "label": "3200 — F32"
+            },
+            {
+              "value": "3600",
+              "label": "3600 — F36"
+            },
+            {
+              "value": "3800",
+              "label": "3800 — F38"
+            },
+            {
+              "value": "4000",
+              "label": "4000 — F40"
+            },
+            {
+              "value": "4500",
+              "label": "4500 — F45"
+            },
+            {
+              "value": "5100",
+              "label": "5100 — F51"
+            },
+            {
+              "value": "5400",
+              "label": "5400 — F54"
+            },
+            {
+              "value": "5700",
+              "label": "5700 — F57"
+            },
+            {
+              "value": "6400",
+              "label": "6400 — F64"
+            },
+            {
+              "value": "7200",
+              "label": "7200 — F72"
+            },
+            {
+              "value": "7600",
+              "label": "7600 — F76"
+            },
+            {
+              "value": "8000",
+              "label": "8000 — F80"
+            },
+            {
+              "value": "9000",
+              "label": "9000 — F90"
+            },
+            {
+              "value": "10700",
+              "label": "10700 — F107"
+            },
+            {
+              "value": "12800",
+              "label": "12800 — F128"
+            },
+            {
+              "value": "18000",
+              "label": "18000 — F180"
+            },
+            {
+              "value": "25600",
+              "label": "25600 — F256"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccamerashutter_set",
+      "method": "drc_camera_shutter_set",
       "title": "负载控制—相机快门",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -7070,20 +10899,276 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "shutter_value",
           "name": "快门设置",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 1/8000 s"
+            },
+            {
+              "value": "1",
+              "label": "1 — 1/6400 s"
+            },
+            {
+              "value": "2",
+              "label": "2 — 1/6000 s"
+            },
+            {
+              "value": "3",
+              "label": "3 — 1/5000 s"
+            },
+            {
+              "value": "4",
+              "label": "4 — 1/4000 s"
+            },
+            {
+              "value": "5",
+              "label": "5 — 1/3200 s"
+            },
+            {
+              "value": "6",
+              "label": "6 — 1/3000 s"
+            },
+            {
+              "value": "7",
+              "label": "7 — 1/2500 s"
+            },
+            {
+              "value": "8",
+              "label": "8 — 1/2000 s"
+            },
+            {
+              "value": "9",
+              "label": "9 — 1/1600 s"
+            },
+            {
+              "value": "10",
+              "label": "10 — 1/1500 s"
+            },
+            {
+              "value": "11",
+              "label": "11 — 1/1250 s"
+            },
+            {
+              "value": "12",
+              "label": "12 — 1/1000 s"
+            },
+            {
+              "value": "13",
+              "label": "13 — 1/800 s"
+            },
+            {
+              "value": "14",
+              "label": "14 — 1/725 s"
+            },
+            {
+              "value": "15",
+              "label": "15 — 1/640 s"
+            },
+            {
+              "value": "16",
+              "label": "16 — 1/500 s"
+            },
+            {
+              "value": "17",
+              "label": "17 — 1/400 s"
+            },
+            {
+              "value": "18",
+              "label": "18 — 1/350 s"
+            },
+            {
+              "value": "19",
+              "label": "19 — 1/320 s"
+            },
+            {
+              "value": "20",
+              "label": "20 — 1/250 s"
+            },
+            {
+              "value": "21",
+              "label": "21 — 1/240 s"
+            },
+            {
+              "value": "22",
+              "label": "22 — 1/200 s"
+            },
+            {
+              "value": "23",
+              "label": "23 — 1/180 s"
+            },
+            {
+              "value": "24",
+              "label": "24 — 1/160 s"
+            },
+            {
+              "value": "25",
+              "label": "25 — 1/125 s"
+            },
+            {
+              "value": "26",
+              "label": "26 — 1/120 s"
+            },
+            {
+              "value": "27",
+              "label": "27 — 1/100 s"
+            },
+            {
+              "value": "28",
+              "label": "28 — 1/90 s"
+            },
+            {
+              "value": "29",
+              "label": "29 — 1/80 s"
+            },
+            {
+              "value": "30",
+              "label": "30 — 1/60 s"
+            },
+            {
+              "value": "31",
+              "label": "31 — 1/50 s"
+            },
+            {
+              "value": "32",
+              "label": "32 — 1/40 s"
+            },
+            {
+              "value": "33",
+              "label": "33 — 1/30 s"
+            },
+            {
+              "value": "34",
+              "label": "34 — 1/25 s"
+            },
+            {
+              "value": "35",
+              "label": "35 — 1/20 s"
+            },
+            {
+              "value": "36",
+              "label": "36 — 1/15 s"
+            },
+            {
+              "value": "37",
+              "label": "37 — 1/12.5 s"
+            },
+            {
+              "value": "38",
+              "label": "38 — 1/10 s"
+            },
+            {
+              "value": "39",
+              "label": "39 — 1/8 s"
+            },
+            {
+              "value": "40",
+              "label": "40 — 1/6.25 s"
+            },
+            {
+              "value": "41",
+              "label": "41 — 1/5 s"
+            },
+            {
+              "value": "42",
+              "label": "42 — 1/4 s"
+            },
+            {
+              "value": "43",
+              "label": "43 — 1/3 s"
+            },
+            {
+              "value": "44",
+              "label": "44 — 1/2.5 s"
+            },
+            {
+              "value": "45",
+              "label": "45 — 1/2 s"
+            },
+            {
+              "value": "46",
+              "label": "46 — 1/1.67 s"
+            },
+            {
+              "value": "47",
+              "label": "47 — 1/1.25 s"
+            },
+            {
+              "value": "48",
+              "label": "48 — 1.0 s"
+            },
+            {
+              "value": "49",
+              "label": "49 — 1.3 s"
+            },
+            {
+              "value": "50",
+              "label": "50 — 1.6 s"
+            },
+            {
+              "value": "51",
+              "label": "51 — 2.0 s"
+            },
+            {
+              "value": "52",
+              "label": "52 — 2.5 s"
+            },
+            {
+              "value": "53",
+              "label": "53 — 3.0 s"
+            },
+            {
+              "value": "54",
+              "label": "54 — 3.2 s"
+            },
+            {
+              "value": "55",
+              "label": "55 — 4.0 s"
+            },
+            {
+              "value": "56",
+              "label": "56 — 5.0 s"
+            },
+            {
+              "value": "57",
+              "label": "57 — 6.0 s"
+            },
+            {
+              "value": "58",
+              "label": "58 — 7.0 s"
+            },
+            {
+              "value": "59",
+              "label": "59 — 8.0 s"
+            },
+            {
+              "value": "60",
+              "label": "60 — Auto"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameraiso_set",
+      "method": "drc_camera_iso_set",
       "title": "负载控制—ISO设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -7095,20 +11180,88 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "iso_value",
           "name": "ISO值",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — ISO_AUTO"
+            },
+            {
+              "value": "2",
+              "label": "2 — ISO_50"
+            },
+            {
+              "value": "3",
+              "label": "3 — ISO_100"
+            },
+            {
+              "value": "4",
+              "label": "4 — ISO_200"
+            },
+            {
+              "value": "5",
+              "label": "5 — ISO_400"
+            },
+            {
+              "value": "6",
+              "label": "6 — ISO_800"
+            },
+            {
+              "value": "7",
+              "label": "7 — ISO_1600"
+            },
+            {
+              "value": "8",
+              "label": "8 — ISO_3200"
+            },
+            {
+              "value": "9",
+              "label": "9 — ISO_6400"
+            },
+            {
+              "value": "10",
+              "label": "10 — ISO_12800"
+            },
+            {
+              "value": "11",
+              "label": "11 — ISO_25600"
+            },
+            {
+              "value": "12",
+              "label": "12 — ISO_51200"
+            },
+            {
+              "value": "13",
+              "label": "13 — ISO_102400"
+            },
+            {
+              "value": "255",
+              "label": "255 — ISO_FIXED"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameramechanicalshutterset",
+      "method": "drc_camera_mechanical_shutter_set",
       "title": "负载控制—机械快门",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -7120,20 +11273,36 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            }
+          ]
         },
         {
-          "key": "mechanicalshutterstate",
+          "key": "mechanical_shutter_state",
           "name": "是否使能机械快门",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameradewarping_set",
+      "method": "drc_camera_dewarping_set",
       "title": "负载控制—镜头去畸变",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -7145,20 +11314,36 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            }
+          ]
         },
         {
           "key": "dewarping_state",
           "name": "是否使能去畸变",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameraphotosizeset",
+      "method": "drc_camera_photo_size_set",
       "title": "负载控制—照片分辨率设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -7170,15 +11355,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "photo_size",
           "name": "照片分辨率",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 4K"
+            },
+            {
+              "value": "4",
+              "label": "4 — 8K"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcvideoresolution_set",
+      "method": "drc_video_resolution_set",
       "title": "负载控制—视频分辨率设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -7190,15 +11385,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "video_resolution",
           "name": "视频分辨率",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 1920 _1080"
+            },
+            {
+              "value": "1",
+              "label": "1 — 3840_ 2160"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameraphotoformatset",
+      "method": "drc_camera_photo_format_set",
       "title": "红外照片格式设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -7210,15 +11415,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "photo_format",
           "name": "照片格式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "7",
+              "label": "7 — RJPEG"
+            },
+            {
+              "value": "16",
+              "label": "16 — DLT664"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drclinkagezoom_set",
+      "method": "drc_linkage_zoom_set",
       "title": "负载控制—红外联动变焦",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -7230,15 +11445,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "state",
           "name": "联动变焦状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcvideostorage_set",
+      "method": "drc_video_storage_set",
       "title": "负载控制—视频存储设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -7248,17 +11473,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "videostoragesettings",
+          "key": "video_storage_settings",
           "name": "视频存储",
           "type": "array"
         }
       ]
     },
     {
-      "method": "drcphotostorage_set",
+      "method": "drc_photo_storage_set",
       "title": "负载控制—照片存储设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -7268,17 +11493,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "photostoragesettings",
+          "key": "photo_storage_settings",
           "name": "照片存储设置",
           "type": "array"
         }
       ]
     },
     {
-      "method": "drcintervalphoto_set",
+      "method": "drc_interval_photo_set",
       "title": "负载控制—设置定时拍",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -7290,15 +11515,61 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "interval",
           "name": "定时拍照间隔",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "1",
+              "label": "1 — 1s"
+            },
+            {
+              "value": "2",
+              "label": "2 — 2s"
+            },
+            {
+              "value": "3",
+              "label": "3 — 3s"
+            },
+            {
+              "value": "5",
+              "label": "5 — 5s"
+            },
+            {
+              "value": "7",
+              "label": "7 — 7s"
+            },
+            {
+              "value": "10",
+              "label": "10 — 10s"
+            },
+            {
+              "value": "15",
+              "label": "15 — 15s"
+            },
+            {
+              "value": "20",
+              "label": "20 — 20s"
+            },
+            {
+              "value": "30",
+              "label": "30 — 30s"
+            },
+            {
+              "value": "60",
+              "label": "60 — 60s"
+            },
+            {
+              "value": "0.7",
+              "label": "0.7 — 0.7s"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameramode_switch",
+      "method": "drc_camera_mode_switch",
       "title": "负载控制—切换相机模式",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -7310,15 +11581,37 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_mode",
           "name": "模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 拍照"
+            },
+            {
+              "value": "1",
+              "label": "1 — 录像"
+            },
+            {
+              "value": "2",
+              "label": "2 — 智能低光"
+            },
+            {
+              "value": "3",
+              "label": "3 — 全景拍照"
+            },
+            {
+              "value": "4",
+              "label": "4 — 定时拍"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcaimodel_select",
+      "method": "drc_ai_model_select",
       "title": "AI模型选择",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -7330,40 +11623,60 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcaiidentify_set",
+      "method": "drc_ai_identify_set",
       "title": "AI识别开关设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
         {
           "key": "on",
           "name": "AI识别开关",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcaispotlightzoomset",
+      "method": "drc_ai_spotlight_zoom_set",
       "title": "AI跟随开关设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
         {
           "key": "on",
           "name": "AI跟随开关",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcaispotlightzoomtrack",
+      "method": "drc_ai_spotlight_zoom_track",
       "title": "AI识别目标跟随",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -7375,97 +11688,125 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcaispotlightzoomselect",
+      "method": "drc_ai_spotlight_zoom_select",
       "title": "AI框选目标跟随",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
         {
           "key": "center_x",
           "name": "框的中心点x坐标",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 10000
         },
         {
           "key": "center_y",
           "name": "框的中心点y坐标",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 10000
         },
         {
           "key": "height",
           "name": "框的高度",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 10000
         },
         {
           "key": "width",
           "name": "框的宽度",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 10000
         }
       ]
     },
     {
-      "method": "drcaispotlightzoomconfirm",
+      "method": "drc_ai_spotlight_zoom_confirm",
       "title": "AI框选目标跟随确认",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": []
     },
     {
-      "method": "drcaispotlightzoomstop",
+      "method": "drc_ai_spotlight_zoom_stop",
       "title": "停止目标跟随",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": []
     },
     {
-      "method": "drcaiidentifyscoremode_set",
+      "method": "drc_ai_identify_score_mode_set",
       "title": "设置AI识别置信度模式",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
         {
           "key": "score_mode",
           "name": "AI识别置信度模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 无效值"
+            },
+            {
+              "value": "1",
+              "label": "1 — 计数模式"
+            },
+            {
+              "value": "2",
+              "label": "2 — 搜救模式"
+            },
+            {
+              "value": "3",
+              "label": "3 — 用户自定义模式"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcaiidentifyscoreset",
+      "method": "drc_ai_identify_score_set",
       "title": "设置AI识别置信度",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
         {
           "key": "score",
           "name": "AI识别置信度分数",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 100
         }
       ]
     },
     {
-      "method": "drcaiidentifyscorereset",
+      "method": "drc_ai_identify_score_reset",
       "title": "重置AI识别置信度",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": []
     },
     {
-      "method": "drcaiidentifyfilterset",
+      "method": "drc_ai_identify_filter_set",
       "title": "设置AI识别目标过滤列表",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock3/remote-control.md",
       "fields": [
@@ -7477,22 +11818,32 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "returnhomeinfo",
+      "method": "return_home_info",
       "title": "返航信息",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/wayline.md",
       "fields": [
         {
-          "key": "plannedpathpoints",
+          "key": "planned_path_points",
           "name": "规划的轨迹点列表",
           "type": "array"
         },
         {
-          "key": "lastpointtype",
+          "key": "last_point_type",
           "name": "返航路径最后一个点的类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 轨迹最后一个点在返航点的上空"
+            },
+            {
+              "value": "1",
+              "label": "1 — 轨迹最后一个点不在返航点上空"
+            }
+          ]
         },
         {
           "key": "flight_id",
@@ -7500,12 +11851,12 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "homedocksn",
+          "key": "home_dock_sn",
           "name": "home点机场sn",
           "type": "text"
         },
         {
-          "key": "multidockhome_info",
+          "key": "multi_dock_home_info",
           "name": "蛙跳任务机场返航信息",
           "type": "array"
         }
@@ -7515,7 +11866,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_ready",
       "title": "任务就绪通知",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/wayline.md",
       "fields": [
@@ -7530,7 +11881,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_progress",
       "title": "上报航线任务进度",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/wayline.md",
       "fields": [
@@ -7542,7 +11893,45 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "status",
           "name": "任务状态",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "canceled",
+              "label": "canceled — 取消或终止"
+            },
+            {
+              "value": "failed",
+              "label": "failed — 失败"
+            },
+            {
+              "value": "in_progress",
+              "label": "in_progress — 执行中"
+            },
+            {
+              "value": "ok",
+              "label": "ok — 执行成功"
+            },
+            {
+              "value": "partially_done",
+              "label": "partially_done — 部分完成"
+            },
+            {
+              "value": "paused",
+              "label": "paused — 暂停"
+            },
+            {
+              "value": "rejected",
+              "label": "rejected — 拒绝"
+            },
+            {
+              "value": "sent",
+              "label": "sent — 已下发"
+            },
+            {
+              "value": "timeout",
+              "label": "timeout — 超时"
+            }
+          ]
         },
         {
           "key": "progress",
@@ -7552,10 +11941,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "deviceexithoming_notify",
+      "method": "device_exit_homing_notify",
       "title": "设备返航退出状态通知",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock3/wayline.md",
       "fields": [
@@ -7567,17 +11956,73 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "action",
           "name": "退出返航通知消息类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 退出”返航退出状态“"
+            },
+            {
+              "value": "1",
+              "label": "1 — 进入”返航退出状态“"
+            }
+          ]
         },
         {
           "key": "reason",
           "name": "退出返航原因",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 操纵杆油门添加"
+            },
+            {
+              "value": "1",
+              "label": "1 — 操纵杆间距添加"
+            },
+            {
+              "value": "2",
+              "label": "2 — 行为树初始化失败"
+            },
+            {
+              "value": "3",
+              "label": "3 — 被障碍物包围"
+            },
+            {
+              "value": "4",
+              "label": "4 — 触发限飞限制"
+            },
+            {
+              "value": "5",
+              "label": "5 — 障碍物距离太近"
+            },
+            {
+              "value": "6",
+              "label": "6 — 无 GPS 信号"
+            },
+            {
+              "value": "7",
+              "label": "7 — GPS 和 VIO 位置输出标志为 false"
+            },
+            {
+              "value": "8",
+              "label": "8 — GPS 和 VIO 融合位置误差太大"
+            },
+            {
+              "value": "9",
+              "label": "9 — 短距离回溯"
+            },
+            {
+              "value": "10",
+              "label": "10 — 近距离触发返航"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "inflightwayline_progress",
+      "method": "in_flight_wayline_progress",
       "title": "空中下发航线状态上报",
       "module": "wayline",
       "topic": "thing/product/{gateway_sn}/events",
@@ -7585,7 +12030,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "docPath": "dock3/wayline.md",
       "fields": [
         {
-          "key": "inflightwayline_id",
+          "key": "in_flight_wayline_id",
           "name": "航线任务ID",
           "type": "string"
         },
@@ -7610,7 +12055,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "int"
         },
         {
-          "key": "waypointindex",
+          "key": "way_point_index",
           "name": "当前航点索引",
           "type": "int"
         }
@@ -7620,7 +12065,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_execute",
       "title": "执行任务",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/wayline.md",
       "fields": [
@@ -7630,27 +12075,27 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "multidocktask",
+          "key": "multi_dock_task",
           "name": "蛙跳任务参数",
           "type": "struct"
         },
         {
-          "key": "multidevicetask",
+          "key": "multi_device_task",
           "name": "多机组网信息",
           "type": "struct"
         }
       ]
     },
     {
-      "method": "returnspecifichome",
+      "method": "return_specific_home",
       "title": "指定home点的返航",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/wayline.md",
       "fields": [
         {
-          "key": "homedocksn",
+          "key": "home_dock_sn",
           "name": "返航的目的机场SN",
           "type": "text"
         }
@@ -7660,7 +12105,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_stop",
       "title": "任务终止",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/wayline.md",
       "fields": [
@@ -7672,15 +12117,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "reason",
           "name": "结束原因",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 正常结束"
+            },
+            {
+              "value": "1",
+              "label": "1 — 另一机场状态机异常"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "returnhomecancel",
+      "method": "return_home_cancel",
       "title": "取消返航",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/wayline.md",
       "fields": []
@@ -7689,7 +12144,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "return_home",
       "title": "一键返航",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/wayline.md",
       "fields": []
@@ -7698,7 +12153,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_recovery",
       "title": "航线恢复",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/wayline.md",
       "fields": []
@@ -7707,7 +12162,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_pause",
       "title": "航线暂停",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/wayline.md",
       "fields": []
@@ -7716,7 +12171,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_undo",
       "title": "取消任务",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/wayline.md",
       "fields": [
@@ -7731,7 +12186,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_prepare",
       "title": "下发任务",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/wayline.md",
       "fields": [
@@ -7748,7 +12203,21 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "task_type",
           "name": "任务类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 立即任务"
+            },
+            {
+              "value": "1",
+              "label": "1 — 定时任务"
+            },
+            {
+              "value": "2",
+              "label": "2 — 条件任务"
+            }
+          ]
         },
         {
           "key": "file",
@@ -7773,27 +12242,73 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "rth_altitude",
           "name": "返航高度",
-          "type": "int"
+          "type": "int",
+          "min": 20,
+          "max": 1500
         },
         {
           "key": "rth_mode",
           "name": "返航高度模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 智能高度"
+            },
+            {
+              "value": "1",
+              "label": "1 — 设定高度"
+            }
+          ]
         },
         {
-          "key": "outofcontrol_action",
+          "key": "out_of_control_action",
           "name": "遥控器失控动作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 返航"
+            },
+            {
+              "value": "1",
+              "label": "1 — 悬停"
+            },
+            {
+              "value": "2",
+              "label": "2 — 降落"
+            }
+          ]
         },
         {
-          "key": "exitwaylinewhenrclost",
+          "key": "exit_wayline_when_rc_lost",
           "name": "航线失控动作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 继续执行航线任务"
+            },
+            {
+              "value": "1",
+              "label": "1 — 退出航线任务，执行遥控器失控动作"
+            }
+          ]
         },
         {
-          "key": "waylineprecisiontype",
+          "key": "wayline_precision_type",
           "name": "航线精度类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — GPS 任务"
+            },
+            {
+              "value": "1",
+              "label": "1 — 高精度 RTK 任务"
+            }
+          ]
         },
         {
           "key": "simulate_mission",
@@ -7801,9 +12316,19 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "struct"
         },
         {
-          "key": "flightsafetyadvance_check",
+          "key": "flight_safety_advance_check",
           "name": "飞行安全预检查",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
@@ -7811,7 +12336,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_create",
       "title": "创建航线任务（废弃）",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock3/wayline.md",
       "fields": [
@@ -7833,7 +12358,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "inflightwayline_deliver",
+      "method": "in_flight_wayline_deliver",
       "title": "空中下发航线",
       "module": "wayline",
       "topic": "thing/product/{gateway_sn}/services",
@@ -7881,17 +12406,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "string"
         },
         {
-          "key": "data.inflightwayline_id",
+          "key": "data.in_flight_wayline_id",
           "name": "航线任务ID",
           "type": "string"
         },
         {
-          "key": "data.outofcontrol_action",
+          "key": "data.out_of_control_action",
           "name": "失控动作",
           "type": "int"
         },
         {
-          "key": "data.exitwaylinewhenrclost",
+          "key": "data.exit_wayline_when_rc_lost",
           "name": "失联动作",
           "type": "int"
         },
@@ -7906,14 +12431,14 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "int"
         },
         {
-          "key": "data.waylineprecisiontype",
+          "key": "data.wayline_precision_type",
           "name": "航线精度类型",
           "type": "int"
         }
       ]
     },
     {
-      "method": "inflightwayline_stop",
+      "method": "in_flight_wayline_stop",
       "title": "暂停空中航线",
       "module": "wayline",
       "topic": "thing/product/{gateway_sn}/services",
@@ -7946,14 +12471,14 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "object"
         },
         {
-          "key": "data.inflightwayline_id",
+          "key": "data.in_flight_wayline_id",
           "name": "航线任务ID",
           "type": "string"
         }
       ]
     },
     {
-      "method": "inflightwayline_recover",
+      "method": "in_flight_wayline_recover",
       "title": "恢复空中航线",
       "module": "wayline",
       "topic": "thing/product/{gateway_sn}/services",
@@ -7986,14 +12511,14 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "object"
         },
         {
-          "key": "data.inflightwayline_id",
+          "key": "data.in_flight_wayline_id",
           "name": "航线任务ID",
           "type": "string"
         }
       ]
     },
     {
-      "method": "inflightwayline_cancel",
+      "method": "in_flight_wayline_cancel",
       "title": "取消空中航线",
       "module": "wayline",
       "topic": "thing/product/{gateway_sn}/services",
@@ -8028,10 +12553,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "flighttaskprogressget",
+      "method": "flighttask_progress_get",
       "title": "机场任务状态获取",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "dock3/wayline.md",
       "fields": [
@@ -8043,10 +12568,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "flighttaskresourceget",
+      "method": "flighttask_resource_get",
       "title": "任务资源获取",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "dock3/wayline.md",
       "fields": [
@@ -8063,7 +12588,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "airsense_warning",
       "title": "Airsense 告警通知",
       "module": "airsense",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/airsense.md",
       "fields": [
@@ -8075,17 +12600,43 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "warning_level",
           "name": "告警等级",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 无危险"
+            },
+            {
+              "value": "1",
+              "label": "1 — 等级一"
+            },
+            {
+              "value": "2",
+              "label": "2 — 等级二"
+            },
+            {
+              "value": "3",
+              "label": "3 — 等级三"
+            },
+            {
+              "value": "4",
+              "label": "4 — 等级四"
+            }
+          ]
         },
         {
           "key": "latitude",
           "name": "纬度",
-          "type": "float"
+          "type": "float",
+          "min": -90,
+          "max": 90
         },
         {
           "key": "longitude",
           "name": "经度",
-          "type": "float"
+          "type": "float",
+          "min": -180,
+          "max": 180
         },
         {
           "key": "altitude",
@@ -8095,7 +12646,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "altitude_type",
           "name": "绝对高度类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 椭球高"
+            },
+            {
+              "value": "1",
+              "label": "1 — 海拔高"
+            }
+          ]
         },
         {
           "key": "heading",
@@ -8110,7 +12671,21 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "vert_trend",
           "name": "相对高度变化趋势",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 相对高度不变"
+            },
+            {
+              "value": "1",
+              "label": "1 — 相对高度上升"
+            },
+            {
+              "value": "2",
+              "label": "2 — 相对高度下降"
+            }
+          ]
         },
         {
           "key": "distance",
@@ -8120,10 +12695,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "esimoperatorswitch",
+      "method": "esim_operator_switch",
       "title": "eSIM 的运营商切换进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8143,7 +12718,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "esim_activate",
       "title": "eSIM 激活进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8163,7 +12738,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "device_format",
       "title": "机场数据格式化进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8183,7 +12758,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "drone_format",
       "title": "飞行器数据格式化进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8203,7 +12778,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "charge_close",
       "title": "关闭充电进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8228,7 +12803,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "charge_open",
       "title": "打开充电进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8253,7 +12828,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "cover_open",
       "title": "打开舱盖进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8278,7 +12853,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "cover_close",
       "title": "关闭舱盖进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8303,7 +12878,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "device_reboot",
       "title": "机场重启进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8325,10 +12900,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "manualbatteryswap_progress",
+      "method": "manual_battery_swap_progress",
       "title": "手动换电进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8353,7 +12928,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "relay_reboot",
       "title": "中继重启进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8370,10 +12945,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "coverforceclose",
+      "method": "cover_force_close",
       "title": "强制关舱盖进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8398,7 +12973,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "drone_close",
       "title": "飞行器关机进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8423,7 +12998,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "drone_open",
       "title": "飞行器开机进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8445,10 +13020,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "manualbatteryswap",
+      "method": "manual_battery_swap",
       "title": "手动换电",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8460,7 +13035,8 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "slot_id",
           "name": "目标电池仓位号",
-          "type": "int"
+          "type": "int",
+          "min": 1
         }
       ]
     },
@@ -8468,7 +13044,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "relay_reboot",
       "title": "中继远程重启",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8480,25 +13056,35 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "lowpowerswitch",
+      "method": "low_power_switch",
       "title": "低功耗模式开关",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/cmd.md",
       "fields": [
         {
           "key": "action",
           "name": "低功耗开关",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 退出低功耗"
+            },
+            {
+              "value": "1",
+              "label": "1 — 进入低功耗"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "esimoperatorswitch",
+      "method": "esim_operator_switch",
       "title": "eSIM 的运营商切换",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8510,20 +13096,44 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "device_type",
           "name": "目标设备类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "dock",
+              "label": "dock — 设置机场 Dongle"
+            },
+            {
+              "value": "drone",
+              "label": "drone — 设置飞行器 Dongle"
+            }
+          ]
         },
         {
           "key": "esim_operator",
           "name": "切换的目标运营商",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "1",
+              "label": "1 — 移动"
+            },
+            {
+              "value": "2",
+              "label": "2 — 联通"
+            },
+            {
+              "value": "3",
+              "label": "3 — 电信"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "simslotswitch",
+      "method": "sim_slot_switch",
       "title": "eSIM 和 SIM 切换",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8535,12 +13145,32 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "device_type",
           "name": "目标设备类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "dock",
+              "label": "dock — 设置机场 Dongle"
+            },
+            {
+              "value": "drone",
+              "label": "drone — 设置飞行器 Dongle"
+            }
+          ]
         },
         {
           "key": "sim_slot",
           "name": "切换的目标卡槽",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "1",
+              "label": "1 — 实体 SIM 卡"
+            },
+            {
+              "value": "2",
+              "label": "2 — eSIM"
+            }
+          ]
         }
       ]
     },
@@ -8548,7 +13178,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "esim_activate",
       "title": "eSIM 激活",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8560,22 +13190,42 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "device_type",
           "name": "目标设备类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "dock",
+              "label": "dock — 设置机场 Dongle"
+            },
+            {
+              "value": "drone",
+              "label": "drone — 设置飞行器 Dongle"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "sdrworkmodeswitch",
+      "method": "sdr_workmode_switch",
       "title": "增强图传开关",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/cmd.md",
       "fields": [
         {
           "key": "link_workmode",
           "name": "图传模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 仅使用 SDR"
+            },
+            {
+              "value": "1",
+              "label": "1 — 4G 增强模式"
+            }
+          ]
         }
       ]
     },
@@ -8583,7 +13233,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "charge_close",
       "title": "关闭充电",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8598,7 +13248,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "charge_open",
       "title": "打开充电",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8613,7 +13263,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "cover_close",
       "title": "关闭舱盖",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8628,7 +13278,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "cover_open",
       "title": "打开舱盖",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8643,7 +13293,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "drone_format",
       "title": "飞行器数据格式化",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/cmd.md",
       "fields": []
@@ -8652,7 +13302,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "device_format",
       "title": "机场数据格式化",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/cmd.md",
       "fields": []
@@ -8661,7 +13311,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "drone_close",
       "title": "飞行器关机",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8676,7 +13326,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "drone_open",
       "title": "飞行器开机",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8691,7 +13341,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "device_reboot",
       "title": "机场重启",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8703,70 +13353,118 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "batterystoremode_switch",
+      "method": "battery_store_mode_switch",
       "title": "电池运行模式切换（已废弃）",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/cmd.md",
       "fields": [
         {
           "key": "action",
           "name": "操作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "1",
+              "label": "1 — 计划模式"
+            },
+            {
+              "value": "2",
+              "label": "2 — 应急模式"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "alarmstateswitch",
+      "method": "alarm_state_switch",
       "title": "机场声光报警开关",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/cmd.md",
       "fields": [
         {
           "key": "action",
           "name": "操作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "airconditionermode_switch",
+      "method": "air_conditioner_mode_switch",
       "title": "机场空调工作模式切换",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/cmd.md",
       "fields": [
         {
           "key": "action",
           "name": "操作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 使机场空调进入空闲模式(关闭制冷、制热或除湿)"
+            },
+            {
+              "value": "1",
+              "label": "1 — 使机场空调进入制冷模式"
+            },
+            {
+              "value": "2",
+              "label": "2 — 使机场空调进入制热模式"
+            },
+            {
+              "value": "3",
+              "label": "3 — 使机场空调进入除湿模式(除湿包含制冷除湿及制热除湿，由设备端根据自身所处情况自动化处理，无需用户介入)"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "batterymaintenanceswitch",
+      "method": "battery_maintenance_switch",
       "title": "电池保养状态切换（已废弃）",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/cmd.md",
       "fields": [
         {
           "key": "action",
           "name": "操作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "supplementlightclose",
+      "method": "supplement_light_close",
       "title": "关闭补光灯",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8778,10 +13476,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "supplementlightopen",
+      "method": "supplement_light_open",
       "title": "打开补光灯",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8793,28 +13491,28 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "debugmodeclose",
+      "method": "debug_mode_close",
       "title": "调试模式关闭",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/cmd.md",
       "fields": []
     },
     {
-      "method": "debugmodeopen",
+      "method": "debug_mode_open",
       "title": "调试模式开启",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/cmd.md",
       "fields": []
     },
     {
-      "method": "coverforceclose",
+      "method": "cover_force_close",
       "title": "强制关舱盖",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/cmd.md",
       "fields": [
@@ -8829,34 +13527,56 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "config",
       "title": "获取配置",
       "module": "config",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "dock4/config.md",
       "fields": [
         {
           "key": "config_type",
           "name": "配置类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "json",
+              "label": "json — json 格式"
+            }
+          ]
         },
         {
           "key": "config_scope",
           "name": "配置范围",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "product",
+              "label": "product — 产品维度"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "setntpconf",
+      "method": "set_ntp_conf",
       "title": "设置 NTP 服务",
       "module": "config",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/config.md",
       "fields": [
         {
           "key": "ntp_mode",
           "name": "NTP 模式",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "DEFAULT",
+              "label": "DEFAULT — 默认"
+            },
+            {
+              "value": "CUSTOM",
+              "label": "CUSTOM — 自定义"
+            }
+          ]
         },
         {
           "key": "ntp_server",
@@ -8866,10 +13586,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "flightareasdrone_location",
+      "method": "flight_areas_drone_location",
       "title": "自定义飞行区告警信息推送",
       "module": "custom-fly-region",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/custom-fly-region.md",
       "fields": [
@@ -8881,17 +13601,39 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "flightareassync_progress",
+      "method": "flight_areas_sync_progress",
       "title": "自定义飞行区文件同步状态",
       "module": "custom-fly-region",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/custom-fly-region.md",
       "fields": [
         {
           "key": "status",
           "name": "同步状态",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "fail",
+              "label": "fail — 失败"
+            },
+            {
+              "value": "switch_fail",
+              "label": "switch_fail — 使能开关失败"
+            },
+            {
+              "value": "synchronized",
+              "label": "synchronized — 已同步"
+            },
+            {
+              "value": "synchronizing",
+              "label": "synchronizing — 同步中"
+            },
+            {
+              "value": "wait_sync",
+              "label": "wait_sync — 待同步"
+            }
+          ]
         },
         {
           "key": "reason",
@@ -8906,19 +13648,19 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "flightareasupdate",
+      "method": "flight_areas_update",
       "title": "自定义飞行区更新指令",
       "module": "custom-fly-region",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/custom-fly-region.md",
       "fields": []
     },
     {
-      "method": "flightareasget",
+      "method": "flight_areas_get",
       "title": "自定义飞行区文件获取",
       "module": "custom-fly-region",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "dock4/custom-fly-region.md",
       "fields": []
@@ -8927,7 +13669,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "update_topo",
       "title": "设备拓扑更新",
       "module": "device",
-      "topic": "sys/product/ {gatewaysn}_/status",
+      "topic": "sys/product/{gateway_sn}/status",
       "direction": "up",
       "docPath": "dock4/device.md",
       "fields": [
@@ -8974,10 +13716,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "obstacleavoidancenotify",
+      "method": "obstacle_avoidance_notify",
       "title": "避障记录上报事件通知",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -8997,29 +13739,47 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "array"
         },
         {
-          "key": "isfinalreport",
+          "key": "is_final_report",
           "name": "是否最后一条避障记录",
           "type": "boolean"
         }
       ]
     },
     {
-      "method": "flytopoint_progress",
+      "method": "fly_to_point_progress",
       "title": "flyto 执行结果事件通知",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/drc.md",
       "fields": [
         {
-          "key": "flytoid",
+          "key": "fly_to_id",
           "name": "飞向目标点 ID",
           "type": "text"
         },
         {
           "key": "status",
           "name": "状态",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wayline_cancel",
+              "label": "wayline_cancel — 取消飞向目标点"
+            },
+            {
+              "value": "wayline_failed",
+              "label": "wayline_failed — 执行失败"
+            },
+            {
+              "value": "wayline_ok",
+              "label": "wayline_ok — 执行成功，已飞向目标点"
+            },
+            {
+              "value": "wayline_progress",
+              "label": "wayline_progress — 执行中"
+            }
+          ]
         },
         {
           "key": "result",
@@ -9027,7 +13787,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "int"
         },
         {
-          "key": "waypointindex",
+          "key": "way_point_index",
           "name": "当前执行到第几个航点",
           "type": "int"
         },
@@ -9042,24 +13802,50 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "float"
         },
         {
-          "key": "plannedpathpoints",
+          "key": "planned_path_points",
           "name": "规划的轨迹点列表",
           "type": "array"
         }
       ]
     },
     {
-      "method": "takeofftopoint_progress",
+      "method": "takeoff_to_point_progress",
       "title": "一键起飞结果事件通知",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/drc.md",
       "fields": [
         {
           "key": "status",
           "name": "任务状态",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "task_finish",
+              "label": "task_finish — 一键起飞任务完成"
+            },
+            {
+              "value": "task_ready",
+              "label": "task_ready — 准备起飞"
+            },
+            {
+              "value": "wayline_cancel",
+              "label": "wayline_cancel — 取消飞向目标点"
+            },
+            {
+              "value": "wayline_failed",
+              "label": "wayline_failed — 执行失败"
+            },
+            {
+              "value": "wayline_ok",
+              "label": "wayline_ok — 执行成功，已飞向目标点"
+            },
+            {
+              "value": "wayline_progress",
+              "label": "wayline_progress — 执行中"
+            }
+          ]
         },
         {
           "key": "result",
@@ -9077,7 +13863,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "waypointindex",
+          "key": "way_point_index",
           "name": "当前执行到第几个航点",
           "type": "int"
         },
@@ -9092,17 +13878,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "float"
         },
         {
-          "key": "plannedpathpoints",
+          "key": "planned_path_points",
           "name": "规划的轨迹点列表",
           "type": "array"
         }
       ]
     },
     {
-      "method": "drcstatusnotify",
+      "method": "drc_status_notify",
       "title": "DRC 链路状态通知（已废弃）",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -9114,30 +13900,66 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "drc_state",
           "name": "DRC 状态",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 未连接"
+            },
+            {
+              "value": "1",
+              "label": "1 — 连接中"
+            },
+            {
+              "value": "2",
+              "label": "2 — 已连接"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "joystickinvalidnotify",
+      "method": "joystick_invalid_notify",
       "title": "DRC-飞行控制无效原因通知",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/drc.md",
       "fields": [
         {
           "key": "reason",
           "name": "控制无效原因",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 遥控器失联"
+            },
+            {
+              "value": "1",
+              "label": "1 — 低电量返航"
+            },
+            {
+              "value": "2",
+              "label": "2 — 低电量降落"
+            },
+            {
+              "value": "3",
+              "label": "3 — 靠近限飞区"
+            },
+            {
+              "value": "4",
+              "label": "4 — 遥控器夺权（例如：触发了返航，B控夺权）"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "cameraphototake_progress",
+      "method": "camera_photo_take_progress",
       "title": "上报拍照进度",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -9154,17 +13976,31 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "poistatusnotify",
+      "method": "poi_status_notify",
       "title": "POI 环绕状态通知",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/drc.md",
       "fields": [
         {
           "key": "status",
           "name": "环绕状态",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "in_progress",
+              "label": "in_progress — 环绕中"
+            },
+            {
+              "value": "ok",
+              "label": "ok — 正常结束"
+            },
+            {
+              "value": "failed",
+              "label": "failed — 异常结束"
+            }
+          ]
         },
         {
           "key": "reason",
@@ -9182,26 +14018,26 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "double"
         },
         {
-          "key": "maxcirclespeed",
+          "key": "max_circle_speed",
           "name": "最大环绕速度",
           "type": "double"
         }
       ]
     },
     {
-      "method": "flightauthoritygrab",
+      "method": "flight_authority_grab",
       "title": "飞行控制权抢夺",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": []
     },
     {
-      "method": "payloadauthoritygrab",
+      "method": "payload_authority_grab",
       "title": "负载控制权抢夺",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -9213,10 +14049,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcmodeenter",
+      "method": "drc_mode_enter",
       "title": "进入指令飞行控制模式",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -9228,17 +14064,23 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "osd_frequency",
           "name": "OSD 频率",
-          "type": "double"
+          "type": "double",
+          "min": 1,
+          "max": 30
         },
         {
           "key": "hsi_frequency",
           "name": "HSI 频率",
-          "type": "double"
+          "type": "double",
+          "min": 1,
+          "max": 30
         },
         {
           "key": "default_frequency",
           "name": "默认上报频率",
-          "type": "double"
+          "type": "double",
+          "min": 1,
+          "max": 30
         },
         {
           "key": "method_frequency",
@@ -9248,71 +14090,127 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcmodeexit",
+      "method": "drc_mode_exit",
       "title": "退出指令飞行控制模式",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": []
     },
     {
-      "method": "takeofftopoint",
+      "method": "takeoff_to_point",
       "title": "一键起飞",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
         {
           "key": "target_latitude",
           "name": "目标点纬度",
-          "type": "double"
+          "type": "double",
+          "min": -90,
+          "max": 90
         },
         {
           "key": "target_longitude",
           "name": "目标点经度",
-          "type": "double"
+          "type": "double",
+          "min": -180,
+          "max": 180
         },
         {
           "key": "target_height",
           "name": "目标点高度",
-          "type": "float"
+          "type": "float",
+          "min": 2,
+          "max": 1500
         },
         {
-          "key": "securitytakeoffheight",
+          "key": "security_takeoff_height",
           "name": "安全起飞高度",
-          "type": "float"
+          "type": "float",
+          "min": 20,
+          "max": 1500
         },
         {
           "key": "rth_mode",
           "name": "【必填】返航模式设置值",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 智能高度"
+            },
+            {
+              "value": "1",
+              "label": "1 — 设定高度"
+            }
+          ]
         },
         {
           "key": "rth_altitude",
           "name": "【必填】返航高度",
-          "type": "double"
+          "type": "double",
+          "min": 2,
+          "max": 1500
         },
         {
-          "key": "rclostaction",
+          "key": "rc_lost_action",
           "name": "遥控器失控动作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 悬停"
+            },
+            {
+              "value": "1",
+              "label": "1 — 着陆(降落)"
+            },
+            {
+              "value": "2",
+              "label": "2 — 返航"
+            }
+          ]
         },
         {
-          "key": "commandermodelost_action",
+          "key": "commander_mode_lost_action",
           "name": "【必填】指点飞行失控动作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 继续执行指点飞行任务"
+            },
+            {
+              "value": "1",
+              "label": "1 — 退出指点飞行任务，执行普通失控行为"
+            }
+          ]
         },
         {
-          "key": "commanderflightmode",
+          "key": "commander_flight_mode",
           "name": "【必填】指点飞行模式设置值",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 智能高度飞行"
+            },
+            {
+              "value": "1",
+              "label": "1 — 设定高度飞行"
+            }
+          ]
         },
         {
-          "key": "commanderflightheight",
+          "key": "commander_flight_height",
           "name": "【必填】指点飞行高度",
-          "type": "float"
+          "type": "float",
+          "min": 2,
+          "max": 3000
         },
         {
           "key": "flight_id",
@@ -9322,15 +14220,27 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "max_speed",
           "name": "一键起飞的飞行过程中能达到的最大速度",
-          "type": "double"
+          "type": "double",
+          "min": 1,
+          "max": 15
         },
         {
           "key": "speed_mode",
           "name": "速度档位",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 低速"
+            },
+            {
+              "value": "1",
+              "label": "1 — 高速"
+            }
+          ]
         },
         {
-          "key": "cloudtocloud_id",
+          "key": "cloud_to_cloud_id",
           "name": "上传凭证标识",
           "type": "text"
         },
@@ -9340,34 +14250,56 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "struct"
         },
         {
-          "key": "flightsafetyadvance_check",
+          "key": "flight_safety_advance_check",
           "name": "飞行安全预检查",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "flytopoint",
+      "method": "fly_to_point",
       "title": "flyto 飞向目标点",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
         {
-          "key": "flytoid",
+          "key": "fly_to_id",
           "name": "飞向目标点 ID",
           "type": "text"
         },
         {
           "key": "max_speed",
           "name": "flyto 的飞行过程中能达到的最大速度",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 15
         },
         {
           "key": "speed_mode",
           "name": "速度档位",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 低速"
+            },
+            {
+              "value": "1",
+              "label": "1 — 高速"
+            }
+          ]
         },
         {
           "key": "points",
@@ -9377,26 +14309,28 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "flytopoint_stop",
+      "method": "fly_to_point_stop",
       "title": "结束 flyto 飞向目标点任务",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": []
     },
     {
-      "method": "flytopoint_update",
+      "method": "fly_to_point_update",
       "title": "更新 flyto 目标点",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
         {
           "key": "max_speed",
           "name": "指令飞行过程中能达到的最大速度",
-          "type": "double"
+          "type": "double",
+          "min": 1,
+          "max": 15
         },
         {
           "key": "points",
@@ -9406,10 +14340,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "cameraframezoom",
+      "method": "camera_frame_zoom",
       "title": "负载控制-框选变焦",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -9421,40 +14355,72 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "ir",
+              "label": "ir — 红外"
+            },
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "locked",
           "name": "机头和云台的相对关系是否锁定",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 仅云台转，机身不转"
+            },
+            {
+              "value": "true",
+              "label": "true — 锁定机头，云台和机身一起转"
+            }
+          ]
         },
         {
           "key": "x",
           "name": "目标框左上角点坐标x",
-          "type": "float"
+          "type": "float",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "y",
           "name": "目标框左上角点坐标y",
-          "type": "float"
+          "type": "float",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "width",
           "name": "目标框宽度",
-          "type": "float"
+          "type": "float",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "height",
           "name": "目标框高度",
-          "type": "float"
+          "type": "float",
+          "min": 0,
+          "max": 1
         }
       ]
     },
     {
-      "method": "cameramodeswitch",
+      "method": "camera_mode_switch",
       "title": "负载控制—切换相机模式",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -9466,15 +14432,37 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_mode",
           "name": "相机模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 拍照"
+            },
+            {
+              "value": "1",
+              "label": "1 — 录像"
+            },
+            {
+              "value": "2",
+              "label": "2 — 智能低光"
+            },
+            {
+              "value": "3",
+              "label": "3 — 全景拍照"
+            },
+            {
+              "value": "4",
+              "label": "4 — 定时拍照"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "cameraphototake",
+      "method": "camera_photo_take",
       "title": "负载控制—开始拍照",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -9486,10 +14474,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "cameraphotostop",
+      "method": "camera_photo_stop",
       "title": "负载控制—停止拍照",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -9501,10 +14489,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "camerarecordingstart",
+      "method": "camera_recording_start",
       "title": "负载控制—开始录像",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -9516,10 +14504,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "camerarecordingstop",
+      "method": "camera_recording_stop",
       "title": "负载控制—停止录像",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -9531,10 +14519,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "camerascreendrag",
+      "method": "camera_screen_drag",
       "title": "负载控制—画面拖动控制",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -9546,7 +14534,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "locked",
           "name": "机头和云台的相对关系是否锁定",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 仅云台转，机身不转"
+            },
+            {
+              "value": "true",
+              "label": "true — 锁定机头，云台和机身一起转"
+            }
+          ]
         },
         {
           "key": "pitch_speed",
@@ -9564,7 +14562,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "camera_aim",
       "title": "负载控制—双击成为 AIM",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -9576,30 +14574,58 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "ir",
+              "label": "ir — 红外"
+            },
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "locked",
           "name": "机头和云台的相对关系是否锁定",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 仅云台转，机身不转"
+            },
+            {
+              "value": "true",
+              "label": "true — 锁定机头，云台和机身一起转"
+            }
+          ]
         },
         {
           "key": "x",
           "name": "目标坐标 x",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "y",
           "name": "目标坐标 y",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         }
       ]
     },
     {
-      "method": "camerafocallength_set",
+      "method": "camera_focal_length_set",
       "title": "负载控制—变焦",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -9611,12 +14637,24 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "ir",
+              "label": "ir — 红外"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "zoom_factor",
           "name": "变焦倍数",
-          "type": "double"
+          "type": "double",
+          "min": 2,
+          "max": 200
         }
       ]
     },
@@ -9624,7 +14662,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "gimbal_reset",
       "title": "负载控制—重置云台",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -9636,15 +14674,33 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "reset_mode",
           "name": "重置模式类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 回中"
+            },
+            {
+              "value": "1",
+              "label": "1 — 向下"
+            },
+            {
+              "value": "2",
+              "label": "2 — 偏航回中"
+            },
+            {
+              "value": "3",
+              "label": "3 — 俯仰向下"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "cameralookat",
+      "method": "camera_look_at",
       "title": "负载控制—Look At",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -9656,30 +14712,46 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "locked",
           "name": "机头和云台的相对关系是否锁定",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 仅云台转，机身不转"
+            },
+            {
+              "value": "true",
+              "label": "true — 锁定机头，云台和机身一起转"
+            }
+          ]
         },
         {
           "key": "latitude",
           "name": "目标点纬度",
-          "type": "double"
+          "type": "double",
+          "min": -90,
+          "max": 90
         },
         {
           "key": "longitude",
           "name": "目标点经度",
-          "type": "double"
+          "type": "double",
+          "min": -180,
+          "max": 180
         },
         {
           "key": "height",
           "name": "目标点高度",
-          "type": "float"
+          "type": "float",
+          "min": 2,
+          "max": 10000
         }
       ]
     },
     {
-      "method": "camerascreensplit",
+      "method": "camera_screen_split",
       "title": "负载控制—分屏",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -9691,15 +14763,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "enable",
           "name": "是否使能分屏",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "photostorageset",
+      "method": "photo_storage_set",
       "title": "负载控制—照片存储设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -9709,17 +14791,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "photostoragesettings",
+          "key": "photo_storage_settings",
           "name": "照片存储设置集合",
           "type": "array"
         }
       ]
     },
     {
-      "method": "videostorageset",
+      "method": "video_storage_set",
       "title": "负载控制—视频存储设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -9729,17 +14811,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "videostoragesettings",
+          "key": "video_storage_settings",
           "name": "视频存储设置集合",
           "type": "array"
         }
       ]
     },
     {
-      "method": "cameraexposuremode_set",
+      "method": "camera_exposure_mode_set",
       "title": "负载控制—相机曝光模式设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -9751,20 +14833,48 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "exposure_mode",
           "name": "曝光模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "1",
+              "label": "1 — 自动"
+            },
+            {
+              "value": "2",
+              "label": "2 — 快门优先曝光"
+            },
+            {
+              "value": "3",
+              "label": "3 — 光圈优先曝光"
+            },
+            {
+              "value": "4",
+              "label": "4 — 手动曝光"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "cameraexposureset",
+      "method": "camera_exposure_set",
       "title": "负载控制—相机曝光值调节",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -9776,20 +14886,160 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "exposure_value",
           "name": "曝光值",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "1",
+              "label": "1 — -5.0EV"
+            },
+            {
+              "value": "2",
+              "label": "2 — -4.7EV"
+            },
+            {
+              "value": "3",
+              "label": "3 — -4.3EV"
+            },
+            {
+              "value": "4",
+              "label": "4 — -4.0EV"
+            },
+            {
+              "value": "5",
+              "label": "5 — -3.7EV"
+            },
+            {
+              "value": "6",
+              "label": "6 — -3.3EV"
+            },
+            {
+              "value": "7",
+              "label": "7 — -3.0EV"
+            },
+            {
+              "value": "8",
+              "label": "8 — -2.7EV"
+            },
+            {
+              "value": "9",
+              "label": "9 — -2.3EV"
+            },
+            {
+              "value": "10",
+              "label": "10 — -2.0EV"
+            },
+            {
+              "value": "11",
+              "label": "11 — -1.7EV"
+            },
+            {
+              "value": "12",
+              "label": "12 — -1.3EV"
+            },
+            {
+              "value": "13",
+              "label": "13 — -1.0EV"
+            },
+            {
+              "value": "14",
+              "label": "14 — -0.7EV"
+            },
+            {
+              "value": "15",
+              "label": "15 — -0.3EV"
+            },
+            {
+              "value": "16",
+              "label": "16 — 0EV"
+            },
+            {
+              "value": "17",
+              "label": "17 — 0.3EV"
+            },
+            {
+              "value": "18",
+              "label": "18 — 0.7EV"
+            },
+            {
+              "value": "19",
+              "label": "19 — 1.0EV"
+            },
+            {
+              "value": "20",
+              "label": "20 — 1.3EV"
+            },
+            {
+              "value": "21",
+              "label": "21 — 1.7EV"
+            },
+            {
+              "value": "22",
+              "label": "22 — 2.0EV"
+            },
+            {
+              "value": "23",
+              "label": "23 — 2.3EV"
+            },
+            {
+              "value": "24",
+              "label": "24 — 2.7EV"
+            },
+            {
+              "value": "25",
+              "label": "25 — 3.0EV"
+            },
+            {
+              "value": "26",
+              "label": "26 — 3.3EV"
+            },
+            {
+              "value": "27",
+              "label": "27 — 3.7EV"
+            },
+            {
+              "value": "28",
+              "label": "28 — 4.0EV"
+            },
+            {
+              "value": "29",
+              "label": "29 — 4.3EV"
+            },
+            {
+              "value": "30",
+              "label": "30 — 4.7EV"
+            },
+            {
+              "value": "31",
+              "label": "31 — 5.0EV"
+            },
+            {
+              "value": "255",
+              "label": "255 — FIXED"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "camerafocusmode_set",
+      "method": "camera_focus_mode_set",
       "title": "负载控制—相机对焦模式设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -9801,20 +15051,48 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "focus_mode",
           "name": "对焦模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — MF"
+            },
+            {
+              "value": "1",
+              "label": "1 — AFS"
+            },
+            {
+              "value": "2",
+              "label": "2 — AFC"
+            },
+            {
+              "value": "3",
+              "label": "3 — 自动对焦后手动精细对焦"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "camerafocusvalue_set",
+      "method": "camera_focus_value_set",
       "title": "负载控制—相机对焦值设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -9826,7 +15104,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "focus_value",
@@ -9836,10 +15124,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "camerapointfocus_action",
+      "method": "camera_point_focus_action",
       "title": "负载控制—点对焦",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -9851,25 +15139,39 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "x",
           "name": "对焦点坐标 x",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "y",
           "name": "对焦点坐标 y",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         }
       ]
     },
     {
-      "method": "irmeteringmode_set",
+      "method": "ir_metering_mode_set",
       "title": "负载控制—红外测温模式设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -9881,15 +15183,29 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "mode",
           "name": "测温模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭测温"
+            },
+            {
+              "value": "1",
+              "label": "1 — 点测温"
+            },
+            {
+              "value": "2",
+              "label": "2 — 区域测温"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "irmeteringpoint_set",
+      "method": "ir_metering_point_set",
       "title": "负载控制—红外测温点设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -9901,20 +15217,24 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "x",
           "name": "测温点坐标 x",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "y",
           "name": "测温点坐标 y",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         }
       ]
     },
     {
-      "method": "irmeteringarea_set",
+      "method": "ir_metering_area_set",
       "title": "负载控制—红外测温区域设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -9926,42 +15246,54 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "x",
           "name": "测温区域左上角点坐标 x",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "y",
           "name": "测温区域左上角点坐标 y",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "width",
           "name": "测温区域宽度",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "height",
           "name": "测温区域高度",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         }
       ]
     },
     {
-      "method": "poimodeenter",
+      "method": "poi_mode_enter",
       "title": "进入 POI 环绕",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
         {
           "key": "latitude",
           "name": "目标点纬度",
-          "type": "double"
+          "type": "double",
+          "min": -90,
+          "max": 90
         },
         {
           "key": "longitude",
           "name": "目标点经度",
-          "type": "double"
+          "type": "double",
+          "min": -180,
+          "max": 180
         },
         {
           "key": "height",
@@ -9971,19 +15303,19 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "poimodeexit",
+      "method": "poi_mode_exit",
       "title": "退出 POI 环绕",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": []
     },
     {
-      "method": "poicirclespeed_set",
+      "method": "poi_circle_speed_set",
       "title": "设置 POI 环绕速度",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -9998,7 +15330,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "emergency_stop",
       "title": "飞行器急停",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": []
@@ -10007,34 +15339,44 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "stick_control",
       "title": "DRC-杆量控制",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
         {
           "key": "roll",
           "name": "横滚通道",
-          "type": "int"
+          "type": "int",
+          "min": 364,
+          "max": 1684
         },
         {
           "key": "pitch",
           "name": "俯仰通道",
-          "type": "int"
+          "type": "int",
+          "min": 364,
+          "max": 1684
         },
         {
           "key": "throttle",
           "name": "升降通道",
-          "type": "int"
+          "type": "int",
+          "min": 364,
+          "max": 1684
         },
         {
           "key": "yaw",
           "name": "偏航通道",
-          "type": "int"
+          "type": "int",
+          "min": 364,
+          "max": 1684
         },
         {
           "key": "gimbal_pitch",
           "name": "云台俯仰通道",
-          "type": "int"
+          "type": "int",
+          "min": 364,
+          "max": 1684
         }
       ]
     },
@@ -10042,7 +15384,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "drone_control",
       "title": "DRC-飞行控制（已废弃）",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -10054,22 +15396,30 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "x",
           "name": "前进后退方向的速度",
-          "type": "double"
+          "type": "double",
+          "min": -17,
+          "max": 17
         },
         {
           "key": "y",
           "name": "左右方向的速度",
-          "type": "double"
+          "type": "double",
+          "min": -17,
+          "max": 17
         },
         {
           "key": "h",
           "name": "上下方向的速度",
-          "type": "double"
+          "type": "double",
+          "min": -4,
+          "max": 5
         },
         {
           "key": "w",
           "name": "机身角速度",
-          "type": "double"
+          "type": "double",
+          "min": -90,
+          "max": 90
         },
         {
           "key": "step_h",
@@ -10089,19 +15439,19 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "droneemergencystop",
+      "method": "drone_emergency_stop",
       "title": "DRC-飞行器急停",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": []
     },
     {
-      "method": "drcsetflyingmaxspeed",
+      "method": "drc_set_flying_max_speed",
       "title": "DRC-设置飞行最大速度",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -10116,7 +15466,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "heart_beat",
       "title": "DRC-心跳",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -10133,10 +15483,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "hsiinfopush",
+      "method": "hsi_info_push",
       "title": "DRC-避障信息上报",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -10153,82 +15503,242 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "up_enable",
           "name": "上视避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "up_work",
           "name": "上视避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "down_enable",
           "name": "下视避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "down_work",
           "name": "下视避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "left_enable",
           "name": "左视避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "left_work",
           "name": "左视避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "right_enable",
           "name": "右视避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "right_work",
           "name": "右视避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "front_enable",
           "name": "前视避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "front_work",
           "name": "前视避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "back_enable",
           "name": "后视避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "back_work",
           "name": "后视避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "vertical_enable",
           "name": "垂直避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "vertical_work",
           "name": "垂直避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "horizontal_enable",
           "name": "水平避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "horizontal_work",
           "name": "水平避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "around_distances",
@@ -10238,35 +15748,36 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "delayinfopush\\",
-      "title": "DRC-图传链路延时信息上报\\",
+      "method": "delay_info_push",
+      "title": "DRC-图传链路延时信息上报",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/drc/up\\",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock4/drc.md",
       "fields": [
         {
-          "key": "sdrcmddelay",
+          "key": "sdr_cmd_delay",
           "name": "图传协议命令链路延时",
           "type": "int"
         },
         {
           "key": "stick_delay",
           "name": "杆量链路延时",
-          "type": "int"
+          "type": "int",
+          "min": -1
         },
         {
-          "key": "liveviewdelaylist",
+          "key": "liveview_delay_list",
           "name": "图传视频码流延时",
           "type": "array"
         }
       ]
     },
     {
-      "method": "osdinfopush\\",
-      "title": "DRC-高频 osd 信息上报\\",
+      "method": "osd_info_push",
+      "title": "DRC-高频 osd 信息上报",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/drc/up\\",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock4/drc.md",
       "fields": [
@@ -10333,7 +15844,49 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "wind_direction",
           "name": "风向",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 无风"
+            },
+            {
+              "value": "1",
+              "label": "1 — 正北"
+            },
+            {
+              "value": "2",
+              "label": "2 — 东北"
+            },
+            {
+              "value": "3",
+              "label": "3 — 东"
+            },
+            {
+              "value": "4",
+              "label": "4 — 东南"
+            },
+            {
+              "value": "5",
+              "label": "5 — 南"
+            },
+            {
+              "value": "6",
+              "label": "6 — 西南"
+            },
+            {
+              "value": "7",
+              "label": "7 — 西"
+            },
+            {
+              "value": "8",
+              "label": "8 — 西北"
+            },
+            {
+              "value": "65535",
+              "label": "65535 — 未知"
+            }
+          ]
         },
         {
           "key": "wind_speed",
@@ -10361,7 +15914,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "ota_progress",
       "title": "固件升级进度",
       "module": "firmware",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/firmware.md",
       "fields": [
@@ -10381,7 +15934,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "ota_create",
       "title": "固件升级",
       "module": "firmware",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/firmware.md",
       "fields": [
@@ -10393,10 +15946,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "unlocklicenseswitch",
+      "method": "unlock_license_switch",
       "title": "启用/禁用设备的单个解禁证书",
       "module": "flysafe",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/flysafe.md",
       "fields": [
@@ -10408,15 +15961,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "enable",
           "name": "是否启用",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 未启用"
+            },
+            {
+              "value": "true",
+              "label": "true — 已启用"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "unlocklicenseupdate",
+      "method": "unlock_license_update",
       "title": "更新设备的解禁证书",
       "module": "flysafe",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/flysafe.md",
       "fields": [
@@ -10428,17 +15991,27 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "unlocklicenselist",
+      "method": "unlock_license_list",
       "title": "获取设备的解禁证书列表",
       "module": "flysafe",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/flysafe.md",
       "fields": [
         {
-          "key": "devicemodeldomain",
+          "key": "device_model_domain",
           "name": "指定证书拉取位置",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 飞行器"
+            },
+            {
+              "value": "3",
+              "label": "3 — 机场"
+            }
+          ]
         }
       ]
     },
@@ -10446,14 +16019,24 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "fts_config",
       "title": "设置 FTS 服务器配置",
       "module": "fts",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/fts.md",
       "fields": [
         {
-          "key": "ftsservertype",
+          "key": "fts_server_type",
           "name": "FTS 服务器类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — DJI FTS 服务器"
+            },
+            {
+              "value": "1",
+              "label": "1 — 自定义 FTS 服务器"
+            }
+          ]
         },
         {
           "key": "mqtt_broker",
@@ -10463,15 +16046,15 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "dronepropellerstop_v1",
+      "method": "drone_propeller_stop_v1",
       "title": "触发 FTS 停桨",
       "module": "fts",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/fts.md",
       "fields": [
         {
-          "key": "ftsverificationcode",
+          "key": "fts_verification_code",
           "name": "FTS 验证码",
           "type": "text"
         }
@@ -10481,7 +16064,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "hms",
       "title": "健康告警",
       "module": "hms",
-      "topic": "thing/product/ {devicesn}_/events",
+      "topic": "thing/product/{device_sn}/events",
       "direction": "up",
       "docPath": "dock4/hms.md",
       "fields": [
@@ -10493,10 +16076,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "livecamerachange",
+      "method": "live_camera_change",
       "title": "直播相机切换",
       "module": "live",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/live.md",
       "fields": [
@@ -10508,22 +16091,50 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_position",
           "name": "FPV 位置",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 舱内"
+            },
+            {
+              "value": "1",
+              "label": "1 — 舱外"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "livelenschange",
+      "method": "live_lens_change",
       "title": "设置直播镜头",
       "module": "live",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/live.md",
       "fields": [
         {
           "key": "video_type",
           "name": "直播视频流镜头类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "ir",
+              "label": "ir — 红外"
+            },
+            {
+              "value": "normal",
+              "label": "normal — 默认"
+            },
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "payload_index",
@@ -10538,40 +16149,58 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drclivelens_change",
+      "method": "drc_live_lens_change",
       "title": "DRC 通道切换直播镜头",
       "module": "live",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/live.md",
       "fields": [
         {
           "key": "video_type",
           "name": "直播视频流镜头类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "ir",
+              "label": "ir — 红外"
+            },
+            {
+              "value": "normal",
+              "label": "normal — 默认"
+            },
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "syncliveview_timestamp",
+      "method": "sync_live_view_timestamp",
       "title": "DRC 通道直播时间戳同步",
       "module": "live",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/live.md",
       "fields": [
         {
-          "key": "websendtimestamp",
+          "key": "web_send_timestamp",
           "name": "云端发送时间戳",
           "type": "double"
         }
       ]
     },
     {
-      "method": "livesetquality",
+      "method": "live_set_quality",
       "title": "设置直播清晰度",
       "module": "live",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/live.md",
       "fields": [
@@ -10583,15 +16212,37 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "video_quality",
           "name": "直播质量",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 自适应"
+            },
+            {
+              "value": "1",
+              "label": "1 — 流畅"
+            },
+            {
+              "value": "2",
+              "label": "2 — 标清"
+            },
+            {
+              "value": "3",
+              "label": "3 — 高清"
+            },
+            {
+              "value": "4",
+              "label": "4 — 超清"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "livestoppush",
+      "method": "live_stop_push",
       "title": "停止直播",
       "module": "live",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/live.md",
       "fields": [
@@ -10608,10 +16259,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "livestartpush",
+      "method": "live_start_push",
       "title": "开始直播",
       "module": "live",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/live.md",
       "fields": [
@@ -10623,7 +16274,21 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "url_type",
           "name": "直播协议类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "1",
+              "label": "1 — RTMP"
+            },
+            {
+              "value": "3",
+              "label": "3 — GB28181"
+            },
+            {
+              "value": "4",
+              "label": "4 — WebRTC"
+            }
+          ]
         },
         {
           "key": "url",
@@ -10638,20 +16303,42 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "video_quality",
           "name": "直播质量",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 自适应"
+            },
+            {
+              "value": "1",
+              "label": "1 — 流畅"
+            },
+            {
+              "value": "2",
+              "label": "2 — 标清"
+            },
+            {
+              "value": "3",
+              "label": "3 — 高清"
+            },
+            {
+              "value": "4",
+              "label": "4 — 超清"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "syncliveview_timestamp",
+      "method": "sync_live_view_timestamp",
       "title": "直播时间戳同步",
       "module": "live",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/live.md",
       "fields": [
         {
-          "key": "websendtimestamp",
+          "key": "web_send_timestamp",
           "name": "云端发送时间戳",
           "type": "double"
         }
@@ -10661,7 +16348,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "fileupload_progress",
       "title": "文件上传进度通知",
       "module": "log",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/log.md",
       "fields": [
@@ -10678,10 +16365,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "streamlinedlogupload_progress",
+      "method": "streamlined_log_upload_progress",
       "title": "精简日志上传进度通知",
       "module": "log",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/log.md",
       "fields": []
@@ -10690,14 +16377,20 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "fileupload_update",
       "title": "上传状态更新",
       "module": "log",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/log.md",
       "fields": [
         {
           "key": "status",
           "name": "上传状态",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "cancel",
+              "label": "cancel — 取消"
+            }
+          ]
         },
         {
           "key": "module_list",
@@ -10710,7 +16403,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "fileupload_start",
       "title": "发起日志文件上传",
       "module": "log",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/log.md",
       "fields": [
@@ -10737,7 +16430,21 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "provider",
           "name": "云厂商枚举值",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "ali",
+              "label": "ali — 阿里云"
+            },
+            {
+              "value": "aws",
+              "label": "aws — 亚马逊云"
+            },
+            {
+              "value": "minio",
+              "label": "minio — minio"
+            }
+          ]
         },
         {
           "key": "params",
@@ -10750,7 +16457,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "fileupload_list",
       "title": "获取设备可上传的文件列表",
       "module": "log",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/log.md",
       "fields": [
@@ -10762,19 +16469,19 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "streamlinedlogupload_list",
+      "method": "streamlined_log_upload_list",
       "title": "获取精简日志可上传列表",
       "module": "log",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/log.md",
       "fields": []
     },
     {
-      "method": "streamlinedlogupload_start",
+      "method": "streamlined_log_upload_start",
       "title": "发起精简日志上传",
       "module": "log",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/log.md",
       "fields": [
@@ -10801,7 +16508,21 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "provider",
           "name": "云厂商枚举值",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "ali",
+              "label": "ali — 阿里云"
+            },
+            {
+              "value": "aws",
+              "label": "aws — 亚马逊云"
+            },
+            {
+              "value": "minio",
+              "label": "minio — minio"
+            }
+          ]
         },
         {
           "key": "params",
@@ -10811,10 +16532,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "highestpriorityuploadflighttaskmedia",
+      "method": "highest_priority_upload_flighttask_media",
       "title": "媒体文件上传优先级上报",
       "module": "media",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/media.md",
       "fields": [
@@ -10826,17 +16547,31 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "fileuploadcallback",
+      "method": "file_upload_callback",
       "title": "文件上传结果上报",
       "module": "media",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/media.md",
       "fields": [
         {
           "key": "module",
           "name": "文件类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 媒体"
+            },
+            {
+              "value": "2",
+              "label": "2 — 飞行记录"
+            },
+            {
+              "value": "3",
+              "label": "3 — 进离场航线"
+            }
+          ]
         },
         {
           "key": "file",
@@ -10851,7 +16586,9 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "progress",
           "name": "上传进度",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 100
         },
         {
           "key": "result",
@@ -10861,10 +16598,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "uploadflighttaskmedia_prioritize",
+      "method": "upload_flighttask_media_prioritize",
       "title": "调整上传的文件为最高优先级",
       "module": "media",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/media.md",
       "fields": [
@@ -10876,17 +16613,31 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "storageconfigget",
+      "method": "storage_config_get",
       "title": "获取上传临时凭证",
       "module": "media",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "dock4/media.md",
       "fields": [
         {
           "key": "module",
           "name": "模块枚举值",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 媒体"
+            },
+            {
+              "value": "2",
+              "label": "2 — 飞行记录"
+            },
+            {
+              "value": "3",
+              "label": "3 — 进离场航线"
+            }
+          ]
         },
         {
           "key": "device_sn",
@@ -10904,17 +16655,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "snstoencrypted",
+          "key": "sns_to_encrypted",
           "name": "待加密序列号列表",
           "type": "array"
         }
       ]
     },
     {
-      "method": "airportorganizationbind",
+      "method": "airport_organization_bind",
       "title": "设备绑定到组织",
       "module": "organization",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "dock4/organization.md",
       "fields": [
@@ -10926,15 +16677,15 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "airportorganizationget",
+      "method": "airport_organization_get",
       "title": "查询设备绑定对应的组织信息",
       "module": "organization",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "dock4/organization.md",
       "fields": [
         {
-          "key": "devicebindingcode",
+          "key": "device_binding_code",
           "name": "设备绑定码",
           "type": "text"
         },
@@ -10946,10 +16697,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "airportbindstatus",
+      "method": "airport_bind_status",
       "title": "获取设备绑定信息",
       "module": "organization",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "dock4/organization.md",
       "fields": [
@@ -10961,19 +16712,19 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcinitialstate_subscribe",
+      "method": "drc_initial_state_subscribe",
       "title": "订阅初始状态",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/payload-control.md",
       "fields": []
     },
     {
-      "method": "drcpsdkstate_info",
+      "method": "drc_psdk_state_info",
       "title": "官方负载-状态上报",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11003,7 +16754,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "psdklibversion",
+          "key": "psdk_lib_version",
           "name": "库版本",
           "type": "text"
         },
@@ -11023,14 +16774,34 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "array"
         },
         {
-          "key": "psdkrestrictstate",
+          "key": "psdk_restrict_state",
           "name": "开放状态",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 未开放"
+            },
+            {
+              "value": "1",
+              "label": "1 — 已开放"
+            }
+          ]
         },
         {
-          "key": "isregisterai_lable",
+          "key": "is_register_ai_lable",
           "name": "是否注册 AI 标签",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "labels",
@@ -11040,10 +16811,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcpsdkui_resource",
+      "method": "drc_psdk_ui_resource",
       "title": "官方负载-UI 资源上报",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11055,7 +16826,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "psdk_ready",
           "name": "是否就绪",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 未就绪"
+            },
+            {
+              "value": "1",
+              "label": "1 — 就绪"
+            }
+          ]
         },
         {
           "key": "object_key",
@@ -11070,10 +16851,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcspeakerplay_progress",
+      "method": "drc_speaker_play_progress",
       "title": "喊话器-播放进度上报",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11090,7 +16871,21 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "status",
           "name": "当前所处阶段",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "failed",
+              "label": "failed — 失败"
+            },
+            {
+              "value": "in_progress",
+              "label": "in_progress — 处理中"
+            },
+            {
+              "value": "success",
+              "label": "success — 成功"
+            }
+          ]
         },
         {
           "key": "progress",
@@ -11105,10 +16900,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcspeakerttsplaystart",
+      "method": "drc_speaker_tts_play_start",
       "title": "喊话器-播放 TTS",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11125,10 +16920,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcspeakeraudioplaystart",
+      "method": "drc_speaker_audio_play_start",
       "title": "喊话器-播放音频文件",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11145,10 +16940,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcspeakerplayvolumeset",
+      "method": "drc_speaker_play_volume_set",
       "title": "喊话器-设置音量",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11160,15 +16955,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "play_volume",
           "name": "音量",
-          "type": "int"
+          "type": "int",
+          "min": 1,
+          "max": 100
         }
       ]
     },
     {
-      "method": "drcspeakerplaymodeset",
+      "method": "drc_speaker_play_mode_set",
       "title": "喊话器-设置播放模式",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11180,15 +16977,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "play_mode",
           "name": "播放模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 单次播放"
+            },
+            {
+              "value": "1",
+              "label": "1 — 循环播放"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcspeakerreplay",
+      "method": "drc_speaker_replay",
       "title": "喊话器-重新播放",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11200,10 +17007,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcspeakerplay_stop",
+      "method": "drc_speaker_play_stop",
       "title": "喊话器-停止播放",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11215,10 +17022,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drclightmode_set",
+      "method": "drc_light_mode_set",
       "title": "探照灯-设置模式",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11235,15 +17042,37 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "mode",
           "name": "模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            },
+            {
+              "value": "2",
+              "label": "2 — 爆闪"
+            },
+            {
+              "value": "3",
+              "label": "3 — 快速爆闪"
+            },
+            {
+              "value": "4",
+              "label": "4 — 交替爆闪"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drclightbrightness_set",
+      "method": "drc_light_brightness_set",
       "title": "探照灯-设置亮度",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11260,15 +17089,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "brightness",
           "name": "亮度",
-          "type": "int"
+          "type": "int",
+          "min": 1,
+          "max": 100
         }
       ]
     },
     {
-      "method": "drclightfinetuningset",
+      "method": "drc_light_fine_tuning_set",
       "title": "探照灯-左右灯微调",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11280,25 +17111,47 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "position",
           "name": "灯位置",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 左灯"
+            },
+            {
+              "value": "1",
+              "label": "1 — 右灯"
+            }
+          ]
         },
         {
           "key": "value",
           "name": "角度",
-          "type": "double"
+          "type": "double",
+          "min": -3,
+          "max": 3
         },
         {
           "key": "saved",
           "name": "是否保存",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drclightcalibration",
+      "method": "drc_light_calibration",
       "title": "探照灯-校准",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11310,10 +17163,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drclightwidefieldmode_set",
+      "method": "drc_light_wide_field_mode_set",
       "title": "探照灯-广视野模式",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11328,17 +17181,27 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "int"
         },
         {
-          "key": "widefieldmode",
+          "key": "wide_field_mode",
           "name": "广视野模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drclightlightgimbalcontrol_set",
+      "method": "drc_light_light_gimbal_control_set",
       "title": "探照灯-云台联动",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11353,17 +17216,27 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "int"
         },
         {
-          "key": "lightgimbalcontrol",
+          "key": "light_gimbal_control",
           "name": "云台联动",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcpsdkstate_info",
+      "method": "drc_psdk_state_info",
       "title": "三方负载-状态上报",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11393,7 +17266,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "psdklibversion",
+          "key": "psdk_lib_version",
           "name": "库版本",
           "type": "text"
         },
@@ -11403,14 +17276,34 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "array"
         },
         {
-          "key": "psdkrestrictstate",
+          "key": "psdk_restrict_state",
           "name": "开放状态",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 未开放"
+            },
+            {
+              "value": "1",
+              "label": "1 — 已开放"
+            }
+          ]
         },
         {
-          "key": "isregisterai_lable",
+          "key": "is_register_ai_lable",
           "name": "是否注册 AI 标签",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "labels",
@@ -11420,10 +17313,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcpsdkui_resource",
+      "method": "drc_psdk_ui_resource",
       "title": "三方负载-UI 资源上报",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11435,7 +17328,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "psdk_ready",
           "name": "是否就绪",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 未就绪"
+            },
+            {
+              "value": "1",
+              "label": "1 — 就绪"
+            }
+          ]
         },
         {
           "key": "object_key",
@@ -11450,10 +17353,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcspeakerplay_progress",
+      "method": "drc_speaker_play_progress",
       "title": "三方喊话-播放进度上报",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11470,7 +17373,21 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "status",
           "name": "当前所处阶段",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "failed",
+              "label": "failed — 失败"
+            },
+            {
+              "value": "in_progress",
+              "label": "in_progress — 处理中"
+            },
+            {
+              "value": "success",
+              "label": "success — 成功"
+            }
+          ]
         },
         {
           "key": "progress",
@@ -11485,10 +17402,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcpsdkfloatingwindowtext",
+      "method": "drc_psdk_floating_window_text",
       "title": "浮窗文本上报",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11498,17 +17415,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "int"
         },
         {
-          "key": "floatingwindowtext",
+          "key": "floating_window_text",
           "name": "浮窗内容",
           "type": "text"
         }
       ]
     },
     {
-      "method": "customdatatransmissionfrompsdk",
+      "method": "custom_data_transmission_from_psdk",
       "title": "透传数据上报",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11525,10 +17442,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcspeakerttsplaystart",
+      "method": "drc_speaker_tts_play_start",
       "title": "三方喊话-播放 TTS",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11545,10 +17462,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcspeakeraudioplaystart",
+      "method": "drc_speaker_audio_play_start",
       "title": "三方喊话-播放音频文件",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11565,10 +17482,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcspeakerplayvolumeset",
+      "method": "drc_speaker_play_volume_set",
       "title": "三方喊话-设置音量",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11580,15 +17497,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "play_volume",
           "name": "音量",
-          "type": "int"
+          "type": "int",
+          "min": 1,
+          "max": 100
         }
       ]
     },
     {
-      "method": "drcspeakerplaymodeset",
+      "method": "drc_speaker_play_mode_set",
       "title": "三方喊话-设置播放模式",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11600,15 +17519,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "play_mode",
           "name": "播放模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 单次播放"
+            },
+            {
+              "value": "1",
+              "label": "1 — 循环播放"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcspeakerreplay",
+      "method": "drc_speaker_replay",
       "title": "三方喊话-重新播放",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11620,10 +17549,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcspeakerplay_stop",
+      "method": "drc_speaker_play_stop",
       "title": "三方喊话-停止播放",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11635,10 +17564,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcpsdkwidgetvalueset",
+      "method": "drc_psdk_widget_value_set",
       "title": "设置控件值",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11660,10 +17589,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcpsdkinputboxtext_set",
+      "method": "drc_psdk_input_box_text_set",
       "title": "发送文本框内容",
       "module": "payload-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/payload-control.md",
       "fields": [
@@ -11680,37 +17609,187 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcdronestate_push",
+      "method": "drc_drone_state_push",
       "title": "飞行器状态信息上报",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock4/remote-control.md",
       "fields": [
         {
           "key": "stealth_state",
           "name": "隐蔽模式状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         },
         {
-          "key": "nightlightsstate",
+          "key": "night_lights_state",
           "name": "夜航灯状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         },
         {
           "key": "mode_code",
           "name": "飞行器状态",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 待机"
+            },
+            {
+              "value": "1",
+              "label": "1 — 起飞准备"
+            },
+            {
+              "value": "2",
+              "label": "2 — 起飞准备完毕"
+            },
+            {
+              "value": "3",
+              "label": "3 — 手动飞行"
+            },
+            {
+              "value": "4",
+              "label": "4 — 自动起飞"
+            },
+            {
+              "value": "5",
+              "label": "5 — 航线飞行"
+            },
+            {
+              "value": "6",
+              "label": "6 — 全景拍照"
+            },
+            {
+              "value": "7",
+              "label": "7 — 智能跟随"
+            },
+            {
+              "value": "8",
+              "label": "8 — ADS-B 躲避"
+            },
+            {
+              "value": "9",
+              "label": "9 — 自动返航"
+            },
+            {
+              "value": "10",
+              "label": "10 — 自动降落"
+            },
+            {
+              "value": "11",
+              "label": "11 — 强制降落"
+            },
+            {
+              "value": "12",
+              "label": "12 — 三桨叶降落"
+            },
+            {
+              "value": "13",
+              "label": "13 — 升级中"
+            },
+            {
+              "value": "14",
+              "label": "14 — 未连接"
+            },
+            {
+              "value": "15",
+              "label": "15 — APAS"
+            },
+            {
+              "value": "16",
+              "label": "16 — 虚拟摇杆状态"
+            },
+            {
+              "value": "17",
+              "label": "17 — 指令飞行"
+            },
+            {
+              "value": "18",
+              "label": "18 — 空中 RTK 收敛模式"
+            },
+            {
+              "value": "19",
+              "label": "19 — 视觉踏勘选址模式"
+            },
+            {
+              "value": "20",
+              "label": "20 — POI环绕"
+            },
+            {
+              "value": "21",
+              "label": "21 — 离场航线"
+            }
+          ]
         },
         {
           "key": "landing_type",
           "name": "降落类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 未降落"
+            },
+            {
+              "value": "1",
+              "label": "1 — 机场内降落"
+            },
+            {
+              "value": "2",
+              "label": "2 — 备降点降落"
+            },
+            {
+              "value": "3",
+              "label": "3 — 用户主动触发降落"
+            },
+            {
+              "value": "4",
+              "label": "4 — 飞行器自身触发降落"
+            }
+          ]
         },
         {
-          "key": "landingprotectiontype",
+          "key": "landing_protection_type",
           "name": "降落检测类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 未开启检测"
+            },
+            {
+              "value": "1",
+              "label": "1 — 检测到地面不平或者下方是水面，不适合降落，降落任务退出"
+            },
+            {
+              "value": "2",
+              "label": "2 — 没有检测出地面情况，降落任务退出"
+            },
+            {
+              "value": "3",
+              "label": "3 — 机场内降落检测"
+            }
+          ]
         },
         {
           "key": "flash_led",
@@ -11718,14 +17797,38 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "struct"
         },
         {
-          "key": "currentcommanderflight_mode",
+          "key": "current_commander_flight_mode",
           "name": "当前指令飞行模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 智能高度飞行"
+            },
+            {
+              "value": "1",
+              "label": "1 — 设定高度飞行"
+            },
+            {
+              "value": "65535",
+              "label": "65535 — 未知"
+            }
+          ]
         },
         {
-          "key": "followmousemotion_switch",
+          "key": "follow_mouse_motion_switch",
           "name": "鼠标跟随开关",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         },
         {
           "key": "rth_altitude",
@@ -11733,19 +17836,49 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "int"
         },
         {
-          "key": "isnearheight_limit",
+          "key": "is_near_height_limit",
           "name": "是否接近限高",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 否"
+            },
+            {
+              "value": "1",
+              "label": "1 — 是"
+            }
+          ]
         },
         {
-          "key": "isneardistance_limit",
+          "key": "is_near_distance_limit",
           "name": "是否接近限远",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 否"
+            },
+            {
+              "value": "1",
+              "label": "1 — 是"
+            }
+          ]
         },
         {
-          "key": "isinfixed_speed",
+          "key": "is_in_fixed_speed",
           "name": "是否处于定速状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 是"
+            }
+          ]
         },
         {
           "key": "assistant_video",
@@ -11753,17 +17886,27 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "struct"
         },
         {
-          "key": "ismarkerfocuser_activated",
+          "key": "is_marker_focuser_activated",
           "name": "标记点聚焦是否激活",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 是"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccamerastate_push",
+      "method": "drc_camera_state_push",
       "title": "相机状态上报",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock4/remote-control.md",
       "fields": [
@@ -11783,22 +17926,22 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "struct"
         },
         {
-          "key": "algorithmdehazeinfo",
+          "key": "algorithm_dehaze_info",
           "name": "去雾算法信息",
           "type": "struct"
         },
         {
-          "key": "prerecordedinfo",
+          "key": "pre_recorded_info",
           "name": "预录信息",
           "type": "struct"
         }
       ]
     },
     {
-      "method": "drccameraosdinfopush",
+      "method": "drc_camera_osd_info_push",
       "title": "摄像头osd 推送",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock4/remote-control.md",
       "fields": [
@@ -11855,10 +17998,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drccameraphotoinfopush",
+      "method": "drc_camera_photo_info_push",
       "title": "拍照信息上报",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock4/remote-control.md",
       "fields": [
@@ -11875,7 +18018,21 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "status",
           "name": "状态",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "fail",
+              "label": "fail — 失败"
+            },
+            {
+              "value": "in_progress",
+              "label": "in_progress — 执行中"
+            },
+            {
+              "value": "ok",
+              "label": "ok — 完成"
+            }
+          ]
         },
         {
           "key": "progress",
@@ -11890,50 +18047,74 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcaiinfo_push",
+      "method": "drc_ai_info_push",
       "title": "AI状态上报",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock4/remote-control.md",
       "fields": [
         {
           "key": "identify_on",
           "name": "识别开关",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭识别"
+            },
+            {
+              "value": "1",
+              "label": "1 — 可见光识别"
+            },
+            {
+              "value": "2",
+              "label": "2 — 红外识别"
+            }
+          ]
         },
         {
-          "key": "spotlightzoomon",
+          "key": "spotlight_zoom_on",
           "name": "跟随开关",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         },
         {
-          "key": "aispotlightzoom",
+          "key": "ai_spotlight_zoom",
           "name": "AI跟随状态",
           "type": "struct"
         },
         {
-          "key": "aimodellist",
+          "key": "ai_model_list",
           "name": "模型列表",
           "type": "array"
         },
         {
-          "key": "selectedaimodel",
+          "key": "selected_ai_model",
           "name": "当前选中模型",
           "type": "struct"
         },
         {
-          "key": "aiwaylinestate",
+          "key": "ai_wayline_state",
           "name": "AI 航线状态",
           "type": "struct"
         }
       ]
     },
     {
-      "method": "drcaiboxinfopush",
+      "method": "drc_ai_box_info_push",
       "title": "算力盒子状态上报",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock4/remote-control.md",
       "fields": [
@@ -11945,7 +18126,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "type",
           "name": "算力盒子型号",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 未知型号"
+            },
+            {
+              "value": "1",
+              "label": "1 — 已识别型号"
+            }
+          ]
         },
         {
           "key": "app_list",
@@ -11955,35 +18146,67 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drccountdowninfopush",
+      "method": "drc_count_down_info_push",
       "title": "倒计时状态上报",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "dock4/remote-control.md",
       "fields": [
         {
-          "key": "countdowntype",
+          "key": "count_down_type",
           "name": "倒计时类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 低电量返航倒计时"
+            },
+            {
+              "value": "1",
+              "label": "1 — 低电量降落倒计时"
+            },
+            {
+              "value": "2",
+              "label": "2 — 图传链路中断返航倒计时（遥控器链路仍在）"
+            },
+            {
+              "value": "3",
+              "label": "3 — 水面降落提示倒计时"
+            },
+            {
+              "value": "4",
+              "label": "4 — 图传信号质量差倒计时，超时后阻止起飞"
+            }
+          ]
         },
         {
-          "key": "countdowntime",
+          "key": "count_down_time",
           "name": "剩余倒计时",
           "type": "int"
         },
         {
           "key": "can_cancel",
           "name": "能否取消",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameranightmodeset",
+      "method": "drc_camera_night_mode_set",
       "title": "夜景模式设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
@@ -11995,15 +18218,29 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "mode",
           "name": "夜景模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            },
+            {
+              "value": "2",
+              "label": "2 — 自动"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameradenoiselevelset",
+      "method": "drc_camera_denoise_level_set",
       "title": "降噪等级设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
@@ -12015,15 +18252,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "level",
           "name": "降噪等级",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "2",
+              "label": "2 — 增强降噪 15fps"
+            },
+            {
+              "value": "3",
+              "label": "3 — 超强降噪 5fps"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameranightvisionenable",
+      "method": "drc_camera_night_vision_enable",
       "title": "黑白夜视使能",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
@@ -12035,15 +18282,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "enable",
           "name": "使能状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcinfraredfilllightenable",
+      "method": "drc_infrared_fill_light_enable",
       "title": "近红外补光使能",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
@@ -12055,42 +18312,52 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "enable",
           "name": "使能状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcforcelanding",
+      "method": "drc_force_landing",
       "title": "强制降落",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": []
     },
     {
-      "method": "droneemergencystop",
+      "method": "drone_emergency_stop",
       "title": "急停",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": []
     },
     {
-      "method": "drcemergencylanding",
+      "method": "drc_emergency_landing",
       "title": "紧急降落",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": []
     },
     {
-      "method": "drcinitialstate_subscribe",
+      "method": "drc_initial_state_subscribe",
       "title": "DRC初始状态订阅",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
@@ -12102,40 +18369,60 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcnightlightsstateset",
+      "method": "drc_night_lights_state_set",
       "title": "夜航灯设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
         {
-          "key": "nightlightsstate",
+          "key": "night_lights_state",
           "name": "状态",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcstealthstate_set",
+      "method": "drc_stealth_state_set",
       "title": "飞行控制—隐蔽模式",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
         {
           "key": "stealth_state",
           "name": "隐蔽模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameraaperturevalueset",
+      "method": "drc_camera_aperture_value_set",
       "title": "负载控制—相机光圈",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
@@ -12147,20 +18434,292 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "aperture_value",
           "name": "光圈值",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — F_AUTO"
+            },
+            {
+              "value": "50",
+              "label": "50 — F0_5"
+            },
+            {
+              "value": "70",
+              "label": "70 — F0_7"
+            },
+            {
+              "value": "80",
+              "label": "80 — F0_8"
+            },
+            {
+              "value": "90",
+              "label": "90 — F0_9"
+            },
+            {
+              "value": "95",
+              "label": "95 — F0_95"
+            },
+            {
+              "value": "100",
+              "label": "100 — F1_0"
+            },
+            {
+              "value": "110",
+              "label": "110 — F1_1"
+            },
+            {
+              "value": "120",
+              "label": "120 — F1_2"
+            },
+            {
+              "value": "140",
+              "label": "140 — F1_4"
+            },
+            {
+              "value": "160",
+              "label": "160 — F1_6"
+            },
+            {
+              "value": "170",
+              "label": "170 — F1_7"
+            },
+            {
+              "value": "180",
+              "label": "180 — F1_8"
+            },
+            {
+              "value": "200",
+              "label": "200 — F2"
+            },
+            {
+              "value": "220",
+              "label": "220 — F2_2"
+            },
+            {
+              "value": "240",
+              "label": "240 — F2_4"
+            },
+            {
+              "value": "250",
+              "label": "250 — F2_5"
+            },
+            {
+              "value": "280",
+              "label": "280 — F2_8"
+            },
+            {
+              "value": "320",
+              "label": "320 — F3_2"
+            },
+            {
+              "value": "330",
+              "label": "330 — F3_3"
+            },
+            {
+              "value": "340",
+              "label": "340 — F3_4"
+            },
+            {
+              "value": "350",
+              "label": "350 — F3_5"
+            },
+            {
+              "value": "400",
+              "label": "400 — F4"
+            },
+            {
+              "value": "440",
+              "label": "440 — F4_4"
+            },
+            {
+              "value": "450",
+              "label": "450 — F4_5"
+            },
+            {
+              "value": "480",
+              "label": "480 — F4_8"
+            },
+            {
+              "value": "500",
+              "label": "500 — F5"
+            },
+            {
+              "value": "560",
+              "label": "560 — F5_6"
+            },
+            {
+              "value": "630",
+              "label": "630 — F6_3"
+            },
+            {
+              "value": "670",
+              "label": "670 — F6_7"
+            },
+            {
+              "value": "680",
+              "label": "680 — F6_8"
+            },
+            {
+              "value": "710",
+              "label": "710 — F7_1"
+            },
+            {
+              "value": "800",
+              "label": "800 — F8"
+            },
+            {
+              "value": "900",
+              "label": "900 — F9"
+            },
+            {
+              "value": "950",
+              "label": "950 — F9_5"
+            },
+            {
+              "value": "960",
+              "label": "960 — F9_6"
+            },
+            {
+              "value": "1000",
+              "label": "1000 — F10"
+            },
+            {
+              "value": "1100",
+              "label": "1100 — F11"
+            },
+            {
+              "value": "1300",
+              "label": "1300 — F13"
+            },
+            {
+              "value": "1400",
+              "label": "1400 — F14"
+            },
+            {
+              "value": "1600",
+              "label": "1600 — F16"
+            },
+            {
+              "value": "1800",
+              "label": "1800 — F18"
+            },
+            {
+              "value": "1900",
+              "label": "1900 — F19"
+            },
+            {
+              "value": "2000",
+              "label": "2000 — F20"
+            },
+            {
+              "value": "2200",
+              "label": "2200 — F22"
+            },
+            {
+              "value": "2500",
+              "label": "2500 — F25"
+            },
+            {
+              "value": "2700",
+              "label": "2700 — F27"
+            },
+            {
+              "value": "2900",
+              "label": "2900 — F29"
+            },
+            {
+              "value": "3200",
+              "label": "3200 — F32"
+            },
+            {
+              "value": "3600",
+              "label": "3600 — F36"
+            },
+            {
+              "value": "3800",
+              "label": "3800 — F38"
+            },
+            {
+              "value": "4000",
+              "label": "4000 — F40"
+            },
+            {
+              "value": "4500",
+              "label": "4500 — F45"
+            },
+            {
+              "value": "5100",
+              "label": "5100 — F51"
+            },
+            {
+              "value": "5400",
+              "label": "5400 — F54"
+            },
+            {
+              "value": "5700",
+              "label": "5700 — F57"
+            },
+            {
+              "value": "6400",
+              "label": "6400 — F64"
+            },
+            {
+              "value": "7200",
+              "label": "7200 — F72"
+            },
+            {
+              "value": "7600",
+              "label": "7600 — F76"
+            },
+            {
+              "value": "8000",
+              "label": "8000 — F80"
+            },
+            {
+              "value": "9000",
+              "label": "9000 — F90"
+            },
+            {
+              "value": "10700",
+              "label": "10700 — F107"
+            },
+            {
+              "value": "12800",
+              "label": "12800 — F128"
+            },
+            {
+              "value": "18000",
+              "label": "18000 — F180"
+            },
+            {
+              "value": "25600",
+              "label": "25600 — F256"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccamerashutter_set",
+      "method": "drc_camera_shutter_set",
       "title": "负载控制—相机快门",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
@@ -12172,20 +18731,276 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "shutter_value",
           "name": "快门设置",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 1/8000 s"
+            },
+            {
+              "value": "1",
+              "label": "1 — 1/6400 s"
+            },
+            {
+              "value": "2",
+              "label": "2 — 1/6000 s"
+            },
+            {
+              "value": "3",
+              "label": "3 — 1/5000 s"
+            },
+            {
+              "value": "4",
+              "label": "4 — 1/4000 s"
+            },
+            {
+              "value": "5",
+              "label": "5 — 1/3200 s"
+            },
+            {
+              "value": "6",
+              "label": "6 — 1/3000 s"
+            },
+            {
+              "value": "7",
+              "label": "7 — 1/2500 s"
+            },
+            {
+              "value": "8",
+              "label": "8 — 1/2000 s"
+            },
+            {
+              "value": "9",
+              "label": "9 — 1/1600 s"
+            },
+            {
+              "value": "10",
+              "label": "10 — 1/1500 s"
+            },
+            {
+              "value": "11",
+              "label": "11 — 1/1250 s"
+            },
+            {
+              "value": "12",
+              "label": "12 — 1/1000 s"
+            },
+            {
+              "value": "13",
+              "label": "13 — 1/800 s"
+            },
+            {
+              "value": "14",
+              "label": "14 — 1/725 s"
+            },
+            {
+              "value": "15",
+              "label": "15 — 1/640 s"
+            },
+            {
+              "value": "16",
+              "label": "16 — 1/500 s"
+            },
+            {
+              "value": "17",
+              "label": "17 — 1/400 s"
+            },
+            {
+              "value": "18",
+              "label": "18 — 1/350 s"
+            },
+            {
+              "value": "19",
+              "label": "19 — 1/320 s"
+            },
+            {
+              "value": "20",
+              "label": "20 — 1/250 s"
+            },
+            {
+              "value": "21",
+              "label": "21 — 1/240 s"
+            },
+            {
+              "value": "22",
+              "label": "22 — 1/200 s"
+            },
+            {
+              "value": "23",
+              "label": "23 — 1/180 s"
+            },
+            {
+              "value": "24",
+              "label": "24 — 1/160 s"
+            },
+            {
+              "value": "25",
+              "label": "25 — 1/125 s"
+            },
+            {
+              "value": "26",
+              "label": "26 — 1/120 s"
+            },
+            {
+              "value": "27",
+              "label": "27 — 1/100 s"
+            },
+            {
+              "value": "28",
+              "label": "28 — 1/90 s"
+            },
+            {
+              "value": "29",
+              "label": "29 — 1/80 s"
+            },
+            {
+              "value": "30",
+              "label": "30 — 1/60 s"
+            },
+            {
+              "value": "31",
+              "label": "31 — 1/50 s"
+            },
+            {
+              "value": "32",
+              "label": "32 — 1/40 s"
+            },
+            {
+              "value": "33",
+              "label": "33 — 1/30 s"
+            },
+            {
+              "value": "34",
+              "label": "34 — 1/25 s"
+            },
+            {
+              "value": "35",
+              "label": "35 — 1/20 s"
+            },
+            {
+              "value": "36",
+              "label": "36 — 1/15 s"
+            },
+            {
+              "value": "37",
+              "label": "37 — 1/12.5 s"
+            },
+            {
+              "value": "38",
+              "label": "38 — 1/10 s"
+            },
+            {
+              "value": "39",
+              "label": "39 — 1/8 s"
+            },
+            {
+              "value": "40",
+              "label": "40 — 1/6.25 s"
+            },
+            {
+              "value": "41",
+              "label": "41 — 1/5 s"
+            },
+            {
+              "value": "42",
+              "label": "42 — 1/4 s"
+            },
+            {
+              "value": "43",
+              "label": "43 — 1/3 s"
+            },
+            {
+              "value": "44",
+              "label": "44 — 1/2.5 s"
+            },
+            {
+              "value": "45",
+              "label": "45 — 1/2 s"
+            },
+            {
+              "value": "46",
+              "label": "46 — 1/1.67 s"
+            },
+            {
+              "value": "47",
+              "label": "47 — 1/1.25 s"
+            },
+            {
+              "value": "48",
+              "label": "48 — 1.0 s"
+            },
+            {
+              "value": "49",
+              "label": "49 — 1.3 s"
+            },
+            {
+              "value": "50",
+              "label": "50 — 1.6 s"
+            },
+            {
+              "value": "51",
+              "label": "51 — 2.0 s"
+            },
+            {
+              "value": "52",
+              "label": "52 — 2.5 s"
+            },
+            {
+              "value": "53",
+              "label": "53 — 3.0 s"
+            },
+            {
+              "value": "54",
+              "label": "54 — 3.2 s"
+            },
+            {
+              "value": "55",
+              "label": "55 — 4.0 s"
+            },
+            {
+              "value": "56",
+              "label": "56 — 5.0 s"
+            },
+            {
+              "value": "57",
+              "label": "57 — 6.0 s"
+            },
+            {
+              "value": "58",
+              "label": "58 — 7.0 s"
+            },
+            {
+              "value": "59",
+              "label": "59 — 8.0 s"
+            },
+            {
+              "value": "60",
+              "label": "60 — Auto"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameraiso_set",
+      "method": "drc_camera_iso_set",
       "title": "负载控制—ISO设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
@@ -12197,20 +19012,88 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "iso_value",
           "name": "ISO值",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — ISO_AUTO"
+            },
+            {
+              "value": "2",
+              "label": "2 — ISO_50"
+            },
+            {
+              "value": "3",
+              "label": "3 — ISO_100"
+            },
+            {
+              "value": "4",
+              "label": "4 — ISO_200"
+            },
+            {
+              "value": "5",
+              "label": "5 — ISO_400"
+            },
+            {
+              "value": "6",
+              "label": "6 — ISO_800"
+            },
+            {
+              "value": "7",
+              "label": "7 — ISO_1600"
+            },
+            {
+              "value": "8",
+              "label": "8 — ISO_3200"
+            },
+            {
+              "value": "9",
+              "label": "9 — ISO_6400"
+            },
+            {
+              "value": "10",
+              "label": "10 — ISO_12800"
+            },
+            {
+              "value": "11",
+              "label": "11 — ISO_25600"
+            },
+            {
+              "value": "12",
+              "label": "12 — ISO_51200"
+            },
+            {
+              "value": "13",
+              "label": "13 — ISO_102400"
+            },
+            {
+              "value": "255",
+              "label": "255 — ISO_FIXED"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameraphotosizeset",
+      "method": "drc_camera_photo_size_set",
       "title": "负载控制—照片大小设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
@@ -12222,15 +19105,41 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "photo_size",
           "name": "照片大小",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 默认大小"
+            },
+            {
+              "value": "1",
+              "label": "1 — 特小"
+            },
+            {
+              "value": "2",
+              "label": "2 — 小"
+            },
+            {
+              "value": "3",
+              "label": "3 — 中"
+            },
+            {
+              "value": "4",
+              "label": "4 — 大"
+            },
+            {
+              "value": "5",
+              "label": "5 — 特大"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcvideoresolution_set",
+      "method": "drc_video_resolution_set",
       "title": "负载控制—视频分辨率设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
@@ -12242,15 +19151,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "video_resolution",
           "name": "视频分辨率",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 1920×1080"
+            },
+            {
+              "value": "1",
+              "label": "1 — 3840×2160"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameraphotoformatset",
+      "method": "drc_camera_photo_format_set",
       "title": "红外照片格式设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
@@ -12262,15 +19181,61 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "photo_format",
           "name": "照片格式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — RAW"
+            },
+            {
+              "value": "1",
+              "label": "1 — JPEG"
+            },
+            {
+              "value": "2",
+              "label": "2 — RAW_JPEG"
+            },
+            {
+              "value": "3",
+              "label": "3 — TIFF_8_BIT"
+            },
+            {
+              "value": "4",
+              "label": "4 — TIFF_14_BIT"
+            },
+            {
+              "value": "5",
+              "label": "5 — TIFF_14_BIT_LINEAR_LOW_TEMP_RESOLUTION"
+            },
+            {
+              "value": "6",
+              "label": "6 — TIFF_14_BIT_LINEAR_HIGH_TEMP_RESOLUTION"
+            },
+            {
+              "value": "7",
+              "label": "7 — RADIOMETRIC_JPEG"
+            },
+            {
+              "value": "8",
+              "label": "8 — RADIOMETRIC_JPEG_LOW"
+            },
+            {
+              "value": "9",
+              "label": "9 — RADIOMETRIC_JPEG_HIGH"
+            },
+            {
+              "value": "16",
+              "label": "16 — DLT664"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drclinkagezoom_set",
+      "method": "drc_linkage_zoom_set",
       "title": "负载控制—红外联动变焦",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
@@ -12282,15 +19247,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "state",
           "name": "联动变焦状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcvideostorage_set",
+      "method": "drc_video_storage_set",
       "title": "负载控制—视频存储设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
@@ -12300,17 +19275,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "videostoragesettings",
+          "key": "video_storage_settings",
           "name": "视频存储",
           "type": "array"
         }
       ]
     },
     {
-      "method": "drcphotostorage_set",
+      "method": "drc_photo_storage_set",
       "title": "负载控制—照片存储设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
@@ -12320,17 +19295,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "photostoragesettings",
+          "key": "photo_storage_settings",
           "name": "照片存储设置",
           "type": "array"
         }
       ]
     },
     {
-      "method": "drcintervalphoto_set",
+      "method": "drc_interval_photo_set",
       "title": "负载控制—设置定时拍",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
@@ -12342,15 +19317,61 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "interval",
           "name": "定时拍照间隔",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "1",
+              "label": "1 — 1s"
+            },
+            {
+              "value": "2",
+              "label": "2 — 2s"
+            },
+            {
+              "value": "3",
+              "label": "3 — 3s"
+            },
+            {
+              "value": "5",
+              "label": "5 — 5s"
+            },
+            {
+              "value": "7",
+              "label": "7 — 7s"
+            },
+            {
+              "value": "10",
+              "label": "10 — 10s"
+            },
+            {
+              "value": "15",
+              "label": "15 — 15s"
+            },
+            {
+              "value": "20",
+              "label": "20 — 20s"
+            },
+            {
+              "value": "30",
+              "label": "30 — 30s"
+            },
+            {
+              "value": "60",
+              "label": "60 — 60s"
+            },
+            {
+              "value": "0.7",
+              "label": "0.7 — 0.7s"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameramode_switch",
+      "method": "drc_camera_mode_switch",
       "title": "负载控制—切换相机模式",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
@@ -12362,15 +19383,37 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_mode",
           "name": "模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 拍照"
+            },
+            {
+              "value": "1",
+              "label": "1 — 录像"
+            },
+            {
+              "value": "2",
+              "label": "2 — 智能低光"
+            },
+            {
+              "value": "3",
+              "label": "3 — 全景拍照"
+            },
+            {
+              "value": "4",
+              "label": "4 — 定时拍"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcaimodel_select",
+      "method": "drc_ai_model_select",
       "title": "AI模型选择",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
@@ -12382,40 +19425,64 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcaiidentify_set",
+      "method": "drc_ai_identify_set",
       "title": "AI识别开关设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
         {
           "key": "on",
           "name": "AI识别开关",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            },
+            {
+              "value": "2",
+              "label": "2 — 红外识别"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcaispotlightzoomset",
+      "method": "drc_ai_spotlight_zoom_set",
       "title": "AI跟随开关设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
         {
           "key": "on",
           "name": "AI跟随开关",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcaispotlightzoomtrack",
+      "method": "drc_ai_spotlight_zoom_track",
       "title": "AI识别目标跟随",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
@@ -12427,97 +19494,125 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcaispotlightzoomselect",
+      "method": "drc_ai_spotlight_zoom_select",
       "title": "AI框选目标跟随",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
         {
           "key": "center_x",
           "name": "框的中心点x坐标",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 10000
         },
         {
           "key": "center_y",
           "name": "框的中心点y坐标",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 10000
         },
         {
           "key": "height",
           "name": "框的高度",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 10000
         },
         {
           "key": "width",
           "name": "框的宽度",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 10000
         }
       ]
     },
     {
-      "method": "drcaispotlightzoomconfirm",
+      "method": "drc_ai_spotlight_zoom_confirm",
       "title": "AI框选目标跟随确认",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": []
     },
     {
-      "method": "drcaispotlightzoomstop",
+      "method": "drc_ai_spotlight_zoom_stop",
       "title": "停止目标跟随",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": []
     },
     {
-      "method": "drcaiidentifyscoremode_set",
+      "method": "drc_ai_identify_score_mode_set",
       "title": "设置AI识别置信度模式",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
         {
           "key": "score_mode",
           "name": "AI识别置信度模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 无效值"
+            },
+            {
+              "value": "1",
+              "label": "1 — 计数模式"
+            },
+            {
+              "value": "2",
+              "label": "2 — 搜救模式"
+            },
+            {
+              "value": "3",
+              "label": "3 — 用户自定义模式"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcaiidentifyscoreset",
+      "method": "drc_ai_identify_score_set",
       "title": "设置AI识别置信度",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
         {
           "key": "score",
           "name": "AI识别置信度分数",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 100
         }
       ]
     },
     {
-      "method": "drcaiidentifyscorereset",
+      "method": "drc_ai_identify_score_reset",
       "title": "重置AI识别置信度",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": []
     },
     {
-      "method": "drcaiidentifyfilterset",
+      "method": "drc_ai_identify_filter_set",
       "title": "设置AI识别目标过滤列表",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
@@ -12529,130 +19624,254 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcalgorithmdehazemodeset",
+      "method": "drc_algorithm_dehaze_mode_set",
       "title": "负载控制—算法去雾模式设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
         {
           "key": "mode",
           "name": "去雾模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            },
+            {
+              "value": "2",
+              "label": "2 — 自动"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcalgorithmdehazelevelset",
+      "method": "drc_algorithm_dehaze_level_set",
       "title": "负载控制—算法去雾等级设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
         {
           "key": "level",
           "name": "去雾等级",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "1",
+              "label": "1 — 一级"
+            },
+            {
+              "value": "2",
+              "label": "2 — 二级"
+            },
+            {
+              "value": "3",
+              "label": "3 — 三级"
+            },
+            {
+              "value": "4",
+              "label": "4 — 四级，同时开启除雾滤光片"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcprerecordedstatusset",
+      "method": "drc_pre_recorded_status_set",
       "title": "负载控制—预录状态设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
         {
           "key": "status",
           "name": "录像计划",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 普通录像"
+            },
+            {
+              "value": "1",
+              "label": "1 — 预录制"
+            },
+            {
+              "value": "2",
+              "label": "2 — 循环录制"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcprerecordedtimeset",
+      "method": "drc_pre_recorded_time_set",
       "title": "负载控制—预录时长设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
         {
-          "key": "prerecordedtime",
+          "key": "pre_recorded_time",
           "name": "预录时长",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "5",
+              "label": "5 — 5 秒"
+            },
+            {
+              "value": "10",
+              "label": "10 — 10 秒"
+            },
+            {
+              "value": "15",
+              "label": "15 — 15 秒"
+            },
+            {
+              "value": "30",
+              "label": "30 — 30 秒"
+            },
+            {
+              "value": "60",
+              "label": "60 — 60 秒"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcthermalsuperresolutionenable",
+      "method": "drc_thermal_super_resolution_enable",
       "title": "负载控制—红外超分设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
         {
           "key": "status",
           "name": "使能状态",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcassistantvideoswitchset",
+      "method": "drc_assistant_video_switch_set",
       "title": "负载控制—辅助影像开关设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
         {
           "key": "switch",
           "name": "辅助影像开关",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcassistantvideomodeset",
+      "method": "drc_assistant_video_mode_set",
       "title": "负载控制—辅助影像模式设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
         {
           "key": "mode",
           "name": "辅助影像模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 手动，前方影像"
+            },
+            {
+              "value": "2",
+              "label": "2 — 手动，后方影像"
+            },
+            {
+              "value": "3",
+              "label": "3 — 手动，左方影像"
+            },
+            {
+              "value": "4",
+              "label": "4 — 手动，右方影像"
+            },
+            {
+              "value": "127",
+              "label": "127 — 自动"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcfollowmousemotionset",
+      "method": "drc_follow_mouse_motion_set",
       "title": "负载控制—鼠标跟随开关设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
         {
           "key": "switch",
           "name": "鼠标跟随开关",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcfollowmouseparameterset",
+      "method": "drc_follow_mouse_parameter_set",
       "title": "负载控制—鼠标跟随参数设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
@@ -12664,113 +19883,297 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcthermalgainmodeset",
+      "method": "drc_thermal_gain_mode_set",
       "title": "负载控制—红外增益模式设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
         {
-          "key": "thermalgainmode",
+          "key": "thermal_gain_mode",
           "name": "增益模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 自动"
+            },
+            {
+              "value": "1",
+              "label": "1 — 低增益"
+            },
+            {
+              "value": "2",
+              "label": "2 — 高增益"
+            },
+            {
+              "value": "3",
+              "label": "3 — 超清"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcthermalcurrentpaletteset",
+      "method": "drc_thermal_current_palette_set",
       "title": "负载控制—红外调色盘设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
         {
           "key": "palette_style",
           "name": "调色盘样式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 白热"
+            },
+            {
+              "value": "1",
+              "label": "1 — 黑热"
+            },
+            {
+              "value": "2",
+              "label": "2 — 红热"
+            },
+            {
+              "value": "3",
+              "label": "3 — 绿热"
+            },
+            {
+              "value": "4",
+              "label": "4 — 融合"
+            },
+            {
+              "value": "5",
+              "label": "5 — 彩虹"
+            },
+            {
+              "value": "6",
+              "label": "6 — 铁红 1"
+            },
+            {
+              "value": "7",
+              "label": "7 — 铁红 2"
+            },
+            {
+              "value": "8",
+              "label": "8 — 冰火"
+            },
+            {
+              "value": "9",
+              "label": "9 — 深褐"
+            },
+            {
+              "value": "10",
+              "label": "10 — 热铁"
+            },
+            {
+              "value": "11",
+              "label": "11 — 彩色 1"
+            },
+            {
+              "value": "12",
+              "label": "12 — 彩色 2"
+            },
+            {
+              "value": "13",
+              "label": "13 — 雨"
+            },
+            {
+              "value": "14",
+              "label": "14 — 高温区"
+            },
+            {
+              "value": "15",
+              "label": "15 — 彩虹 2"
+            },
+            {
+              "value": "16",
+              "label": "16 — 灰度"
+            },
+            {
+              "value": "17",
+              "label": "17 — 金属"
+            },
+            {
+              "value": "18",
+              "label": "18 — 低温区"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccamerasettings_reset",
+      "method": "drc_camera_settings_reset",
       "title": "负载控制—相机设置重置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": []
     },
     {
-      "method": "drccleanfog",
+      "method": "drc_clean_fog",
       "title": "负载控制—镜头除雾",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": []
     },
     {
-      "method": "drccamerawatermark_set",
+      "method": "drc_camera_watermark_set",
       "title": "负载控制—相机水印设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
         {
           "key": "global_enable",
           "name": "水印总开关",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         },
         {
-          "key": "dronetypeenable",
+          "key": "drone_type_enable",
           "name": "机型水印开关",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         },
         {
           "key": "manufacturer_enable",
           "name": "厂商水印开关",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         },
         {
-          "key": "dronesnenable",
+          "key": "drone_sn_enable",
           "name": "飞行器 SN 水印开关",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         },
         {
           "key": "datetime_enable",
           "name": "日期时间水印开关",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         },
         {
           "key": "gps_enable",
           "name": "位置水印开关",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         },
         {
-          "key": "usercustomstring_enable",
+          "key": "user_custom_string_enable",
           "name": "自定义水印开关",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         },
         {
-          "key": "usercustomstring",
+          "key": "user_custom_string",
           "name": "自定义水印文本",
           "type": "text"
         },
         {
           "key": "layout",
           "name": "水印位置",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 左上，默认"
+            },
+            {
+              "value": "1",
+              "label": "1 — 左下"
+            },
+            {
+              "value": "2",
+              "label": "2 — 右上"
+            },
+            {
+              "value": "3",
+              "label": "3 — 右下"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcaiboxappcontrol",
+      "method": "drc_ai_box_app_control",
       "title": "算力盒子应用控制",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
@@ -12787,47 +20190,115 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "app_action",
           "name": "应用操作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 卸载应用"
+            },
+            {
+              "value": "1",
+              "label": "1 — 启动应用"
+            },
+            {
+              "value": "2",
+              "label": "2 — 停止应用"
+            },
+            {
+              "value": "3",
+              "label": "3 — 清除应用日志"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccountdownactionset",
+      "method": "drc_count_down_action_set",
       "title": "倒计时动作控制",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "dock4/remote-control.md",
       "fields": [
         {
-          "key": "countdowntype",
+          "key": "count_down_type",
           "name": "倒计时类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 低电量返航倒计时"
+            },
+            {
+              "value": "1",
+              "label": "1 — 低电量降落倒计时"
+            },
+            {
+              "value": "2",
+              "label": "2 — 图传链路中断返航倒计时（遥控器链路仍在）"
+            },
+            {
+              "value": "3",
+              "label": "3 — 水面降落提示倒计时"
+            },
+            {
+              "value": "4",
+              "label": "4 — 图传信号质量差倒计时，超时后阻止起飞"
+            }
+          ]
         },
         {
           "key": "action_type",
           "name": "动作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 取消"
+            },
+            {
+              "value": "1",
+              "label": "1 — 立即执行"
+            },
+            {
+              "value": "2",
+              "label": "2 — 桨保护罩未安装"
+            },
+            {
+              "value": "3",
+              "label": "3 — 桨保护罩已安装"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "returnhomeinfo",
+      "method": "return_home_info",
       "title": "返航信息",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/wayline.md",
       "fields": [
         {
-          "key": "plannedpathpoints",
+          "key": "planned_path_points",
           "name": "规划的轨迹点列表",
           "type": "array"
         },
         {
-          "key": "lastpointtype",
+          "key": "last_point_type",
           "name": "返航路径最后一个点的类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 轨迹最后一个点在返航点的上空"
+            },
+            {
+              "value": "1",
+              "label": "1 — 轨迹最后一个点不在返航点上空"
+            }
+          ]
         },
         {
           "key": "flight_id",
@@ -12840,7 +20311,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_ready",
       "title": "任务就绪通知",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/wayline.md",
       "fields": [
@@ -12855,7 +20326,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_progress",
       "title": "上报航线任务进度",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/wayline.md",
       "fields": [
@@ -12872,10 +20343,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "deviceexithoming_notify",
+      "method": "device_exit_homing_notify",
       "title": "设备返航退出状态通知",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/wayline.md",
       "fields": [
@@ -12887,25 +20358,81 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "action",
           "name": "退出返航通知消息类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 退出”返航退出状态“"
+            },
+            {
+              "value": "1",
+              "label": "1 — 进入”返航退出状态“"
+            }
+          ]
         },
         {
           "key": "reason",
           "name": "退出返航原因",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 操纵杆油门添加"
+            },
+            {
+              "value": "1",
+              "label": "1 — 操纵杆间距添加"
+            },
+            {
+              "value": "2",
+              "label": "2 — 行为树初始化失败"
+            },
+            {
+              "value": "3",
+              "label": "3 — 被障碍物包围"
+            },
+            {
+              "value": "4",
+              "label": "4 — 触发限飞限制"
+            },
+            {
+              "value": "5",
+              "label": "5 — 障碍物距离太近"
+            },
+            {
+              "value": "6",
+              "label": "6 — 无 GPS 信号"
+            },
+            {
+              "value": "7",
+              "label": "7 — GPS 和 VIO 位置输出标志为 false"
+            },
+            {
+              "value": "8",
+              "label": "8 — GPS 和 VIO 融合位置误差太大"
+            },
+            {
+              "value": "9",
+              "label": "9 — 短距离回溯"
+            },
+            {
+              "value": "10",
+              "label": "10 — 近距离触发返航"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "inflightwayline_progress",
+      "method": "in_flight_wayline_progress",
       "title": "空中下发航线状态上报",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "dock4/wayline.md",
       "fields": [
         {
-          "key": "inflightwayline_id",
+          "key": "in_flight_wayline_id",
           "name": "航线任务ID",
           "type": "string"
         },
@@ -12930,7 +20457,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "int"
         },
         {
-          "key": "waypointindex",
+          "key": "way_point_index",
           "name": "当前航点索引",
           "type": "int"
         }
@@ -12940,7 +20467,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_execute",
       "title": "执行任务",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/wayline.md",
       "fields": [
@@ -12952,10 +20479,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "returnhomecancel",
+      "method": "return_home_cancel",
       "title": "取消返航",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/wayline.md",
       "fields": []
@@ -12964,7 +20491,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "return_home",
       "title": "一键返航",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/wayline.md",
       "fields": []
@@ -12973,7 +20500,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_recovery",
       "title": "航线恢复",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/wayline.md",
       "fields": []
@@ -12982,7 +20509,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_pause",
       "title": "航线暂停",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/wayline.md",
       "fields": []
@@ -12991,7 +20518,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_undo",
       "title": "取消任务",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/wayline.md",
       "fields": [
@@ -13006,7 +20533,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_prepare",
       "title": "下发任务",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/wayline.md",
       "fields": [
@@ -13023,7 +20550,21 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "task_type",
           "name": "任务类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 立即任务"
+            },
+            {
+              "value": "1",
+              "label": "1 — 定时任务"
+            },
+            {
+              "value": "2",
+              "label": "2 — 条件任务"
+            }
+          ]
         },
         {
           "key": "file",
@@ -13048,27 +20589,73 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "rth_altitude",
           "name": "返航高度",
-          "type": "int"
+          "type": "int",
+          "min": 20,
+          "max": 1500
         },
         {
           "key": "rth_mode",
           "name": "返航高度模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 智能高度"
+            },
+            {
+              "value": "1",
+              "label": "1 — 设定高度"
+            }
+          ]
         },
         {
-          "key": "outofcontrol_action",
+          "key": "out_of_control_action",
           "name": "遥控器失控动作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 返航"
+            },
+            {
+              "value": "1",
+              "label": "1 — 悬停"
+            },
+            {
+              "value": "2",
+              "label": "2 — 降落"
+            }
+          ]
         },
         {
-          "key": "exitwaylinewhenrclost",
+          "key": "exit_wayline_when_rc_lost",
           "name": "航线失控动作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 继续执行航线任务"
+            },
+            {
+              "value": "1",
+              "label": "1 — 退出航线任务，执行遥控器失控动作"
+            }
+          ]
         },
         {
-          "key": "waylineprecisiontype",
+          "key": "wayline_precision_type",
           "name": "航线精度类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — GPS 任务"
+            },
+            {
+              "value": "1",
+              "label": "1 — 高精度 RTK 任务"
+            }
+          ]
         },
         {
           "key": "simulate_mission",
@@ -13076,9 +20663,19 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "struct"
         },
         {
-          "key": "flightsafetyadvance_check",
+          "key": "flight_safety_advance_check",
           "name": "飞行安全预检查",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         },
         {
           "key": "wayline_uuid",
@@ -13086,19 +20683,29 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "waylinesegmentindexes",
+          "key": "wayline_segment_indexes",
           "name": "航线段索引列表",
           "type": "array"
         },
         {
-          "key": "cloudtocloud_id",
+          "key": "cloud_to_cloud_id",
           "name": "上传凭证标识",
           "type": "text"
         },
         {
           "key": "fast_reconstruction",
           "name": "快速重建",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
@@ -13106,7 +20713,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_create",
       "title": "创建航线任务（废弃）",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/wayline.md",
       "fields": [
@@ -13128,10 +20735,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "inflightwayline_deliver",
+      "method": "in_flight_wayline_deliver",
       "title": "空中下发航线",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/wayline.md",
       "fields": [
@@ -13176,17 +20783,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "string"
         },
         {
-          "key": "data.inflightwayline_id",
+          "key": "data.in_flight_wayline_id",
           "name": "航线任务ID",
           "type": "string"
         },
         {
-          "key": "data.outofcontrol_action",
+          "key": "data.out_of_control_action",
           "name": "失控动作",
           "type": "int"
         },
         {
-          "key": "data.exitwaylinewhenrclost",
+          "key": "data.exit_wayline_when_rc_lost",
           "name": "失联动作",
           "type": "int"
         },
@@ -13201,7 +20808,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "int"
         },
         {
-          "key": "data.waylineprecisiontype",
+          "key": "data.wayline_precision_type",
           "name": "航线精度类型",
           "type": "int"
         },
@@ -13218,15 +20825,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "data.fast_reconstruction",
           "name": "快速重建",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "inflightwayline_stop",
+      "method": "in_flight_wayline_stop",
       "title": "暂停空中航线",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/wayline.md",
       "fields": [
@@ -13256,17 +20873,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "object"
         },
         {
-          "key": "data.inflightwayline_id",
+          "key": "data.in_flight_wayline_id",
           "name": "航线任务ID",
           "type": "string"
         }
       ]
     },
     {
-      "method": "inflightwayline_recover",
+      "method": "in_flight_wayline_recover",
       "title": "恢复空中航线",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/wayline.md",
       "fields": [
@@ -13296,17 +20913,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "object"
         },
         {
-          "key": "data.inflightwayline_id",
+          "key": "data.in_flight_wayline_id",
           "name": "航线任务ID",
           "type": "string"
         }
       ]
     },
     {
-      "method": "inflightwayline_cancel",
+      "method": "in_flight_wayline_cancel",
       "title": "取消空中航线",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "dock4/wayline.md",
       "fields": [
@@ -13338,10 +20955,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "flighttaskresourceget",
+      "method": "flighttask_resource_get",
       "title": "任务资源获取",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "dock4/wayline.md",
       "fields": [
@@ -13358,14 +20975,16 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "rid_infos",
       "title": "RID 数据推送",
       "module": "airspace-safety",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "ground-station/o4/airspace-safety.md",
       "fields": [
         {
           "key": "capacity_percent",
           "name": "外设电量百分比",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 100
         },
         {
           "key": "power_supply",
@@ -13393,14 +21012,16 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "adsb_infos",
       "title": "ADS-B 数据推送",
       "module": "airspace-safety",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "ground-station/o4/airspace-safety.md",
       "fields": [
         {
           "key": "capacity_percent",
           "name": "外设电量百分比",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 100
         },
         {
           "key": "device_sn",
@@ -13428,7 +21049,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "airsense_warning",
       "title": "AirSense 告警通知",
       "module": "airspace-safety",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "ground-station/o4/airspace-safety.md",
       "fields": [
@@ -13440,17 +21061,43 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "warning_level",
           "name": "告警等级",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 无危险"
+            },
+            {
+              "value": "1",
+              "label": "1 — 等级一"
+            },
+            {
+              "value": "2",
+              "label": "2 — 等级二"
+            },
+            {
+              "value": "3",
+              "label": "3 — 等级三"
+            },
+            {
+              "value": "4",
+              "label": "4 — 等级四"
+            }
+          ]
         },
         {
           "key": "latitude",
           "name": "纬度",
-          "type": "float"
+          "type": "float",
+          "min": -90,
+          "max": 90
         },
         {
           "key": "longitude",
           "name": "经度",
-          "type": "float"
+          "type": "float",
+          "min": -180,
+          "max": 180
         },
         {
           "key": "altitude",
@@ -13460,7 +21107,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "altitude_type",
           "name": "绝对高度类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 椭球高"
+            },
+            {
+              "value": "1",
+              "label": "1 — 海拔高"
+            }
+          ]
         },
         {
           "key": "heading",
@@ -13475,7 +21132,21 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "vert_trend",
           "name": "相对高度变化趋势",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 相对高度不变"
+            },
+            {
+              "value": "1",
+              "label": "1 — 相对高度上升"
+            },
+            {
+              "value": "2",
+              "label": "2 — 相对高度下降"
+            }
+          ]
         },
         {
           "key": "distance",
@@ -13488,7 +21159,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "rtk_calibration",
       "title": "一键标定结果",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
@@ -13508,7 +21179,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "device_format",
       "title": "地面站存储格式化进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
@@ -13528,7 +21199,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "drone_format",
       "title": "飞行器数据格式化进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
@@ -13548,7 +21219,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "esim_activate",
       "title": "eSIM 激活进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
@@ -13565,10 +21236,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "esimoperatorswitch",
+      "method": "esim_operator_switch",
       "title": "eSIM 的运营商切换进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
@@ -13588,7 +21259,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "device_reboot",
       "title": "基站重启进度",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
@@ -13605,19 +21276,19 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "debugmodeopen",
+      "method": "debug_mode_open",
       "title": "调试模式开启",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/cmd.md",
       "fields": []
     },
     {
-      "method": "debugmodeclose",
+      "method": "debug_mode_close",
       "title": "调试模式关闭",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/cmd.md",
       "fields": []
@@ -13626,7 +21297,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "rtk_calibration",
       "title": "一键标定",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
@@ -13638,40 +21309,60 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "lowpowerswitch",
+      "method": "low_power_switch",
       "title": "低功耗开关",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
         {
           "key": "action",
           "name": "低功耗开关",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 打开"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "sdrworkmodeswitch",
+      "method": "sdr_workmode_switch",
       "title": "增强图传开关",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
         {
           "key": "link_workmode",
           "name": "图传模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 仅使用 SDR"
+            },
+            {
+              "value": "1",
+              "label": "1 — 4G 增强模式"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "simslotswitch",
+      "method": "sim_slot_switch",
       "title": "eSIM 和 SIM 切换",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
@@ -13683,20 +21374,40 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "device_type",
           "name": "目标设备类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "dock",
+              "label": "dock — 设置机场 Dongle"
+            },
+            {
+              "value": "drone",
+              "label": "drone — 设置飞行器 Dongle"
+            }
+          ]
         },
         {
           "key": "sim_slot",
           "name": "切换的目标卡槽",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "1",
+              "label": "1 — 实体 SIM 卡"
+            },
+            {
+              "value": "2",
+              "label": "2 — eSIM"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "esimoperatorswitch",
+      "method": "esim_operator_switch",
       "title": "eSIM 的运营商切换",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
@@ -13708,12 +21419,36 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "device_type",
           "name": "目标设备类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "dock",
+              "label": "dock — 设置机场 Dongle"
+            },
+            {
+              "value": "drone",
+              "label": "drone — 设置飞行器 Dongle"
+            }
+          ]
         },
         {
           "key": "esim_operator",
           "name": "切换的目标运营商",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "1",
+              "label": "1 — 移动"
+            },
+            {
+              "value": "2",
+              "label": "2 — 联通"
+            },
+            {
+              "value": "3",
+              "label": "3 — 电信"
+            }
+          ]
         }
       ]
     },
@@ -13721,7 +21456,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "esim_activate",
       "title": "eSIM 激活",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
@@ -13733,7 +21468,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "device_type",
           "name": "目标设备类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "dock",
+              "label": "dock — 设置机场 Dongle"
+            },
+            {
+              "value": "drone",
+              "label": "drone — 设置飞行器 Dongle"
+            }
+          ]
         }
       ]
     },
@@ -13741,7 +21486,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "device_reboot",
       "title": "基站重启",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/cmd.md",
       "fields": []
@@ -13750,23 +21495,41 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "device_format",
       "title": "地面站存储格式化",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/cmd.md",
       "fields": []
     },
     {
-      "method": "livestartpush",
+      "method": "live_start_push",
       "title": "外设直播开启",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
         {
           "key": "url_type",
           "name": "直播协议类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 声网 Agora"
+            },
+            {
+              "value": "1",
+              "label": "1 — RTMP"
+            },
+            {
+              "value": "3",
+              "label": "3 — GB28181"
+            },
+            {
+              "value": "4",
+              "label": "4 — WebRTC"
+            }
+          ]
         },
         {
           "key": "url",
@@ -13781,15 +21544,37 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "video_quality",
           "name": "直播质量",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 自适应"
+            },
+            {
+              "value": "1",
+              "label": "1 — 流畅"
+            },
+            {
+              "value": "2",
+              "label": "2 — 标清"
+            },
+            {
+              "value": "3",
+              "label": "3 — 高清"
+            },
+            {
+              "value": "4",
+              "label": "4 — 超清"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "livecamerachange",
+      "method": "live_camera_change",
       "title": "外设直播相机切换",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
@@ -13801,30 +21586,58 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_position",
           "name": "相机位置",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 舱内"
+            },
+            {
+              "value": "1",
+              "label": "1 — 舱外"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "livelenschange",
+      "method": "live_lens_change",
       "title": "外设直播镜头切换",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
         {
           "key": "video_type",
           "name": "直播视频流镜头类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "ir",
+              "label": "ir — 红外"
+            },
+            {
+              "value": "normal",
+              "label": "normal — 默认"
+            },
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "livesetquality",
+      "method": "live_set_quality",
       "title": "外设直播画质设置",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
@@ -13836,15 +21649,37 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "video_quality",
           "name": "直播质量",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 自适应"
+            },
+            {
+              "value": "1",
+              "label": "1 — 流畅"
+            },
+            {
+              "value": "2",
+              "label": "2 — 标清"
+            },
+            {
+              "value": "3",
+              "label": "3 — 高清"
+            },
+            {
+              "value": "4",
+              "label": "4 — 超清"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "livestoppush",
+      "method": "live_stop_push",
       "title": "外设直播停止",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
@@ -13859,7 +21694,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "camera_aim",
       "title": "外设云台控制—瞄准（双击 AIM）",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
@@ -13871,30 +21706,58 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "ir",
+              "label": "ir — 红外"
+            },
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "locked",
           "name": "机头和云台的相对关系是否锁定",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 仅云台转，机身不转"
+            },
+            {
+              "value": "true",
+              "label": "true — 锁定机头，云台和机身一起转"
+            }
+          ]
         },
         {
           "key": "x",
           "name": "目标坐标 x",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "y",
           "name": "目标坐标 y",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         }
       ]
     },
     {
-      "method": "cameralookat",
+      "method": "camera_look_at",
       "title": "外设云台控制—看向指定点（Look At）",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
@@ -13906,30 +21769,46 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "locked",
           "name": "机头和云台的相对关系是否锁定",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 仅云台转，机身不转"
+            },
+            {
+              "value": "true",
+              "label": "true — 锁定机头，云台和机身一起转"
+            }
+          ]
         },
         {
           "key": "latitude",
           "name": "目标点纬度",
-          "type": "double"
+          "type": "double",
+          "min": -90,
+          "max": 90
         },
         {
           "key": "longitude",
           "name": "目标点经度",
-          "type": "double"
+          "type": "double",
+          "min": -180,
+          "max": 180
         },
         {
           "key": "height",
           "name": "目标点高度",
-          "type": "float"
+          "type": "float",
+          "min": 2,
+          "max": 10000
         }
       ]
     },
     {
-      "method": "cameraframezoom",
+      "method": "camera_frame_zoom",
       "title": "外设云台控制—框选变焦",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
@@ -13941,40 +21820,72 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "ir",
+              "label": "ir — 红外"
+            },
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "locked",
           "name": "机头和云台的相对关系是否锁定",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 仅云台转，机身不转"
+            },
+            {
+              "value": "1",
+              "label": "1 — 锁定机头，云台和机身一起转"
+            }
+          ]
         },
         {
           "key": "x",
           "name": "目标框左上角点坐标 x",
-          "type": "float"
+          "type": "float",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "y",
           "name": "目标框左上角点坐标 y",
-          "type": "float"
+          "type": "float",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "width",
           "name": "目标框宽度",
-          "type": "float"
+          "type": "float",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "height",
           "name": "目标框高度",
-          "type": "float"
+          "type": "float",
+          "min": 0,
+          "max": 1
         }
       ]
     },
     {
-      "method": "cameramodeswitch",
+      "method": "camera_mode_switch",
       "title": "外设拍照 / 录像模式切换",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
@@ -13986,15 +21897,33 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_mode",
           "name": "相机模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 拍照"
+            },
+            {
+              "value": "1",
+              "label": "1 — 录像"
+            },
+            {
+              "value": "2",
+              "label": "2 — 智能低光"
+            },
+            {
+              "value": "3",
+              "label": "3 — 全景拍照"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "cameraphototake",
+      "method": "camera_photo_take",
       "title": "外设拍照",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
@@ -14006,10 +21935,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "cameraphotostop",
+      "method": "camera_photo_stop",
       "title": "外设停止拍照",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
@@ -14021,10 +21950,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "cameraphototake_progress",
+      "method": "camera_photo_take_progress",
       "title": "外设拍照进度上报",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
@@ -14041,10 +21970,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "camerarecordingstart",
+      "method": "camera_recording_start",
       "title": "外设开始录像",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
@@ -14056,10 +21985,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "camerarecordingstop",
+      "method": "camera_recording_stop",
       "title": "外设停止录像",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
@@ -14071,10 +22000,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "camerascreensplit",
+      "method": "camera_screen_split",
       "title": "外设画面分屏",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
@@ -14086,15 +22015,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "enable",
           "name": "是否使能分屏",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "camerascreendrag",
+      "method": "camera_screen_drag",
       "title": "外设画面拖动",
       "module": "cmd",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/cmd.md",
       "fields": [
@@ -14106,7 +22045,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "locked",
           "name": "机头和云台的相对关系是否锁定",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 仅云台转，机身不转"
+            },
+            {
+              "value": "true",
+              "label": "true — 锁定机头，云台和机身一起转"
+            }
+          ]
         },
         {
           "key": "pitch_speed",
@@ -14124,19 +22073,31 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "config",
       "title": "获取配置",
       "module": "config",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "ground-station/o4/config.md",
       "fields": [
         {
           "key": "config_type",
           "name": "配置类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "json",
+              "label": "json — json 格式"
+            }
+          ]
         },
         {
           "key": "config_scope",
           "name": "配置范围",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "product",
+              "label": "product — 产品维度"
+            }
+          ]
         }
       ]
     },
@@ -14191,22 +22152,40 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "flytopoint_progress",
+      "method": "fly_to_point_progress",
       "title": "flyto 执行结果事件通知",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
         {
-          "key": "flytoid",
+          "key": "fly_to_id",
           "name": "飞向目标点 ID",
           "type": "text"
         },
         {
           "key": "status",
           "name": "状态",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wayline_cancel",
+              "label": "wayline_cancel — 取消飞向目标点"
+            },
+            {
+              "value": "wayline_failed",
+              "label": "wayline_failed — 执行失败"
+            },
+            {
+              "value": "wayline_ok",
+              "label": "wayline_ok — 执行成功，已飞向目标点"
+            },
+            {
+              "value": "wayline_progress",
+              "label": "wayline_progress — 执行中"
+            }
+          ]
         },
         {
           "key": "result",
@@ -14214,7 +22193,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "int"
         },
         {
-          "key": "waypointindex",
+          "key": "way_point_index",
           "name": "当前执行到第几个航点",
           "type": "int"
         },
@@ -14229,17 +22208,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "float"
         },
         {
-          "key": "plannedpathpoints",
+          "key": "planned_path_points",
           "name": "规划的轨迹点列表",
           "type": "array"
         }
       ]
     },
     {
-      "method": "joystickinvalidnotify",
+      "method": "joystick_invalid_notify",
       "title": "DRC-飞行控制无效原因通知",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -14251,10 +22230,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "obstacleavoidancenotify",
+      "method": "obstacle_avoidance_notify",
       "title": "避障记录上报事件通知",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -14274,24 +22253,38 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "array"
         },
         {
-          "key": "isfinalreport",
+          "key": "is_final_report",
           "name": "是否最后一条避障记录",
           "type": "boolean"
         }
       ]
     },
     {
-      "method": "poistatusnotify",
+      "method": "poi_status_notify",
       "title": "飞行控制—POI 环绕状态信息通知",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
         {
           "key": "status",
           "name": "状态",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "failed",
+              "label": "failed — 执行失败"
+            },
+            {
+              "value": "in_progress",
+              "label": "in_progress — 执行中"
+            },
+            {
+              "value": "ok",
+              "label": "ok — 执行成功"
+            }
+          ]
         },
         {
           "key": "reason",
@@ -14309,24 +22302,50 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "float"
         },
         {
-          "key": "maxcirclespeed",
+          "key": "max_circle_speed",
           "name": "最大环绕速度",
           "type": "float"
         }
       ]
     },
     {
-      "method": "takeofftopoint_progress",
+      "method": "takeoff_to_point_progress",
       "title": "一键起飞结果事件通知",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
         {
           "key": "status",
           "name": "任务状态",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "task_finish",
+              "label": "task_finish — 一键起飞任务完成"
+            },
+            {
+              "value": "task_ready",
+              "label": "task_ready — 准备起飞"
+            },
+            {
+              "value": "wayline_cancel",
+              "label": "wayline_cancel — 取消飞向目标点"
+            },
+            {
+              "value": "wayline_failed",
+              "label": "wayline_failed — 执行失败"
+            },
+            {
+              "value": "wayline_ok",
+              "label": "wayline_ok — 执行成功，已飞向目标点"
+            },
+            {
+              "value": "wayline_progress",
+              "label": "wayline_progress — 执行中"
+            }
+          ]
         },
         {
           "key": "result",
@@ -14344,7 +22363,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "waypointindex",
+          "key": "way_point_index",
           "name": "当前执行到第几个航点",
           "type": "int"
         },
@@ -14359,17 +22378,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "float"
         },
         {
-          "key": "plannedpathpoints",
+          "key": "planned_path_points",
           "name": "规划的轨迹点列表",
           "type": "array"
         }
       ]
     },
     {
-      "method": "cameraphototake_progress",
+      "method": "camera_photo_take_progress",
       "title": "上报拍照进度",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -14386,10 +22405,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "speakeraudioplaystartprogress",
+      "method": "speaker_audio_play_start_progress",
       "title": "喊话器-音频播放进度通知",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -14406,10 +22425,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "speakerttsplaystartprogress",
+      "method": "speaker_tts_play_start_progress",
       "title": "喊话器-tts播放进度通知",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -14426,10 +22445,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcmodeenter",
+      "method": "drc_mode_enter",
       "title": "进入指令飞行控制模式",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -14441,41 +22460,47 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "osd_frequency",
           "name": "OSD 频率",
-          "type": "int"
+          "type": "int",
+          "min": 1,
+          "max": 30
         },
         {
           "key": "hsi_frequency",
           "name": "HSI 频率",
-          "type": "int"
+          "type": "int",
+          "min": 1,
+          "max": 30
         }
       ]
     },
     {
-      "method": "flightauthoritygrab",
+      "method": "flight_authority_grab",
       "title": "飞行控制权抢夺",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": []
     },
     {
-      "method": "flytopoint",
+      "method": "fly_to_point",
       "title": "flyto 飞向目标点",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
         {
-          "key": "flytoid",
+          "key": "fly_to_id",
           "name": "飞向目标点 ID",
           "type": "text"
         },
         {
           "key": "max_speed",
           "name": "flyto 的飞行过程中能达到的最大速度",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 15
         },
         {
           "key": "points",
@@ -14485,26 +22510,28 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "flytopoint_stop",
+      "method": "fly_to_point_stop",
       "title": "结束 flyto 飞向目标点任务",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": []
     },
     {
-      "method": "flytopoint_update",
+      "method": "fly_to_point_update",
       "title": "更新 flyto 目标点",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
         {
           "key": "max_speed",
           "name": "指令飞行过程中能达到的最大速度",
-          "type": "int"
+          "type": "int",
+          "min": 1,
+          "max": 15
         },
         {
           "key": "points",
@@ -14514,10 +22541,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "payloadauthoritygrab",
+      "method": "payload_authority_grab",
       "title": "负载控制权抢夺",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -14529,10 +22556,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "poicirclespeed_set",
+      "method": "poi_circle_speed_set",
       "title": "飞行控制—POI 环绕速度设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -14544,96 +22571,158 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "poimodeenter",
+      "method": "poi_mode_enter",
       "title": "飞行控制—进入 POI 环绕模式",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
         {
           "key": "latitude",
           "name": "目标点纬度",
-          "type": "double"
+          "type": "double",
+          "min": -90,
+          "max": 90
         },
         {
           "key": "longitude",
           "name": "目标点经度",
-          "type": "double"
+          "type": "double",
+          "min": -180,
+          "max": 180
         },
         {
           "key": "height",
           "name": "目标点高度",
-          "type": "float"
+          "type": "float",
+          "min": 2,
+          "max": 10000
         }
       ]
     },
     {
-      "method": "poimodeexit",
+      "method": "poi_mode_exit",
       "title": "飞行控制—退出 POI 环绕模式",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": []
     },
     {
-      "method": "takeofftopoint",
+      "method": "takeoff_to_point",
       "title": "一键起飞",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
         {
           "key": "target_latitude",
           "name": "目标点纬度",
-          "type": "double"
+          "type": "double",
+          "min": -90,
+          "max": 90
         },
         {
           "key": "target_longitude",
           "name": "目标点经度",
-          "type": "double"
+          "type": "double",
+          "min": -180,
+          "max": 180
         },
         {
           "key": "target_height",
           "name": "目标点高度",
-          "type": "float"
+          "type": "float",
+          "min": 2,
+          "max": 1500
         },
         {
-          "key": "securitytakeoffheight",
+          "key": "security_takeoff_height",
           "name": "安全起飞高度",
-          "type": "float"
+          "type": "float",
+          "min": 20,
+          "max": 1500
         },
         {
           "key": "rth_mode",
           "name": "【必填】返航模式设置值",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 智能高度"
+            },
+            {
+              "value": "1",
+              "label": "1 — 设定高度"
+            }
+          ]
         },
         {
           "key": "rth_altitude",
           "name": "返航高度",
-          "type": "int"
+          "type": "int",
+          "min": 2,
+          "max": 1500
         },
         {
-          "key": "rclostaction",
+          "key": "rc_lost_action",
           "name": "遥控器失控动作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 悬停"
+            },
+            {
+              "value": "1",
+              "label": "1 — 着陆(降落)"
+            },
+            {
+              "value": "2",
+              "label": "2 — 返航"
+            }
+          ]
         },
         {
-          "key": "commandermodelost_action",
+          "key": "commander_mode_lost_action",
           "name": "【必填】指点飞行失控动作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 继续执行指点飞行任务"
+            },
+            {
+              "value": "1",
+              "label": "1 — 退出指点飞行任务，执行普通失控行为"
+            }
+          ]
         },
         {
-          "key": "commanderflightmode",
+          "key": "commander_flight_mode",
           "name": "【必填】指点飞行模式设置值",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 智能高度飞行"
+            },
+            {
+              "value": "1",
+              "label": "1 — 设定高度飞行"
+            }
+          ]
         },
         {
-          "key": "commanderflightheight",
+          "key": "commander_flight_height",
           "name": "【必填】指点飞行高度",
-          "type": "float"
+          "type": "float",
+          "min": 2,
+          "max": 3000
         },
         {
           "key": "flight_id",
@@ -14643,7 +22732,9 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "max_speed",
           "name": "一键起飞的飞行过程中能达到的最大速度",
-          "type": "int"
+          "type": "int",
+          "min": 1,
+          "max": 15
         },
         {
           "key": "simulate_mission",
@@ -14651,27 +22742,47 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "struct"
         },
         {
-          "key": "flightsafetyadvance_check",
+          "key": "flight_safety_advance_check",
           "name": "飞行安全预检查",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         },
         {
-          "key": "exitwaylinewhenrclost",
+          "key": "exit_wayline_when_rc_lost",
           "name": "航线失控动作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 继续执行航线任务"
+            },
+            {
+              "value": "1",
+              "label": "1 — 退出航线任务，执行遥控器失控动作"
+            }
+          ]
         },
         {
-          "key": "multidevicetask",
+          "key": "multi_device_task",
           "name": "多机组网信息（单站漫游）",
           "type": "struct"
         }
       ]
     },
     {
-      "method": "querymethoddata",
+      "method": "query_method_data",
       "title": "fly_to 任务信息查询（多机场景）",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -14688,10 +22799,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "videostorageset",
+      "method": "video_storage_set",
       "title": "负载控制—视频存储设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -14701,7 +22812,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "videostoragesettings",
+          "key": "video_storage_settings",
           "name": "视频存储设置集合",
           "type": "array"
         }
@@ -14711,7 +22822,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "camera_aim",
       "title": "负载控制—双击成为 AIM",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -14723,30 +22834,58 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "ir",
+              "label": "ir — 红外"
+            },
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "locked",
           "name": "机头和云台的相对关系是否锁定",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 仅云台转，机身不转"
+            },
+            {
+              "value": "true",
+              "label": "true — 锁定机头，云台和机身一起转"
+            }
+          ]
         },
         {
           "key": "x",
           "name": "目标坐标 x",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "y",
           "name": "目标坐标 y",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         }
       ]
     },
     {
-      "method": "cameraexposuremode_set",
+      "method": "camera_exposure_mode_set",
       "title": "负载控制—相机曝光模式设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -14758,20 +22897,48 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "exposure_mode",
           "name": "曝光模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "1",
+              "label": "1 — 自动"
+            },
+            {
+              "value": "2",
+              "label": "2 — 快门优先曝光"
+            },
+            {
+              "value": "3",
+              "label": "3 — 光圈优先曝光"
+            },
+            {
+              "value": "4",
+              "label": "4 — 手动曝光"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "cameraexposureset",
+      "method": "camera_exposure_set",
       "title": "负载控制—相机曝光值调节",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -14783,20 +22950,160 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "exposure_value",
           "name": "曝光值",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "1",
+              "label": "1 — -5.0EV"
+            },
+            {
+              "value": "2",
+              "label": "2 — -4.7EV"
+            },
+            {
+              "value": "3",
+              "label": "3 — -4.3EV"
+            },
+            {
+              "value": "4",
+              "label": "4 — -4.0EV"
+            },
+            {
+              "value": "5",
+              "label": "5 — -3.7EV"
+            },
+            {
+              "value": "6",
+              "label": "6 — -3.3EV"
+            },
+            {
+              "value": "7",
+              "label": "7 — -3.0EV"
+            },
+            {
+              "value": "8",
+              "label": "8 — -2.7EV"
+            },
+            {
+              "value": "9",
+              "label": "9 — -2.3EV"
+            },
+            {
+              "value": "10",
+              "label": "10 — -2.0EV"
+            },
+            {
+              "value": "11",
+              "label": "11 — -1.7EV"
+            },
+            {
+              "value": "12",
+              "label": "12 — -1.3EV"
+            },
+            {
+              "value": "13",
+              "label": "13 — -1.0EV"
+            },
+            {
+              "value": "14",
+              "label": "14 — -0.7EV"
+            },
+            {
+              "value": "15",
+              "label": "15 — -0.3EV"
+            },
+            {
+              "value": "16",
+              "label": "16 — 0EV"
+            },
+            {
+              "value": "17",
+              "label": "17 — 0.3EV"
+            },
+            {
+              "value": "18",
+              "label": "18 — 0.7EV"
+            },
+            {
+              "value": "19",
+              "label": "19 — 1.0EV"
+            },
+            {
+              "value": "20",
+              "label": "20 — 1.3EV"
+            },
+            {
+              "value": "21",
+              "label": "21 — 1.7EV"
+            },
+            {
+              "value": "22",
+              "label": "22 — 2.0EV"
+            },
+            {
+              "value": "23",
+              "label": "23 — 2.3EV"
+            },
+            {
+              "value": "24",
+              "label": "24 — 2.7EV"
+            },
+            {
+              "value": "25",
+              "label": "25 — 3.0EV"
+            },
+            {
+              "value": "26",
+              "label": "26 — 3.3EV"
+            },
+            {
+              "value": "27",
+              "label": "27 — 3.7EV"
+            },
+            {
+              "value": "28",
+              "label": "28 — 4.0EV"
+            },
+            {
+              "value": "29",
+              "label": "29 — 4.3EV"
+            },
+            {
+              "value": "30",
+              "label": "30 — 4.7EV"
+            },
+            {
+              "value": "31",
+              "label": "31 — 5.0EV"
+            },
+            {
+              "value": "255",
+              "label": "255 — FIXED"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "camerafocallength_set",
+      "method": "camera_focal_length_set",
       "title": "负载控制—变焦",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -14808,20 +23115,36 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "ir",
+              "label": "ir — 红外"
+            },
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "zoom_factor",
           "name": "变焦倍数",
-          "type": "double"
+          "type": "double",
+          "min": 2,
+          "max": 200
         }
       ]
     },
     {
-      "method": "camerafocusmode_set",
+      "method": "camera_focus_mode_set",
       "title": "负载控制—相机对焦模式设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -14833,20 +23156,44 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "focus_mode",
           "name": "对焦模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — MF"
+            },
+            {
+              "value": "1",
+              "label": "1 — AFS"
+            },
+            {
+              "value": "2",
+              "label": "2 — AFC"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "camerafocusvalue_set",
+      "method": "camera_focus_value_set",
       "title": "负载控制—相机对焦值设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -14858,7 +23205,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "focus_value",
@@ -14868,10 +23225,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "cameraframezoom",
+      "method": "camera_frame_zoom",
       "title": "负载控制-框选变焦",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -14883,40 +23240,72 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "ir",
+              "label": "ir — 红外"
+            },
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "locked",
           "name": "机头和云台的相对关系是否锁定",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 仅云台转，机身不转"
+            },
+            {
+              "value": "1",
+              "label": "1 — 锁定机头，云台和机身一起转"
+            }
+          ]
         },
         {
           "key": "x",
           "name": "目标框左上角点坐标x",
-          "type": "float"
+          "type": "float",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "y",
           "name": "目标框左上角点坐标y",
-          "type": "float"
+          "type": "float",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "width",
           "name": "目标框宽度",
-          "type": "float"
+          "type": "float",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "height",
           "name": "目标框高度",
-          "type": "float"
+          "type": "float",
+          "min": 0,
+          "max": 1
         }
       ]
     },
     {
-      "method": "cameralookat",
+      "method": "camera_look_at",
       "title": "负载控制—Look At",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -14928,30 +23317,46 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "locked",
           "name": "机头和云台的相对关系是否锁定",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 仅云台转，机身不转"
+            },
+            {
+              "value": "true",
+              "label": "true — 锁定机头，云台和机身一起转"
+            }
+          ]
         },
         {
           "key": "latitude",
           "name": "目标点纬度",
-          "type": "double"
+          "type": "double",
+          "min": -90,
+          "max": 90
         },
         {
           "key": "longitude",
           "name": "目标点经度",
-          "type": "double"
+          "type": "double",
+          "min": -180,
+          "max": 180
         },
         {
           "key": "height",
           "name": "目标点高度",
-          "type": "float"
+          "type": "float",
+          "min": 2,
+          "max": 10000
         }
       ]
     },
     {
-      "method": "cameramodeswitch",
+      "method": "camera_mode_switch",
       "title": "负载控制—切换相机模式",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -14963,15 +23368,33 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_mode",
           "name": "相机模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 拍照"
+            },
+            {
+              "value": "1",
+              "label": "1 — 录像"
+            },
+            {
+              "value": "2",
+              "label": "2 — 智能低光"
+            },
+            {
+              "value": "3",
+              "label": "3 — 全景拍照"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "cameraphotostop",
+      "method": "camera_photo_stop",
       "title": "负载控制—停止拍照",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -14983,10 +23406,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "cameraphototake",
+      "method": "camera_photo_take",
       "title": "负载控制—开始拍照",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -14998,10 +23421,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "camerapointfocus_action",
+      "method": "camera_point_focus_action",
       "title": "负载控制—点对焦",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -15013,25 +23436,39 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "x",
           "name": "对焦点坐标 x",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "y",
           "name": "对焦点坐标 y",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         }
       ]
     },
     {
-      "method": "camerarecordingstart",
+      "method": "camera_recording_start",
       "title": "负载控制—开始录像",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -15043,10 +23480,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "camerarecordingstop",
+      "method": "camera_recording_stop",
       "title": "负载控制—停止录像",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -15058,10 +23495,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "camerascreendrag",
+      "method": "camera_screen_drag",
       "title": "负载控制—画面拖动控制",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -15073,7 +23510,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "locked",
           "name": "机头和云台的相对关系是否锁定",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 仅云台转，机身不转"
+            },
+            {
+              "value": "true",
+              "label": "true — 锁定机头，云台和机身一起转"
+            }
+          ]
         },
         {
           "key": "pitch_speed",
@@ -15088,10 +23535,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "camerascreensplit",
+      "method": "camera_screen_split",
       "title": "负载控制—分屏",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -15103,7 +23550,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "enable",
           "name": "是否使能分屏",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         }
       ]
     },
@@ -15111,7 +23568,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "gimbal_reset",
       "title": "负载控制—重置云台",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -15123,15 +23580,33 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "reset_mode",
           "name": "重置模式类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 回中"
+            },
+            {
+              "value": "1",
+              "label": "1 — 向下"
+            },
+            {
+              "value": "2",
+              "label": "2 — 偏航回中"
+            },
+            {
+              "value": "3",
+              "label": "3 — 俯仰向下"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "photostorageset",
+      "method": "photo_storage_set",
       "title": "负载控制—照片存储设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -15141,17 +23616,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "photostoragesettings",
+          "key": "photo_storage_settings",
           "name": "照片存储设置集合",
           "type": "array"
         }
       ]
     },
     {
-      "method": "irmeteringarea_set",
+      "method": "ir_metering_area_set",
       "title": "负载控制—红外测温区域设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -15163,30 +23638,38 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "x",
           "name": "测温区域左上角点坐标 x",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "y",
           "name": "测温区域左上角点坐标 y",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "width",
           "name": "测温区域宽度",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "height",
           "name": "测温区域高度",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         }
       ]
     },
     {
-      "method": "irmeteringmode_set",
+      "method": "ir_metering_mode_set",
       "title": "负载控制—红外测温模式设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -15198,15 +23681,29 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "mode",
           "name": "测温模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭测温"
+            },
+            {
+              "value": "1",
+              "label": "1 — 点测温"
+            },
+            {
+              "value": "2",
+              "label": "2 — 区域测温"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "irmeteringpoint_set",
+      "method": "ir_metering_point_set",
       "title": "负载控制—红外测温点设置",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
@@ -15218,27 +23715,32 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "x",
           "name": "测温点坐标 x",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "y",
           "name": "测温点坐标 y",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         }
       ]
     },
     {
-      "method": "speakeraudioplay_start",
+      "method": "speaker_audio_play_start",
       "title": "喊话器-开始播放音频",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
         {
           "key": "psdk_index",
           "name": "psdk 负载设备索引",
-          "type": "int"
+          "type": "int",
+          "min": 0
         },
         {
           "key": "file",
@@ -15248,57 +23750,74 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "speakerplaymode_set",
+      "method": "speaker_play_mode_set",
       "title": "喊话器-设置播放模式",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
         {
           "key": "psdk_index",
           "name": "psdk 负载设备索引",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 3
         },
         {
           "key": "play_mode",
           "name": "喊话器播放模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 单次播放"
+            },
+            {
+              "value": "1",
+              "label": "1 — 循环播放(单曲)"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "speakerplaystop",
+      "method": "speaker_play_stop",
       "title": "喊话器-停止播放",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
         {
           "key": "psdk_index",
           "name": "psdk 负载设备索引",
-          "type": "int"
+          "type": "int",
+          "min": 0
         }
       ]
     },
     {
-      "method": "speakerplayvolume_set",
+      "method": "speaker_play_volume_set",
       "title": "喊话器-设置音量",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
         {
           "key": "psdk_index",
           "name": "psdk 负载设备索引",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 3
         },
         {
           "key": "play_volume",
           "name": "喊话器音量",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 100
         }
       ]
     },
@@ -15306,29 +23825,31 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "speaker_replay",
       "title": "喊话器-重新播放",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
         {
           "key": "psdk_index",
           "name": "psdk 负载设备索引",
-          "type": "int"
+          "type": "int",
+          "min": 0
         }
       ]
     },
     {
-      "method": "speakerttsplay_start",
+      "method": "speaker_tts_play_start",
       "title": "喊话器-开始播放TTS文本",
       "module": "drc",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/drc.md",
       "fields": [
         {
           "key": "psdk_index",
           "name": "psdk 负载设备索引",
-          "type": "int"
+          "type": "int",
+          "min": 0
         },
         {
           "key": "tts",
@@ -15341,7 +23862,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "ota_progress",
       "title": "固件升级进度",
       "module": "firmware",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "ground-station/o4/firmware.md",
       "fields": [
@@ -15361,7 +23882,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "ota_create",
       "title": "固件升级",
       "module": "firmware",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/firmware.md",
       "fields": [
@@ -15373,25 +23894,35 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "unlocklicenselist",
+      "method": "unlock_license_list",
       "title": "获取设备的解禁证书列表",
       "module": "flysafe",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/flysafe.md",
       "fields": [
         {
-          "key": "devicemodeldomain",
+          "key": "device_model_domain",
           "name": "指定证书拉取位置",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 飞行器"
+            },
+            {
+              "value": "3",
+              "label": "3 — 机场"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "unlocklicenseswitch",
+      "method": "unlock_license_switch",
       "title": "启用/禁用设备的单个解禁证书",
       "module": "flysafe",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/flysafe.md",
       "fields": [
@@ -15403,15 +23934,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "enable",
           "name": "是否启用",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 未启用"
+            },
+            {
+              "value": "true",
+              "label": "true — 已启用"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "unlocklicenseupdate",
+      "method": "unlock_license_update",
       "title": "更新设备的解禁证书",
       "module": "flysafe",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/flysafe.md",
       "fields": [
@@ -15426,7 +23967,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "hms",
       "title": "健康告警",
       "module": "hms",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "ground-station/o4/hms.md",
       "fields": [
@@ -15441,7 +23982,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "fileupload_progress",
       "title": "文件上传进度通知",
       "module": "log",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "ground-station/o4/log.md",
       "fields": [
@@ -15461,7 +24002,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "fileupload_list",
       "title": "获取设备可上传的文件列表",
       "module": "log",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/log.md",
       "fields": [
@@ -15476,7 +24017,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "fileupload_start",
       "title": "发起日志文件上传",
       "module": "log",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/log.md",
       "fields": [
@@ -15501,7 +24042,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "filestoredir",
+          "key": "file_store_dir",
           "name": "日志文件存储目录 / 前缀",
           "type": "text"
         },
@@ -15513,7 +24054,21 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "provider",
           "name": "云厂商枚举值",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "ali",
+              "label": "ali — 阿里云"
+            },
+            {
+              "value": "aws",
+              "label": "aws — 亚马逊云"
+            },
+            {
+              "value": "minio",
+              "label": "minio — minio"
+            }
+          ]
         },
         {
           "key": "params",
@@ -15526,14 +24081,20 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "fileupload_update",
       "title": "上传状态更新",
       "module": "log",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/log.md",
       "fields": [
         {
           "key": "status",
           "name": "上传状态",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "cancel",
+              "label": "cancel — 取消"
+            }
+          ]
         },
         {
           "key": "module_list",
@@ -15543,10 +24104,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "airportorganizationbind",
+      "method": "airport_organization_bind",
       "title": "设备绑定到组织",
       "module": "organization",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "ground-station/o4/organization.md",
       "fields": [
@@ -15558,15 +24119,15 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "airportorganizationget",
+      "method": "airport_organization_get",
       "title": "查询设备绑定对应的组织信息",
       "module": "organization",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "ground-station/o4/organization.md",
       "fields": [
         {
-          "key": "devicebindingcode",
+          "key": "device_binding_code",
           "name": "设备绑定码",
           "type": "text"
         },
@@ -15578,10 +24139,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "airportbindstatus",
+      "method": "airport_bind_status",
       "title": "获取设备绑定信息",
       "module": "organization",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "ground-station/o4/organization.md",
       "fields": [
@@ -15593,10 +24154,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcpsdkfloatingwindowtext",
+      "method": "drc_psdk_floating_window_text",
       "title": "PSDK—浮窗推送",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -15606,17 +24167,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "int"
         },
         {
-          "key": "floatingwindowtext",
+          "key": "floating_window_text",
           "name": "浮窗内容",
           "type": "text"
         }
       ]
     },
     {
-      "method": "drcspeakerplay_progress",
+      "method": "drc_speaker_play_progress",
       "title": "喊话器—音频播放进度",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -15628,12 +24189,32 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "result",
           "name": "结果",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 成功"
+            }
+          ]
         },
         {
           "key": "status",
           "name": "状态",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "failed",
+              "label": "failed — 失败"
+            },
+            {
+              "value": "in_progress",
+              "label": "in_progress — 进度中"
+            },
+            {
+              "value": "success",
+              "label": "success — 成功"
+            }
+          ]
         },
         {
           "key": "progress",
@@ -15648,10 +24229,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcpsdkstate_info",
+      "method": "drc_psdk_state_info",
       "title": "PSDK—状态上报",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -15663,12 +24244,32 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "psdk_type",
           "name": "psdk类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "4",
+              "label": "4 — 三方"
+            },
+            {
+              "value": "5",
+              "label": "5 — 大疆自研"
+            }
+          ]
         },
         {
           "key": "psdk_name",
           "name": "名称",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "Searchlight",
+              "label": "Searchlight — 探照灯"
+            },
+            {
+              "value": "Speaker",
+              "label": "Speaker — 喊话器"
+            }
+          ]
         },
         {
           "key": "psdk_sn",
@@ -15681,7 +24282,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "psdklibversion",
+          "key": "psdk_lib_version",
           "name": "lib版本",
           "type": "text"
         },
@@ -15703,10 +24304,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcpsdkui_resource",
+      "method": "drc_psdk_ui_resource",
       "title": "PSDK—UI资源包上传",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -15718,7 +24319,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "psdk_ready",
           "name": "是否准备就绪",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 未就绪"
+            },
+            {
+              "value": "1",
+              "label": "1 — 就绪"
+            }
+          ]
         },
         {
           "key": "object_key",
@@ -15728,35 +24339,129 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcdronestate_push",
+      "method": "drc_drone_state_push",
       "title": "飞行器状态信息上报",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
         {
           "key": "stealth_state",
           "name": "隐蔽模式状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         },
         {
-          "key": "nightlightsstate",
+          "key": "night_lights_state",
           "name": "夜航灯状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         },
         {
           "key": "mode_code",
           "name": "飞行器状态",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 待机"
+            },
+            {
+              "value": "1",
+              "label": "1 — 起飞准备"
+            },
+            {
+              "value": "2",
+              "label": "2 — 起飞准备完毕"
+            },
+            {
+              "value": "3",
+              "label": "3 — 手动飞行"
+            },
+            {
+              "value": "4",
+              "label": "4 — 自动起飞"
+            },
+            {
+              "value": "5",
+              "label": "5 — 航线飞行"
+            },
+            {
+              "value": "6",
+              "label": "6 — 全景拍照"
+            },
+            {
+              "value": "7",
+              "label": "7 — 智能跟随"
+            },
+            {
+              "value": "8",
+              "label": "8 — ADS-B 躲避"
+            },
+            {
+              "value": "9",
+              "label": "9 — 自动返航"
+            },
+            {
+              "value": "10",
+              "label": "10 — 自动降落"
+            },
+            {
+              "value": "11",
+              "label": "11 — 强制降落"
+            },
+            {
+              "value": "12",
+              "label": "12 — 三桨叶降落"
+            },
+            {
+              "value": "13",
+              "label": "13 — 升级中"
+            },
+            {
+              "value": "14",
+              "label": "14 — 未连接"
+            },
+            {
+              "value": "15",
+              "label": "15 — APAS"
+            },
+            {
+              "value": "16",
+              "label": "16 — 虚拟摇杆状态"
+            },
+            {
+              "value": "17",
+              "label": "17 — 指令飞行"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccamerastate_push",
+      "method": "drc_camera_state_push",
       "title": "相机状态上报",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -15778,10 +24483,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drccameraosdinfopush",
+      "method": "drc_camera_osd_info_push",
       "title": "摄像头osd 推送",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -15818,45 +24523,65 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcaiinfo_push",
+      "method": "drc_ai_info_push",
       "title": "AI状态上报",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
         {
           "key": "identify_on",
           "name": "识别开关",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         },
         {
-          "key": "spotlightzoomon",
+          "key": "spotlight_zoom_on",
           "name": "跟随开关",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         },
         {
-          "key": "aispotlightzoom",
+          "key": "ai_spotlight_zoom",
           "name": "AI跟随状态",
           "type": "struct"
         },
         {
-          "key": "aimodellist",
+          "key": "ai_model_list",
           "name": "模型列表",
           "type": "array"
         },
         {
-          "key": "selectedaimodel",
+          "key": "selected_ai_model",
           "name": "当前选中模型",
           "type": "struct"
         }
       ]
     },
     {
-      "method": "hsiinfopush",
+      "method": "hsi_info_push",
       "title": "DRC-避障信息上报",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -15873,82 +24598,242 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "up_enable",
           "name": "上视避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "up_work",
           "name": "上视避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "down_enable",
           "name": "下视避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "down_work",
           "name": "下视避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "left_enable",
           "name": "左视避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "left_work",
           "name": "左视避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "right_enable",
           "name": "右视避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "right_work",
           "name": "右视避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "front_enable",
           "name": "前视避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "front_work",
           "name": "前视避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "back_enable",
           "name": "后视避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "back_work",
           "name": "后视避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "vertical_enable",
           "name": "垂直避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "vertical_work",
           "name": "垂直避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "horizontal_enable",
           "name": "水平避障开关状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "horizontal_work",
           "name": "水平避障工作状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         },
         {
           "key": "around_distances",
@@ -15958,30 +24843,30 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "delayinfopush\\",
-      "title": "DRC-图传链路延时信息上报\\",
+      "method": "delay_info_push",
+      "title": "DRC-图传链路延时信息上报",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up\\",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
         {
-          "key": "sdrcmddelay",
+          "key": "sdr_cmd_delay",
           "name": "图传协议命令链路延时",
           "type": "int"
         },
         {
-          "key": "liveviewdelaylist",
+          "key": "liveview_delay_list",
           "name": "图传视频码流延时",
           "type": "array"
         }
       ]
     },
     {
-      "method": "osdinfopush\\",
-      "title": "DRC-高频 osd 信息上报\\",
+      "method": "osd_info_push",
+      "title": "DRC-高频 osd 信息上报",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/up\\",
+      "topic": "thing/product/{gateway_sn}/drc/up",
       "direction": "up",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16038,10 +24923,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drone_control\\",
-      "title": "DRC-飞行控制（已废弃）\\",
+      "method": "drone_control",
+      "title": "DRC-飞行控制（已废弃）",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16053,39 +24938,47 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "x",
           "name": "前进后退方向的速度",
-          "type": "double"
+          "type": "double",
+          "min": -17,
+          "max": 17
         },
         {
           "key": "y",
           "name": "左右方向的速度",
-          "type": "double"
+          "type": "double",
+          "min": -17,
+          "max": 17
         },
         {
           "key": "h",
           "name": "上下方向的速度",
-          "type": "double"
+          "type": "double",
+          "min": -4,
+          "max": 5
         },
         {
           "key": "w",
           "name": "机身角速度",
-          "type": "double"
+          "type": "double",
+          "min": -90,
+          "max": 90
         }
       ]
     },
     {
-      "method": "droneemergencystop\\",
-      "title": "DRC-飞行器急停\\",
+      "method": "drone_emergency_stop",
+      "title": "DRC-飞行器急停",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": []
     },
     {
-      "method": "heart_beat\\",
-      "title": "DRC-心跳\\",
+      "method": "heart_beat",
+      "title": "DRC-心跳",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16102,58 +24995,66 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "stick_control\\",
-      "title": "DRC-杆量控制\\",
+      "method": "stick_control",
+      "title": "DRC-杆量控制",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
         {
           "key": "roll",
           "name": "横滚通道",
-          "type": "int"
+          "type": "int",
+          "min": 364,
+          "max": 1684
         },
         {
           "key": "pitch",
           "name": "俯仰通道",
-          "type": "int"
+          "type": "int",
+          "min": 364,
+          "max": 1684
         },
         {
           "key": "throttle",
           "name": "升降通道",
-          "type": "int"
+          "type": "int",
+          "min": 364,
+          "max": 1684
         },
         {
           "key": "yaw",
           "name": "偏航通道",
-          "type": "int"
+          "type": "int",
+          "min": 364,
+          "max": 1684
         }
       ]
     },
     {
-      "method": "drcemergencylanding\\",
-      "title": "紧急降落\\",
+      "method": "drc_emergency_landing",
+      "title": "紧急降落",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": []
     },
     {
-      "method": "drcforcelanding\\",
-      "title": "强制降落\\",
+      "method": "drc_force_landing",
+      "title": "强制降落",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": []
     },
     {
-      "method": "drcpsdkinputboxtext_set\\",
-      "title": "PSDK—发送文本框内容\\",
+      "method": "drc_psdk_input_box_text_set",
+      "title": "PSDK—发送文本框内容",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16170,10 +25071,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcpsdkwidgetvalueset\\",
-      "title": "PSDK—设置控件值\\",
+      "method": "drc_psdk_widget_value_set",
+      "title": "PSDK—设置控件值",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16195,10 +25096,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcinitialstate_subscribe\\",
-      "title": "DRC初始状态订阅\\",
+      "method": "drc_initial_state_subscribe",
+      "title": "DRC初始状态订阅",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16210,40 +25111,60 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcnightlightsstateset\\",
-      "title": "夜航灯设置\\",
+      "method": "drc_night_lights_state_set",
+      "title": "夜航灯设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
         {
-          "key": "nightlightsstate",
+          "key": "night_lights_state",
           "name": "状态",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcstealthstate_set\\",
-      "title": "飞行控制—隐蔽模式\\",
+      "method": "drc_stealth_state_set",
+      "title": "飞行控制—隐蔽模式",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
         {
           "key": "stealth_state",
           "name": "隐蔽模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcvideoresolution_set\\",
-      "title": "负载控制—视频分辨率设置\\",
+      "method": "drc_video_resolution_set",
+      "title": "负载控制—视频分辨率设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16255,15 +25176,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "video_resolution",
           "name": "视频分辨率",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 1920 _1080"
+            },
+            {
+              "value": "1",
+              "label": "1 — 3840_ 2160"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcvideostorage_set\\",
-      "title": "负载控制—视频存储设置\\",
+      "method": "drc_video_storage_set",
+      "title": "负载控制—视频存储设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16273,17 +25204,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "videostoragesettings",
+          "key": "video_storage_settings",
           "name": "视频存储",
           "type": "array"
         }
       ]
     },
     {
-      "method": "drccameraaim\\",
-      "title": "负载控制—双击成为 AIM\\",
+      "method": "drc_camera_aim",
+      "title": "负载控制—双击成为 AIM",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16295,30 +25226,58 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "ir",
+              "label": "ir — 红外"
+            },
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "locked",
           "name": "机头和云台的相对关系是否锁定",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 仅云台转，机身不转"
+            },
+            {
+              "value": "true",
+              "label": "true — 锁定机头，云台和机身一起转"
+            }
+          ]
         },
         {
           "key": "x",
           "name": "目标坐标 x",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "y",
           "name": "目标坐标 y",
-          "type": "double"
+          "type": "double",
+          "min": 0,
+          "max": 1
         }
       ]
     },
     {
-      "method": "drccameraaperturevalueset\\",
-      "title": "负载控制—相机光圈\\",
+      "method": "drc_camera_aperture_value_set",
+      "title": "负载控制—相机光圈",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16330,20 +25289,292 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "aperture_value",
           "name": "光圈值",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — F_AUTO"
+            },
+            {
+              "value": "50",
+              "label": "50 — F0_5"
+            },
+            {
+              "value": "70",
+              "label": "70 — F0_7"
+            },
+            {
+              "value": "80",
+              "label": "80 — F0_8"
+            },
+            {
+              "value": "90",
+              "label": "90 — F0_9"
+            },
+            {
+              "value": "95",
+              "label": "95 — F0_95"
+            },
+            {
+              "value": "100",
+              "label": "100 — F1_0"
+            },
+            {
+              "value": "110",
+              "label": "110 — F1_1"
+            },
+            {
+              "value": "120",
+              "label": "120 — F1_2"
+            },
+            {
+              "value": "140",
+              "label": "140 — F1_4"
+            },
+            {
+              "value": "160",
+              "label": "160 — F1_6"
+            },
+            {
+              "value": "170",
+              "label": "170 — F1_7"
+            },
+            {
+              "value": "180",
+              "label": "180 — F1_8"
+            },
+            {
+              "value": "200",
+              "label": "200 — F2"
+            },
+            {
+              "value": "220",
+              "label": "220 — F2_2"
+            },
+            {
+              "value": "240",
+              "label": "240 — F2_4"
+            },
+            {
+              "value": "250",
+              "label": "250 — F2_5"
+            },
+            {
+              "value": "280",
+              "label": "280 — F2_8"
+            },
+            {
+              "value": "320",
+              "label": "320 — F3_2"
+            },
+            {
+              "value": "330",
+              "label": "330 — F3_3"
+            },
+            {
+              "value": "340",
+              "label": "340 — F3_4"
+            },
+            {
+              "value": "350",
+              "label": "350 — F3_5"
+            },
+            {
+              "value": "400",
+              "label": "400 — F4"
+            },
+            {
+              "value": "440",
+              "label": "440 — F4_4"
+            },
+            {
+              "value": "450",
+              "label": "450 — F4_5"
+            },
+            {
+              "value": "480",
+              "label": "480 — F4_8"
+            },
+            {
+              "value": "500",
+              "label": "500 — F5"
+            },
+            {
+              "value": "560",
+              "label": "560 — F5_6"
+            },
+            {
+              "value": "630",
+              "label": "630 — F6_3"
+            },
+            {
+              "value": "670",
+              "label": "670 — F6_7"
+            },
+            {
+              "value": "680",
+              "label": "680 — F6_8"
+            },
+            {
+              "value": "710",
+              "label": "710 — F7_1"
+            },
+            {
+              "value": "800",
+              "label": "800 — F8"
+            },
+            {
+              "value": "900",
+              "label": "900 — F9"
+            },
+            {
+              "value": "950",
+              "label": "950 — F9_5"
+            },
+            {
+              "value": "960",
+              "label": "960 — F9_6"
+            },
+            {
+              "value": "1000",
+              "label": "1000 — F10"
+            },
+            {
+              "value": "1100",
+              "label": "1100 — F11"
+            },
+            {
+              "value": "1300",
+              "label": "1300 — F13"
+            },
+            {
+              "value": "1400",
+              "label": "1400 — F14"
+            },
+            {
+              "value": "1600",
+              "label": "1600 — F16"
+            },
+            {
+              "value": "1800",
+              "label": "1800 — F18"
+            },
+            {
+              "value": "1900",
+              "label": "1900 — F19"
+            },
+            {
+              "value": "2000",
+              "label": "2000 — F20"
+            },
+            {
+              "value": "2200",
+              "label": "2200 — F22"
+            },
+            {
+              "value": "2500",
+              "label": "2500 — F25"
+            },
+            {
+              "value": "2700",
+              "label": "2700 — F27"
+            },
+            {
+              "value": "2900",
+              "label": "2900 — F29"
+            },
+            {
+              "value": "3200",
+              "label": "3200 — F32"
+            },
+            {
+              "value": "3600",
+              "label": "3600 — F36"
+            },
+            {
+              "value": "3800",
+              "label": "3800 — F38"
+            },
+            {
+              "value": "4000",
+              "label": "4000 — F40"
+            },
+            {
+              "value": "4500",
+              "label": "4500 — F45"
+            },
+            {
+              "value": "5100",
+              "label": "5100 — F51"
+            },
+            {
+              "value": "5400",
+              "label": "5400 — F54"
+            },
+            {
+              "value": "5700",
+              "label": "5700 — F57"
+            },
+            {
+              "value": "6400",
+              "label": "6400 — F64"
+            },
+            {
+              "value": "7200",
+              "label": "7200 — F72"
+            },
+            {
+              "value": "7600",
+              "label": "7600 — F76"
+            },
+            {
+              "value": "8000",
+              "label": "8000 — F80"
+            },
+            {
+              "value": "9000",
+              "label": "9000 — F90"
+            },
+            {
+              "value": "10700",
+              "label": "10700 — F107"
+            },
+            {
+              "value": "12800",
+              "label": "12800 — F128"
+            },
+            {
+              "value": "18000",
+              "label": "18000 — F180"
+            },
+            {
+              "value": "25600",
+              "label": "25600 — F256"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameradenoiselevelset\\",
-      "title": "降噪等级设置\\",
+      "method": "drc_camera_denoise_level_set",
+      "title": "降噪等级设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16355,15 +25586,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "level",
           "name": "降噪等级",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "2",
+              "label": "2 — 增强降噪 15fps"
+            },
+            {
+              "value": "3",
+              "label": "3 — 超强降噪 5fps"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameradewarping_set\\",
-      "title": "负载控制—镜头去畸变\\",
+      "method": "drc_camera_dewarping_set",
+      "title": "负载控制—镜头去畸变",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16375,20 +25616,36 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            }
+          ]
         },
         {
           "key": "dewarping_state",
           "name": "是否使能去畸变",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameraexposuremodeset\\",
-      "title": "负载控制—相机曝光模式设置\\",
+      "method": "drc_camera_exposure_mode_set",
+      "title": "负载控制—相机曝光模式设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16400,20 +25657,48 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "exposure_mode",
           "name": "曝光模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "1",
+              "label": "1 — 自动"
+            },
+            {
+              "value": "2",
+              "label": "2 — 快门优先曝光"
+            },
+            {
+              "value": "3",
+              "label": "3 — 光圈优先曝光"
+            },
+            {
+              "value": "4",
+              "label": "4 — 手动曝光"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameraexposure_set\\",
-      "title": "负载控制—相机曝光值调节\\",
+      "method": "drc_camera_exposure_set",
+      "title": "负载控制—相机曝光值调节",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16425,20 +25710,160 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "exposure_value",
           "name": "曝光值",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "1",
+              "label": "1 — -5.0EV"
+            },
+            {
+              "value": "2",
+              "label": "2 — -4.7EV"
+            },
+            {
+              "value": "3",
+              "label": "3 — -4.3EV"
+            },
+            {
+              "value": "4",
+              "label": "4 — -4.0EV"
+            },
+            {
+              "value": "5",
+              "label": "5 — -3.7EV"
+            },
+            {
+              "value": "6",
+              "label": "6 — -3.3EV"
+            },
+            {
+              "value": "7",
+              "label": "7 — -3.0EV"
+            },
+            {
+              "value": "8",
+              "label": "8 — -2.7EV"
+            },
+            {
+              "value": "9",
+              "label": "9 — -2.3EV"
+            },
+            {
+              "value": "10",
+              "label": "10 — -2.0EV"
+            },
+            {
+              "value": "11",
+              "label": "11 — -1.7EV"
+            },
+            {
+              "value": "12",
+              "label": "12 — -1.3EV"
+            },
+            {
+              "value": "13",
+              "label": "13 — -1.0EV"
+            },
+            {
+              "value": "14",
+              "label": "14 — -0.7EV"
+            },
+            {
+              "value": "15",
+              "label": "15 — -0.3EV"
+            },
+            {
+              "value": "16",
+              "label": "16 — 0EV"
+            },
+            {
+              "value": "17",
+              "label": "17 — 0.3EV"
+            },
+            {
+              "value": "18",
+              "label": "18 — 0.7EV"
+            },
+            {
+              "value": "19",
+              "label": "19 — 1.0EV"
+            },
+            {
+              "value": "20",
+              "label": "20 — 1.3EV"
+            },
+            {
+              "value": "21",
+              "label": "21 — 1.7EV"
+            },
+            {
+              "value": "22",
+              "label": "22 — 2.0EV"
+            },
+            {
+              "value": "23",
+              "label": "23 — 2.3EV"
+            },
+            {
+              "value": "24",
+              "label": "24 — 2.7EV"
+            },
+            {
+              "value": "25",
+              "label": "25 — 3.0EV"
+            },
+            {
+              "value": "26",
+              "label": "26 — 3.3EV"
+            },
+            {
+              "value": "27",
+              "label": "27 — 3.7EV"
+            },
+            {
+              "value": "28",
+              "label": "28 — 4.0EV"
+            },
+            {
+              "value": "29",
+              "label": "29 — 4.3EV"
+            },
+            {
+              "value": "30",
+              "label": "30 — 4.7EV"
+            },
+            {
+              "value": "31",
+              "label": "31 — 5.0EV"
+            },
+            {
+              "value": "255",
+              "label": "255 — FIXED"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccamerafocallengthset\\",
-      "title": "负载控制—变焦\\",
+      "method": "drc_camera_focal_length_set",
+      "title": "负载控制—变焦",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16450,20 +25875,36 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "ir",
+              "label": "ir — 红外"
+            },
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "zoom_factor",
           "name": "变焦倍数",
-          "type": "double"
+          "type": "double",
+          "min": 2,
+          "max": 200
         }
       ]
     },
     {
-      "method": "drccamerafocusmodeset\\",
-      "title": "负载控制—相机对焦模式设置\\",
+      "method": "drc_camera_focus_mode_set",
+      "title": "负载控制—相机对焦模式设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16475,20 +25916,44 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "focus_mode",
           "name": "对焦模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — MF"
+            },
+            {
+              "value": "1",
+              "label": "1 — AFS"
+            },
+            {
+              "value": "2",
+              "label": "2 — AFC"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccamerafocusvalueset\\",
-      "title": "负载控制—相机对焦值设置\\",
+      "method": "drc_camera_focus_value_set",
+      "title": "负载控制—相机对焦值设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16500,7 +25965,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "focus_value",
@@ -16510,10 +25985,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drccameraframe_zoom\\",
-      "title": "负载控制—框选变焦\\",
+      "method": "drc_camera_frame_zoom",
+      "title": "负载控制—框选变焦",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16525,40 +26000,72 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "ir",
+              "label": "ir — 红外"
+            },
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "locked",
           "name": "机头和云台的相对关系是否锁定",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 仅云台转，机身不转"
+            },
+            {
+              "value": "1",
+              "label": "1 — 锁定机头，云台和机身一起转"
+            }
+          ]
         },
         {
           "key": "x",
           "name": "目标框左上角点坐标x",
-          "type": "float"
+          "type": "float",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "y",
           "name": "目标框左上角点坐标y",
-          "type": "float"
+          "type": "float",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "width",
           "name": "目标框宽度",
-          "type": "float"
+          "type": "float",
+          "min": 0,
+          "max": 1
         },
         {
           "key": "height",
           "name": "目标框高度",
-          "type": "float"
+          "type": "float",
+          "min": 0,
+          "max": 1
         }
       ]
     },
     {
-      "method": "drccameraiso_set\\",
-      "title": "负载控制—ISO设置\\",
+      "method": "drc_camera_iso_set",
+      "title": "负载控制—ISO设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16570,20 +26077,88 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "iso_value",
           "name": "ISO值",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — ISO_AUTO"
+            },
+            {
+              "value": "2",
+              "label": "2 — ISO_50"
+            },
+            {
+              "value": "3",
+              "label": "3 — ISO_100"
+            },
+            {
+              "value": "4",
+              "label": "4 — ISO_200"
+            },
+            {
+              "value": "5",
+              "label": "5 — ISO_400"
+            },
+            {
+              "value": "6",
+              "label": "6 — ISO_800"
+            },
+            {
+              "value": "7",
+              "label": "7 — ISO_1600"
+            },
+            {
+              "value": "8",
+              "label": "8 — ISO_3200"
+            },
+            {
+              "value": "9",
+              "label": "9 — ISO_6400"
+            },
+            {
+              "value": "10",
+              "label": "10 — ISO_12800"
+            },
+            {
+              "value": "11",
+              "label": "11 — ISO_25600"
+            },
+            {
+              "value": "12",
+              "label": "12 — ISO_51200"
+            },
+            {
+              "value": "13",
+              "label": "13 — ISO_102400"
+            },
+            {
+              "value": "255",
+              "label": "255 — ISO_FIXED"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameralook_at\\",
-      "title": "负载控制—Look At\\",
+      "method": "drc_camera_look_at",
+      "title": "负载控制—Look At",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16595,30 +26170,46 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "locked",
           "name": "机头和云台的相对关系是否锁定",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 仅云台转，机身不转"
+            },
+            {
+              "value": "true",
+              "label": "true — 锁定机头，云台和机身一起转"
+            }
+          ]
         },
         {
           "key": "latitude",
           "name": "目标点纬度(角度值)",
-          "type": "double"
+          "type": "double",
+          "min": -90,
+          "max": 90
         },
         {
           "key": "longitude",
           "name": "目标点经度(角度值)",
-          "type": "double"
+          "type": "double",
+          "min": -180,
+          "max": 180
         },
         {
           "key": "height",
           "name": "目标点高度",
-          "type": "float"
+          "type": "float",
+          "min": 2,
+          "max": 10000
         }
       ]
     },
     {
-      "method": "drccameramechanicalshutterset\\",
-      "title": "负载控制—机械快门\\",
+      "method": "drc_camera_mechanical_shutter_set",
+      "title": "负载控制—机械快门",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16630,20 +26221,36 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            }
+          ]
         },
         {
-          "key": "mechanicalshutterstate",
+          "key": "mechanical_shutter_state",
           "name": "是否使能机械快门",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameramode_switch\\",
-      "title": "负载控制—切换相机模式\\",
+      "method": "drc_camera_mode_switch",
+      "title": "负载控制—切换相机模式",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16655,15 +26262,37 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_mode",
           "name": "模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 拍照"
+            },
+            {
+              "value": "1",
+              "label": "1 — 录像"
+            },
+            {
+              "value": "2",
+              "label": "2 — 智能低光"
+            },
+            {
+              "value": "3",
+              "label": "3 — 全景拍照"
+            },
+            {
+              "value": "4",
+              "label": "4 — 定时拍"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameranightmodeset\\",
-      "title": "夜景模式设置\\",
+      "method": "drc_camera_night_mode_set",
+      "title": "夜景模式设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16675,15 +26304,29 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "mode",
           "name": "夜景模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            },
+            {
+              "value": "2",
+              "label": "2 — 自动"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameranightvisionenable\\",
-      "title": "黑白夜视使能\\",
+      "method": "drc_camera_night_vision_enable",
+      "title": "黑白夜视使能",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16695,15 +26338,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "enable",
           "name": "使能状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameraphotoformatset\\",
-      "title": "红外照片格式设置\\",
+      "method": "drc_camera_photo_format_set",
+      "title": "红外照片格式设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16715,15 +26368,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "photo_format",
           "name": "照片格式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "7",
+              "label": "7 — RJPEG"
+            },
+            {
+              "value": "16",
+              "label": "16 — DLT664"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccameraphoto_stop\\",
-      "title": "负载控制—停止拍照\\",
+      "method": "drc_camera_photo_stop",
+      "title": "负载控制—停止拍照",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16735,10 +26398,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drccameraphoto_take\\",
-      "title": "负载控制—开始拍照\\",
+      "method": "drc_camera_photo_take",
+      "title": "负载控制—开始拍照",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16750,10 +26413,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drccamerapointfocusaction\\",
-      "title": "负载控制—点对焦\\",
+      "method": "drc_camera_point_focus_action",
+      "title": "负载控制—点对焦",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16765,25 +26428,37 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "x",
           "name": "对焦点坐标 x",
-          "type": "double"
+          "type": "double",
+          "max": 1
         },
         {
           "key": "y",
           "name": "对焦点坐标 y",
-          "type": "double"
+          "type": "double",
+          "max": 1
         }
       ]
     },
     {
-      "method": "drccamerarecording_start\\",
-      "title": "负载控制—开始录像\\",
+      "method": "drc_camera_recording_start",
+      "title": "负载控制—开始录像",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16795,10 +26470,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drccamerarecording_stop\\",
-      "title": "负载控制—停止录像\\",
+      "method": "drc_camera_recording_stop",
+      "title": "负载控制—停止录像",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16810,10 +26485,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drccamerascreen_drag\\",
-      "title": "负载控制—画面拖动控制\\",
+      "method": "drc_camera_screen_drag",
+      "title": "负载控制—画面拖动控制",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16825,7 +26500,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "locked",
           "name": "机头和云台的相对关系是否锁定",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 仅云台转，机身不转"
+            },
+            {
+              "value": "true",
+              "label": "true — 锁定机头，云台和机身一起转"
+            }
+          ]
         },
         {
           "key": "pitch_speed",
@@ -16840,10 +26525,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drccamerascreen_split\\",
-      "title": "负载控制—分屏\\",
+      "method": "drc_camera_screen_split",
+      "title": "负载控制—分屏",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16855,15 +26540,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "enable",
           "name": "是否使能分屏",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭 / 否"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启 / 是"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drccamerashutter_set\\",
-      "title": "负载控制—相机快门\\",
+      "method": "drc_camera_shutter_set",
+      "title": "负载控制—相机快门",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16875,20 +26570,276 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "camera_type",
           "name": "相机类型",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "wide",
+              "label": "wide — 广角"
+            },
+            {
+              "value": "zoom",
+              "label": "zoom — 变焦"
+            }
+          ]
         },
         {
           "key": "shutter_value",
           "name": "快门设置",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 1/8000 s"
+            },
+            {
+              "value": "1",
+              "label": "1 — 1/6400 s"
+            },
+            {
+              "value": "2",
+              "label": "2 — 1/6000 s"
+            },
+            {
+              "value": "3",
+              "label": "3 — 1/5000 s"
+            },
+            {
+              "value": "4",
+              "label": "4 — 1/4000 s"
+            },
+            {
+              "value": "5",
+              "label": "5 — 1/3200 s"
+            },
+            {
+              "value": "6",
+              "label": "6 — 1/3000 s"
+            },
+            {
+              "value": "7",
+              "label": "7 — 1/2500 s"
+            },
+            {
+              "value": "8",
+              "label": "8 — 1/2000 s"
+            },
+            {
+              "value": "9",
+              "label": "9 — 1/1600 s"
+            },
+            {
+              "value": "10",
+              "label": "10 — 1/1500 s"
+            },
+            {
+              "value": "11",
+              "label": "11 — 1/1250 s"
+            },
+            {
+              "value": "12",
+              "label": "12 — 1/1000 s"
+            },
+            {
+              "value": "13",
+              "label": "13 — 1/800 s"
+            },
+            {
+              "value": "14",
+              "label": "14 — 1/725 s"
+            },
+            {
+              "value": "15",
+              "label": "15 — 1/640 s"
+            },
+            {
+              "value": "16",
+              "label": "16 — 1/500 s"
+            },
+            {
+              "value": "17",
+              "label": "17 — 1/400 s"
+            },
+            {
+              "value": "18",
+              "label": "18 — 1/350 s"
+            },
+            {
+              "value": "19",
+              "label": "19 — 1/320 s"
+            },
+            {
+              "value": "20",
+              "label": "20 — 1/250 s"
+            },
+            {
+              "value": "21",
+              "label": "21 — 1/240 s"
+            },
+            {
+              "value": "22",
+              "label": "22 — 1/200 s"
+            },
+            {
+              "value": "23",
+              "label": "23 — 1/180 s"
+            },
+            {
+              "value": "24",
+              "label": "24 — 1/160 s"
+            },
+            {
+              "value": "25",
+              "label": "25 — 1/125 s"
+            },
+            {
+              "value": "26",
+              "label": "26 — 1/120 s"
+            },
+            {
+              "value": "27",
+              "label": "27 — 1/100 s"
+            },
+            {
+              "value": "28",
+              "label": "28 — 1/90 s"
+            },
+            {
+              "value": "29",
+              "label": "29 — 1/80 s"
+            },
+            {
+              "value": "30",
+              "label": "30 — 1/60 s"
+            },
+            {
+              "value": "31",
+              "label": "31 — 1/50 s"
+            },
+            {
+              "value": "32",
+              "label": "32 — 1/40 s"
+            },
+            {
+              "value": "33",
+              "label": "33 — 1/30 s"
+            },
+            {
+              "value": "34",
+              "label": "34 — 1/25 s"
+            },
+            {
+              "value": "35",
+              "label": "35 — 1/20 s"
+            },
+            {
+              "value": "36",
+              "label": "36 — 1/15 s"
+            },
+            {
+              "value": "37",
+              "label": "37 — 1/12.5 s"
+            },
+            {
+              "value": "38",
+              "label": "38 — 1/10 s"
+            },
+            {
+              "value": "39",
+              "label": "39 — 1/8 s"
+            },
+            {
+              "value": "40",
+              "label": "40 — 1/6.25 s"
+            },
+            {
+              "value": "41",
+              "label": "41 — 1/5 s"
+            },
+            {
+              "value": "42",
+              "label": "42 — 1/4 s"
+            },
+            {
+              "value": "43",
+              "label": "43 — 1/3 s"
+            },
+            {
+              "value": "44",
+              "label": "44 — 1/2.5 s"
+            },
+            {
+              "value": "45",
+              "label": "45 — 1/2 s"
+            },
+            {
+              "value": "46",
+              "label": "46 — 1/1.67 s"
+            },
+            {
+              "value": "47",
+              "label": "47 — 1/1.25 s"
+            },
+            {
+              "value": "48",
+              "label": "48 — 1.0 s"
+            },
+            {
+              "value": "49",
+              "label": "49 — 1.3 s"
+            },
+            {
+              "value": "50",
+              "label": "50 — 1.6 s"
+            },
+            {
+              "value": "51",
+              "label": "51 — 2.0 s"
+            },
+            {
+              "value": "52",
+              "label": "52 — 2.5 s"
+            },
+            {
+              "value": "53",
+              "label": "53 — 3.0 s"
+            },
+            {
+              "value": "54",
+              "label": "54 — 3.2 s"
+            },
+            {
+              "value": "55",
+              "label": "55 — 4.0 s"
+            },
+            {
+              "value": "56",
+              "label": "56 — 5.0 s"
+            },
+            {
+              "value": "57",
+              "label": "57 — 6.0 s"
+            },
+            {
+              "value": "58",
+              "label": "58 — 7.0 s"
+            },
+            {
+              "value": "59",
+              "label": "59 — 8.0 s"
+            },
+            {
+              "value": "60",
+              "label": "60 — Auto"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcgimbalreset\\",
-      "title": "负载控制—重置云台\\",
+      "method": "drc_gimbal_reset",
+      "title": "负载控制—重置云台",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16900,15 +26851,33 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "reset_mode",
           "name": "重置模式类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 回中"
+            },
+            {
+              "value": "1",
+              "label": "1 — 向下"
+            },
+            {
+              "value": "2",
+              "label": "2 — 偏航回中"
+            },
+            {
+              "value": "3",
+              "label": "3 — 俯仰向下"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcintervalphoto_set\\",
-      "title": "负载控制—设置定时拍\\",
+      "method": "drc_interval_photo_set",
+      "title": "负载控制—设置定时拍",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16920,15 +26889,61 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "interval",
           "name": "定时拍照间隔",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "1",
+              "label": "1 — 1s"
+            },
+            {
+              "value": "2",
+              "label": "2 — 2s"
+            },
+            {
+              "value": "3",
+              "label": "3 — 3s"
+            },
+            {
+              "value": "5",
+              "label": "5 — 5s"
+            },
+            {
+              "value": "7",
+              "label": "7 — 7s"
+            },
+            {
+              "value": "10",
+              "label": "10 — 10s"
+            },
+            {
+              "value": "15",
+              "label": "15 — 15s"
+            },
+            {
+              "value": "20",
+              "label": "20 — 20s"
+            },
+            {
+              "value": "30",
+              "label": "30 — 30s"
+            },
+            {
+              "value": "60",
+              "label": "60 — 60s"
+            },
+            {
+              "value": "0.7",
+              "label": "0.7 — 0.7s"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcphotostorage_set\\",
-      "title": "负载控制—照片存储设置\\",
+      "method": "drc_photo_storage_set",
+      "title": "负载控制—照片存储设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16938,17 +26953,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "photostoragesettings",
+          "key": "photo_storage_settings",
           "name": "照片存储设置",
           "type": "array"
         }
       ]
     },
     {
-      "method": "drcinfraredfilllightenable\\",
-      "title": "近红外补光使能\\",
+      "method": "drc_infrared_fill_light_enable",
+      "title": "近红外补光使能",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16960,15 +26975,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "enable",
           "name": "使能状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "false",
+              "label": "false — 关闭"
+            },
+            {
+              "value": "true",
+              "label": "true — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcirmeteringareaset\\",
-      "title": "负载控制—红外测温区域设置\\",
+      "method": "drc_ir_metering_area_set",
+      "title": "负载控制—红外测温区域设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -16980,30 +27005,34 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "x",
           "name": "测温区域左上角点坐标 x",
-          "type": "double"
+          "type": "double",
+          "max": 1
         },
         {
           "key": "y",
           "name": "测温区域左上角点坐标 y",
-          "type": "double"
+          "type": "double",
+          "max": 1
         },
         {
           "key": "width",
           "name": "测温区域宽度",
-          "type": "double"
+          "type": "double",
+          "max": 1
         },
         {
           "key": "height",
           "name": "测温区域高度",
-          "type": "double"
+          "type": "double",
+          "max": 1
         }
       ]
     },
     {
-      "method": "drcirmeteringmodeset\\",
-      "title": "负载控制—红外测温模式设置\\",
+      "method": "drc_ir_metering_mode_set",
+      "title": "负载控制—红外测温模式设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -17015,15 +27044,29 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "mode",
           "name": "测温模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭测温"
+            },
+            {
+              "value": "1",
+              "label": "1 — 点测温"
+            },
+            {
+              "value": "2",
+              "label": "2 — 区域测温"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcirmeteringpointset\\",
-      "title": "负载控制—红外测温点设置\\",
+      "method": "drc_ir_metering_point_set",
+      "title": "负载控制—红外测温点设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -17035,20 +27078,22 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "x",
           "name": "测温点坐标 x",
-          "type": "double"
+          "type": "double",
+          "max": 1
         },
         {
           "key": "y",
           "name": "测温点坐标 y",
-          "type": "double"
+          "type": "double",
+          "max": 1
         }
       ]
     },
     {
-      "method": "drclightbrightness_set\\",
-      "title": "探照灯—亮度设置\\",
+      "method": "drc_light_brightness_set",
+      "title": "探照灯—亮度设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -17060,7 +27105,13 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "group",
           "name": "类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 主探照灯"
+            }
+          ]
         },
         {
           "key": "brightness",
@@ -17070,10 +27121,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drclightcalibration\\",
-      "title": "探照灯—云台校准\\",
+      "method": "drc_light_calibration",
+      "title": "探照灯—云台校准",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -17085,10 +27136,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drclightfinetuningset\\",
-      "title": "探照灯—左右角度微调\\",
+      "method": "drc_light_fine_tuning_set",
+      "title": "探照灯—左右角度微调",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -17100,7 +27151,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "position",
           "name": "灯",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 左灯"
+            },
+            {
+              "value": "1",
+              "label": "1 — 右灯"
+            }
+          ]
         },
         {
           "key": "value",
@@ -17110,15 +27171,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "saved",
           "name": "是否保存",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 否"
+            },
+            {
+              "value": "1",
+              "label": "1 — 是"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drclightmode_set\\",
-      "title": "探照灯—模式设置\\",
+      "method": "drc_light_mode_set",
+      "title": "探照灯—模式设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -17130,20 +27201,48 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "group",
           "name": "类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 主探照灯"
+            }
+          ]
         },
         {
           "key": "mode",
           "name": "模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 常亮"
+            },
+            {
+              "value": "2",
+              "label": "2 — 爆闪"
+            },
+            {
+              "value": "3",
+              "label": "3 — 快速爆闪"
+            },
+            {
+              "value": "4",
+              "label": "4 — 交替爆闪"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drclinkagezoom_set\\",
-      "title": "负载控制—红外联动变焦\\",
+      "method": "drc_linkage_zoom_set",
+      "title": "负载控制—红外联动变焦",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -17155,15 +27254,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "state",
           "name": "联动变焦状态",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcaiidentifyfilterset\\",
-      "title": "设置AI识别目标过滤列表\\",
+      "method": "drc_ai_identify_filter_set",
+      "title": "设置AI识别目标过滤列表",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -17175,64 +27284,94 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcaiidentifyscoremode_set\\",
-      "title": "设置AI识别置信度模式\\",
+      "method": "drc_ai_identify_score_mode_set",
+      "title": "设置AI识别置信度模式",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
         {
           "key": "score_mode",
           "name": "AI识别置信度模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 无效值"
+            },
+            {
+              "value": "1",
+              "label": "1 — 计数模式"
+            },
+            {
+              "value": "2",
+              "label": "2 — 搜救模式"
+            },
+            {
+              "value": "3",
+              "label": "3 — 用户自定义模式"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcaiidentifyscorereset\\",
-      "title": "重置AI识别置信度\\",
+      "method": "drc_ai_identify_score_reset",
+      "title": "重置AI识别置信度",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": []
     },
     {
-      "method": "drcaiidentifyscoreset\\",
-      "title": "设置AI识别置信度\\",
+      "method": "drc_ai_identify_score_set",
+      "title": "设置AI识别置信度",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
         {
           "key": "score",
           "name": "AI识别置信度分数",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 100
         }
       ]
     },
     {
-      "method": "drcaiidentify_set\\",
-      "title": "AI识别开关设置\\",
+      "method": "drc_ai_identify_set",
+      "title": "AI识别开关设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
         {
           "key": "on",
           "name": "AI识别开关",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcaimodel_select\\",
-      "title": "AI模型选择\\",
+      "method": "drc_ai_model_select",
+      "title": "AI模型选择",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -17244,73 +27383,91 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcaispotlightzoomconfirm\\",
-      "title": "AI框选目标跟随确认\\",
+      "method": "drc_ai_spotlight_zoom_confirm",
+      "title": "AI框选目标跟随确认",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": []
     },
     {
-      "method": "drcaispotlightzoomselect\\",
-      "title": "AI框选目标跟随\\",
+      "method": "drc_ai_spotlight_zoom_select",
+      "title": "AI框选目标跟随",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
         {
           "key": "center_x",
           "name": "框的中心点x坐标",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 10000
         },
         {
           "key": "center_y",
           "name": "框的中心点y坐标",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 10000
         },
         {
           "key": "height",
           "name": "框的高度",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 10000
         },
         {
           "key": "width",
           "name": "框的宽度",
-          "type": "int"
+          "type": "int",
+          "min": 0,
+          "max": 10000
         }
       ]
     },
     {
-      "method": "drcaispotlightzoomset\\",
-      "title": "AI跟随开关设置\\",
+      "method": "drc_ai_spotlight_zoom_set",
+      "title": "AI跟随开关设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
         {
           "key": "on",
           "name": "AI跟随开关",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcaispotlightzoomstop\\",
-      "title": "停止目标跟随\\",
+      "method": "drc_ai_spotlight_zoom_stop",
+      "title": "停止目标跟随",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": []
     },
     {
-      "method": "drcaispotlightzoomtrack\\",
-      "title": "AI识别目标跟随\\",
+      "method": "drc_ai_spotlight_zoom_track",
+      "title": "AI识别目标跟随",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -17322,10 +27479,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcspeakerplaymodeset\\",
-      "title": "喊话器—模式设置\\",
+      "method": "drc_speaker_play_mode_set",
+      "title": "喊话器—模式设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -17337,15 +27494,25 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "play_mode",
           "name": "喊话器播放模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 单次播放"
+            },
+            {
+              "value": "1",
+              "label": "1 — 循环播放(单曲)"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "drcspeakerplay_stop\\",
-      "title": "喊话器—停止播放\\",
+      "method": "drc_speaker_play_stop",
+      "title": "喊话器—停止播放",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -17357,10 +27524,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcspeakerplayvolumeset\\",
-      "title": "喊话器—设置音量\\",
+      "method": "drc_speaker_play_volume_set",
+      "title": "喊话器—设置音量",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -17372,15 +27539,17 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "play_volume",
           "name": "喊话器音量",
-          "type": "int"
+          "type": "int",
+          "min": 1,
+          "max": 100
         }
       ]
     },
     {
-      "method": "drcspeakerreplay\\",
-      "title": "喊话器—重新播放\\",
+      "method": "drc_speaker_replay",
+      "title": "喊话器—重新播放",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -17392,10 +27561,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcspeakerttsplaystart\\",
-      "title": "喊话器—播放TTS文本\\",
+      "method": "drc_speaker_tts_play_start",
+      "title": "喊话器—播放TTS文本",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -17412,10 +27581,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "drcspeakertts_set\\",
-      "title": "喊话器—TTS喊话设置\\",
+      "method": "drc_speaker_tts_set",
+      "title": "喊话器—TTS喊话设置",
       "module": "remote-control",
-      "topic": "thing/product/ {gatewaysn}_/drc/down\\",
+      "topic": "thing/product/{gateway_sn}/drc/down",
       "direction": "down",
       "docPath": "ground-station/o4/remote-control.md",
       "fields": [
@@ -17432,12 +27601,32 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "type",
           "name": "类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 男声"
+            },
+            {
+              "value": "1",
+              "label": "1 — 女声"
+            }
+          ]
         },
         {
           "key": "language",
           "name": "语言",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 中文"
+            },
+            {
+              "value": "1",
+              "label": "1 — 英文"
+            }
+          ]
         },
         {
           "key": "speed",
@@ -17450,7 +27639,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_progress",
       "title": "上报航线任务进度",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "ground-station/o4/wayline.md",
       "fields": [
@@ -17462,7 +27651,45 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "status",
           "name": "任务状态",
-          "type": "enum_string"
+          "type": "enum_string",
+          "enumOptions": [
+            {
+              "value": "canceled",
+              "label": "canceled — 取消或终止"
+            },
+            {
+              "value": "failed",
+              "label": "failed — 失败"
+            },
+            {
+              "value": "in_progress",
+              "label": "in_progress — 执行中"
+            },
+            {
+              "value": "ok",
+              "label": "ok — 执行成功"
+            },
+            {
+              "value": "partially_done",
+              "label": "partially_done — 部分完成"
+            },
+            {
+              "value": "paused",
+              "label": "paused — 暂停"
+            },
+            {
+              "value": "rejected",
+              "label": "rejected — 拒绝"
+            },
+            {
+              "value": "sent",
+              "label": "sent — 已下发"
+            },
+            {
+              "value": "timeout",
+              "label": "timeout — 超时"
+            }
+          ]
         },
         {
           "key": "progress",
@@ -17475,7 +27702,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_ready",
       "title": "任务就绪通知",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "ground-station/o4/wayline.md",
       "fields": [
@@ -17487,10 +27714,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "deviceexithoming_notify",
+      "method": "device_exit_homing_notify",
       "title": "设备返航退出状态通知",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "ground-station/o4/wayline.md",
       "fields": [
@@ -17502,32 +27729,98 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "action",
           "name": "退出返航通知消息类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 退出”返航退出状态“"
+            },
+            {
+              "value": "1",
+              "label": "1 — 进入”返航退出状态“"
+            }
+          ]
         },
         {
           "key": "reason",
           "name": "退出返航原因",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 操纵杆油门添加"
+            },
+            {
+              "value": "1",
+              "label": "1 — 操纵杆间距添加"
+            },
+            {
+              "value": "2",
+              "label": "2 — 行为树初始化失败"
+            },
+            {
+              "value": "3",
+              "label": "3 — 被障碍物包围"
+            },
+            {
+              "value": "4",
+              "label": "4 — 触发限飞限制"
+            },
+            {
+              "value": "5",
+              "label": "5 — 障碍物距离太近"
+            },
+            {
+              "value": "6",
+              "label": "6 — 无 GPS 信号"
+            },
+            {
+              "value": "7",
+              "label": "7 — GPS 和 VIO 位置输出标志为 false"
+            },
+            {
+              "value": "8",
+              "label": "8 — GPS 和 VIO 融合位置误差太大"
+            },
+            {
+              "value": "9",
+              "label": "9 — 短距离回溯"
+            },
+            {
+              "value": "10",
+              "label": "10 — 近距离触发返航"
+            }
+          ]
         }
       ]
     },
     {
-      "method": "returnhomeinfo",
+      "method": "return_home_info",
       "title": "返航信息",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/events",
+      "topic": "thing/product/{gateway_sn}/events",
       "direction": "up",
       "docPath": "ground-station/o4/wayline.md",
       "fields": [
         {
-          "key": "plannedpathpoints",
+          "key": "planned_path_points",
           "name": "规划的轨迹点列表",
           "type": "array"
         },
         {
-          "key": "lastpointtype",
+          "key": "last_point_type",
           "name": "返航路径最后一个点的类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 轨迹最后一个点在返航点的上空"
+            },
+            {
+              "value": "1",
+              "label": "1 — 轨迹最后一个点不在返航点上空"
+            }
+          ]
         },
         {
           "key": "flight_id",
@@ -17535,12 +27828,12 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "homedocksn",
+          "key": "home_dock_sn",
           "name": "home点机场sn",
           "type": "text"
         },
         {
-          "key": "multidockhome_info",
+          "key": "multi_dock_home_info",
           "name": "蛙跳任务机场返航信息",
           "type": "array"
         }
@@ -17550,7 +27843,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_prepare",
       "title": "下发任务",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/wayline.md",
       "fields": [
@@ -17567,7 +27860,21 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "task_type",
           "name": "任务类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 立即任务"
+            },
+            {
+              "value": "1",
+              "label": "1 — 定时任务"
+            },
+            {
+              "value": "2",
+              "label": "2 — 条件任务"
+            }
+          ]
         },
         {
           "key": "file",
@@ -17592,27 +27899,73 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
         {
           "key": "rth_altitude",
           "name": "返航高度",
-          "type": "int"
+          "type": "int",
+          "min": 20,
+          "max": 1500
         },
         {
           "key": "rth_mode",
           "name": "返航高度模式",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 智能高度"
+            },
+            {
+              "value": "1",
+              "label": "1 — 设定高度"
+            }
+          ]
         },
         {
-          "key": "outofcontrol_action",
+          "key": "out_of_control_action",
           "name": "遥控器失控动作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 返航"
+            },
+            {
+              "value": "1",
+              "label": "1 — 悬停"
+            },
+            {
+              "value": "2",
+              "label": "2 — 降落"
+            }
+          ]
         },
         {
-          "key": "exitwaylinewhenrclost",
+          "key": "exit_wayline_when_rc_lost",
           "name": "航线失控动作",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 继续执行航线任务"
+            },
+            {
+              "value": "1",
+              "label": "1 — 退出航线任务，执行遥控器失控动作"
+            }
+          ]
         },
         {
-          "key": "waylineprecisiontype",
+          "key": "wayline_precision_type",
           "name": "航线精度类型",
-          "type": "enum_int"
+          "type": "enum_int",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — GPS 任务"
+            },
+            {
+              "value": "1",
+              "label": "1 — 高精度 RTK 任务"
+            }
+          ]
         },
         {
           "key": "simulate_mission",
@@ -17620,9 +27973,19 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "struct"
         },
         {
-          "key": "flightsafetyadvance_check",
+          "key": "flight_safety_advance_check",
           "name": "飞行安全预检查",
-          "type": "bool"
+          "type": "bool",
+          "enumOptions": [
+            {
+              "value": "0",
+              "label": "0 — 关闭"
+            },
+            {
+              "value": "1",
+              "label": "1 — 开启"
+            }
+          ]
         }
       ]
     },
@@ -17630,7 +27993,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_execute",
       "title": "执行任务",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/wayline.md",
       "fields": [
@@ -17640,7 +28003,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
           "type": "text"
         },
         {
-          "key": "multidevicetask",
+          "key": "multi_device_task",
           "name": "多机组网信息",
           "type": "struct"
         }
@@ -17650,7 +28013,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_pause",
       "title": "航线暂停",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/wayline.md",
       "fields": []
@@ -17659,7 +28022,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_recovery",
       "title": "航线恢复",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/wayline.md",
       "fields": []
@@ -17668,16 +28031,16 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "return_home",
       "title": "一键返航",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/wayline.md",
       "fields": []
     },
     {
-      "method": "returnhomecancel",
+      "method": "return_home_cancel",
       "title": "取消返航",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/wayline.md",
       "fields": []
@@ -17686,7 +28049,7 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       "method": "flighttask_undo",
       "title": "取消任务",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/services",
+      "topic": "thing/product/{gateway_sn}/services",
       "direction": "down",
       "docPath": "ground-station/o4/wayline.md",
       "fields": [
@@ -17698,10 +28061,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "flighttaskresourceget",
+      "method": "flighttask_resource_get",
       "title": "获取任务资源",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "ground-station/o4/wayline.md",
       "fields": [
@@ -17713,10 +28076,10 @@ export const PROTOCOL_CATALOG: Record<CatalogTarget, readonly ProtocolMethodEntr
       ]
     },
     {
-      "method": "takeofftopointprogressget",
+      "method": "takeoff_to_point_progress_get",
       "title": "互查任务进度",
       "module": "wayline",
-      "topic": "thing/product/ {gatewaysn}_/requests",
+      "topic": "thing/product/{gateway_sn}/requests",
       "direction": "up",
       "docPath": "ground-station/o4/wayline.md",
       "fields": [

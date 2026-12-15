@@ -26,6 +26,10 @@ const TopologyView = lazy(async () => ({
   default: (await import("@/views/TopologyView")).TopologyView,
 }));
 
+const HmsCenterView = lazy(async () => ({
+  default: (await import("@/views/HmsCenterView")).HmsCenterView,
+}));
+
 const InspectorView = lazy(async () => ({
   default: (await import("@/views/InspectorView")).InspectorView,
 }));
@@ -126,6 +130,7 @@ const MonitorShell = () => {
                     }
                   />
                   <Route path="/topology" element={<TopologyView />} />
+                  <Route path="/hms" element={<HmsCenterView />} />
                   <Route path="/inspector" element={<InspectorView />} />
                   <Route path="/dock/:sn" element={<AirportDetailView />} />
                   <Route path="*" element={<Navigate to="/" replace />} />

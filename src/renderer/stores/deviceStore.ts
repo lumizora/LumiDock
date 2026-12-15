@@ -7,12 +7,14 @@ import {
   type DockGeneration,
   djiDeviceKindFromMessage,
   type GatewayNode,
+  type HmsAlarmRecord,
   isDrcOsdInfoPush,
   type MonitoredAircraft,
   type MonitoredDock,
   mergeAircraftDrcOsdFromMessage,
   mergeAircraftFromMessage,
   mergeDockFromMessage,
+  parseHmsEventMessage,
   parseTopic,
   parseTopoUpdate,
 } from "@shared/protocol";
@@ -23,6 +25,7 @@ interface DeviceState {
   gatewaysByCloud: Record<string, Record<string, GatewayNode>>;
   docksByCloud: Record<string, Record<string, MonitoredDock>>;
   aircraftByCloud: Record<string, Record<string, MonitoredAircraft>>;
+  hmsByCloud: Record<string, Record<string, HmsAlarmRecord>>;
   dockNames: Record<string, string>;
   dockGenerations: Record<string, DockGeneration>;
 
@@ -33,6 +36,7 @@ interface DeviceState {
   ingestBatch: (events: MqttMessageEvent[]) => void;
   renameDock: (sn: string, name: string) => void;
   setDockGeneration: (sn: string, generation: DockGeneration) => void;
+  clearInactiveHms: (cloudId: string) => void;
   clearCloud: (cloudId: string) => void;
 }
 
@@ -58,6 +62,7 @@ export const useDeviceStore = create<DeviceState>((set) => ({
   gatewaysByCloud: {},
   docksByCloud: {},
   aircraftByCloud: {},
+  hmsByCloud: {},
   dockNames: {},
   dockGenerations: {},
 
@@ -101,10 +106,50 @@ export const useDeviceStore = create<DeviceState>((set) => ({
           draft.gatewaysByCloud[cloudId] ??= {};
           draft.docksByCloud[cloudId] ??= {};
           draft.aircraftByCloud[cloudId] ??= {};
+          draft.hmsByCloud[cloudId] ??= {};
 
           const gateways = draft.gatewaysByCloud[cloudId]!;
           const docks = draft.docksByCloud[cloudId]!;
           const aircrafts = draft.aircraftByCloud[cloudId]!;
+          const hmsMap = draft.hmsByCloud[cloudId]!;
+
+          // 0. HMS 健康告警事件（thing/product/{device_sn}/events, method=hms）
+          if (parsedTopic.channel === "events" && json.method === "hms") {
+            const parsedHms = parseHmsEventMessage(topicSn, json, event.timestamp);
+            if (!parsedHms) continue;
+            const activeIds = new Set(parsedHms.items.map((item) => item.id));
+            // 同一设备本次未继续上报的活跃告警标记为已消除
+            for (const existing of Object.values(hmsMap)) {
+              if (
+                existing.deviceSn === parsedHms.deviceSn &&
+                existing.active &&
+                !activeIds.has(existing.id)
+              ) {
+                existing.active = false;
+              }
+            }
+            for (const nextItem of parsedHms.items) {
+              const prev = hmsMap[nextItem.id];
+              hmsMap[nextItem.id] = prev
+                ? {
+                    ...nextItem,
+                    firstSeen: prev.firstSeen,
+                    lastSeen: event.timestamp,
+                    active: true,
+                  }
+                : nextItem;
+            }
+            // 仅限制已消除历史告警上限（200 条），避免长时间挂机内存膨胀
+            const inactive = Object.values(hmsMap)
+              .filter((a) => !a.active)
+              .sort((a, b) => a.lastSeen - b.lastSeen);
+            if (inactive.length > 200) {
+              for (const stale of inactive.slice(0, inactive.length - 200)) {
+                delete hmsMap[stale.id];
+              }
+            }
+            continue;
+          }
 
           // 1. 拓扑更新（sys/product/{gateway_sn}/status）
           if (parsedTopic.channel === "status" && json.method === "update_topo") {
@@ -262,12 +307,25 @@ export const useDeviceStore = create<DeviceState>((set) => ({
     );
   },
 
+  clearInactiveHms: (cloudId) => {
+    set(
+      produce<DeviceState>((draft) => {
+        const map = draft.hmsByCloud[cloudId];
+        if (!map) return;
+        for (const [id, item] of Object.entries(map)) {
+          if (!item.active) delete map[id];
+        }
+      }),
+    );
+  },
+
   clearCloud: (cloudId) => {
     set(
       produce<DeviceState>((draft) => {
         delete draft.gatewaysByCloud[cloudId];
         delete draft.docksByCloud[cloudId];
         delete draft.aircraftByCloud[cloudId];
+        delete draft.hmsByCloud[cloudId];
       }),
     );
   },
