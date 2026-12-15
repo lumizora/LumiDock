@@ -1,4 +1,4 @@
-# Lumi 迭代计划 v2：瑞士军刀级大疆机场调试工作台
+# LumiDock 迭代计划 v2：瑞士军刀级大疆机场调试工作台
 
 > **产品定位**：面向 **DJI Dock 2 / Dock 3 / Dock 4（含 O4 地面站与子设备）** 的桌面级协议实验室与现场联调工作台，基于 Electron + React + TypeScript + Astryx + MQTT 5.0 构建，严格对齐 [docs/](./README.md) 中的官方 Cloud API 文档，不做模糊通用兜底。
 
@@ -8,7 +8,7 @@
 
 为保持工具像“瑞士军刀”一样锋利、可控，以下事项**明确不做**：
 - **不做多租户 SaaS 业务平台**：不建用户权限体系、工单流转、组织资产管理或长期历史数据仓库。
-- **不做重型 3D/GIS 航线规划软件**：航线编辑/生成复用 `@lumikmz/*` 与外部航线规划工具，Lumi 聚焦于 `.kmz` 解析校验、高程核验与任务状态机联调。
+- **不做重型 3D/GIS 航线规划软件**：航线编辑/生成复用 `@lumikmz/*` 与外部航线规划工具，LumiDock 聚焦于 `.kmz` 解析校验、高程核验与任务状态机联调。
 - **不做视频转码服务端**：Electron 渲染进程不内置 RTMP/RTSP 转码器，仅负责推流指令控制与播放外部流媒体网关（如 ZLMediaKit / SRS）转出的 **WebRTC (WHEP) / HTTP-FLV** 预览流。
 - **不兼容 Dock 1 或未知通用设备**：严格围绕 **Dock 2 (`3-2-0`) / Dock 3 (`3-3-0`) / Dock 4 (`9-131-0` + O4 地面站 `8-135-0`)** 及配套飞行器（M3D/M3TD、M4D/M4TD、M5TD）打造。
 
@@ -92,15 +92,21 @@
 - [x] **起飞前自动体检面板**：按 Dock 2 / Dock 3 / Dock 4 分别校验硬件、气象、供电/换电仓、RTK 与链路指标
 - **验收标准（DoD）**：只读模式下拦截 100% 下行发布；高危指令无法跳过确认；常见 HMS 告警码与错误码均可准确展示中文说明。
 
-### Phase 3（P2）：航线（`@lumikmz/*`）、直播与媒体日志工具箱
+### Phase 3（P1）：指令飞行（DRC）、实时图传与负载控制
+- [x] **DRC 协议引擎与控制权状态机**：打通 `drc_mode_enter` / `drc_mode_exit`、`heart_beat` 定时保活、`flight_authority_grab` / `payload_authority_grab`，实时解析 `drc/up`（`delay_info_push` / `osd_info_push` / `hsi_info_push`）与 `events`（`joystick_invalid_notify` / `takeoff_to_point_progress` / `fly_to_point_progress` / `obstacle_avoidance_notify`），完整适配 Dock 2 / Dock 3 / Dock 4（O4 网关路由）
+- [x] **飞行操控与真机安全护栏**：支持 `stick_control`（364~1684 / 1024 回中）与 `drone_control` 双模式、虚拟双摇杆 + 键盘（WASD/QE/方向键）+ 手柄（Gamepad API）定频发包；落地窗口失焦 / 最小化 / MQTT 断连 / 延时超限 100ms 内自动回中停发；补全标准 `tid/bid` 的一键起飞、指点飞行、紧急悬停（`drone_emergency_stop`）、返航与取消及起飞前体检联动
+- [x] **图传推流控制与低延时预览**：清除硬编码流地址，支持 `live_start_push` / `live_stop_push` / `live_set_quality` / `live_lens_change` / `live_camera_change`，兼容 ZLMediaKit WebRTC / 标准 WHEP / HTTP-FLV 实时预览与链路状态展示
+- [x] **云台与负载操控**：自动读取在线 `payload_index`，支持点击指点云台（`camera_aim`）、变焦（`camera_focal_length_set` / `camera_frame_zoom`）、相机模式切换、拍照/录像与云台回中（`gimbal_reset`）及 Dock 4 专属 `payload-control` 扩展
+- [x] **全新 DRC 驾驶舱与真实态势小地图**：以机场为原点绘制真实相对位置、航向角、实时航迹与六向避障距离，取代早期 Demo 界面
+- **验收标准（DoD）**：完整跑通 `获取控制权 → 进入 DRC → 心跳保活 → 杆量操控 → 失焦 100ms 内停发 → 退出 DRC`；直播推流地址可配置且无硬编码 IP；只读模式下 100% 拦截 `drc/down` 与 `services` 发布。
+
+### Phase 4（P2）：航线任务（`@lumikmz/*`）、媒体回调与远程日志
 - [ ] **航线任务调试面板**：接入 `@lumikmz/kmz` / `@lumikmz/kmz-file` / `@lumikmz/geoid` 解析 `.kmz` 与 Geoid 高程换算
 - [ ] **内置局域网 HTTP 托管服务**：主进程一键托管本地 `.kmz` 并生成 MD5 与局域网 URL，打通 `flighttask_prepare → execute → progress` 全链路
-- [ ] **直播推流控制与预览**：支持 `live_*` 全指令控制，并提供外部 WebRTC (WHEP) / HTTP-FLV 预览窗口
-- [ ] **媒体回调与远程日志**：监控 `file_upload_callback`（含可选自动应答）与一键拉取远程日志
+- [ ] **媒体回调与远程日志**：监控 `file_upload_callback` / `storage_config_get`（含可选自动应答）与一键拉取远程日志（`fileupload_list` / `fileupload_start`）
 - **验收标准（DoD）**：拖入本地 `.kmz` 即可在 3 步内完成解析、局域网托管并下发 `flighttask_prepare` 完整合法报文。
 
-### Phase 4（P3）：DRC 增强、可熔断宏流水线与交互式模拟器
-- [ ] **DRC 控制台增强**：链路延时/心跳监控、键盘与手柄映射、窗口失焦/断连自动回中急停、云台/负载精细控制
+### Phase 5（P3）：可熔断联调宏（Macros）与交互式 Mock 机场模拟器
 - [ ] **可熔断联调宏（Macros）**：支持多步动作编排、条件等待、失败/HMS 告警自动熔断与本地预设管理
-- [ ] **交互式 Mock 机场模拟器**：无真机时按 Dock 2/3/4 协议规范主动模拟 `osd`/`state` 上报并对 `services` 返回模拟应答
-- **验收标准（DoD）**：DRC 窗口失焦 100ms 内停止杆量下发；宏流程在模拟异常返回码或二级 HMS 告警时 100% 触发熔断中止。
+- [ ] **交互式 Mock 机场模拟器**：无真机时按 Dock 2/3/4 协议规范主动模拟 `osd`/`state`/`drc/up` 上报并对 `services` 返回模拟应答
+- **验收标准（DoD）**：宏流程在模拟异常返回码或二级 HMS 告警时 100% 触发熔断中止；Mock 模拟器可离线驱动全应用状态与 DRC 链路演练。

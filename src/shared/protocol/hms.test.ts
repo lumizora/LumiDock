@@ -55,7 +55,7 @@ describe("HMS dictionary & template interpolation", () => {
     expect(parsed?.items[0]?.message).toContain("舱盖电机堵转");
 
     const report = buildHmsTroubleshootingReport(parsed!.items, "Company");
-    expect(report).toContain("# Lumi HMS 健康告警排障报告");
+    expect(report).toContain("# LumiDock HMS 健康告警排障报告");
     expect(report).toContain("8UUXNBS00A0UA0");
     expect(report).toContain("0x19110000");
   });

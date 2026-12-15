@@ -127,6 +127,8 @@ export interface IpcApi {
   windowMinimize(): Promise<void>;
   windowMaximize(): Promise<void>;
   windowClose(): Promise<void>;
+  /** 按视频真实宽高比自适应窗口并锁定缩放比例（传 0, 0 解除比例锁定）。 */
+  windowFitAspectRatio(width: number, height: number): Promise<void>;
 }
 
 /** main -> renderer 的事件订阅接口，返回取消订阅函数。 */

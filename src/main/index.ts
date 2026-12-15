@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, screen, session, shell } from "electron";
 import {
   type CaptureFileResult,
   type CaptureOpenResult,
@@ -175,10 +175,10 @@ const createDrcStationWindow = async (params: {
   if (params.aircraftSn) query.set("aircraftSn", params.aircraftSn);
 
   const win = new BrowserWindow({
-    width: 1440,
+    width: 1200,
     height: 900,
-    minWidth: 1180,
-    minHeight: 720,
+    minWidth: 960,
+    minHeight: 640,
     frame: false,
     backgroundColor: "#000000",
     webPreferences: {
@@ -319,7 +319,7 @@ const registerIpc = () => {
       const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
       const dialogOpts: Electron.SaveDialogOptions = {
         title: "导出全部抓包记录 (.jsonl)",
-        defaultPath: `lumi-sqlite-export-${stamp}.jsonl`,
+        defaultPath: `lumidock-packets-export-${stamp}.jsonl`,
         filters: [{ name: "JSON Lines", extensions: ["jsonl"] }],
       };
       const res = win
@@ -339,7 +339,7 @@ const registerIpc = () => {
     const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
     const dialogOpts: Electron.SaveDialogOptions = {
       title: "选择抓包流式录制文件 (.jsonl)",
-      defaultPath: `lumi-capture-${stamp}.jsonl`,
+      defaultPath: `lumidock-capture-${stamp}.jsonl`,
       filters: [{ name: "JSON Lines", extensions: ["jsonl"] }],
     };
     const res = win
@@ -369,7 +369,7 @@ const registerIpc = () => {
       const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
       const dialogOpts: Electron.SaveDialogOptions = {
         title: "导出当前抓包缓冲 (.jsonl)",
-        defaultPath: `lumi-export-${stamp}.jsonl`,
+        defaultPath: `lumidock-export-${stamp}.jsonl`,
         filters: [{ name: "JSON Lines", extensions: ["jsonl"] }],
       };
       const res = win
@@ -411,7 +411,7 @@ const registerIpc = () => {
       const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
       const dialogOpts: Electron.SaveDialogOptions = {
         title: "导出 HMS 健康排障报告 (.md)",
-        defaultPath: `lumi-hms-report-${stamp}.md`,
+        defaultPath: `lumidock-hms-report-${stamp}.md`,
         filters: [{ name: "Markdown", extensions: ["md"] }],
       };
       const res = win
@@ -441,11 +441,63 @@ const registerIpc = () => {
   ipcMain.handle("window:close", (event) => {
     windowOf(event)?.close();
   });
+  ipcMain.handle("window:fitAspectRatio", (event, rawW: unknown, rawH: unknown) => {
+    const win = windowOf(event);
+    if (!win) return;
+    const w = typeof rawW === "number" && Number.isFinite(rawW) ? rawW : 0;
+    const h = typeof rawH === "number" && Number.isFinite(rawH) ? rawH : 0;
+    if (w <= 0 || h <= 0) {
+      win.setAspectRatio(0);
+      return;
+    }
+
+    const ratio = Math.max(0.5, Math.min(3, w / h));
+    // 锁定拖拽缩放比例，后续手动拉边角也保持零黑边
+    win.setAspectRatio(ratio);
+
+    if (win.isMaximized() || win.isFullScreen()) return;
+
+    const bounds = win.getBounds();
+    const workArea = screen.getDisplayMatching(bounds).workArea;
+    const maxW = Math.max(960, workArea.width - 32);
+    const maxH = Math.max(640, workArea.height - 32);
+
+    // 以当前窗口高度为基准对齐视频宽高比，并约束在工作区与最小尺寸范围内
+    let targetH = Math.max(640, Math.min(bounds.height, maxH));
+    let targetW = Math.round(targetH * ratio);
+
+    if (targetW > maxW) {
+      targetW = maxW;
+      targetH = Math.round(targetW / ratio);
+    }
+    if (targetW < 960) {
+      targetW = 960;
+      targetH = Math.round(targetW / ratio);
+    }
+    if (targetH > maxH) {
+      targetH = maxH;
+      targetW = Math.round(targetH * ratio);
+    }
+
+    // 围绕原窗口中心平滑缩放，避免窗口跑出屏幕边界
+    const centerX = bounds.x + bounds.width / 2;
+    const centerY = bounds.y + bounds.height / 2;
+    const x = Math.max(
+      workArea.x,
+      Math.min(workArea.x + workArea.width - targetW, Math.round(centerX - targetW / 2)),
+    );
+    const y = Math.max(
+      workArea.y,
+      Math.min(workArea.y + workArea.height - targetH, Math.round(centerY - targetH / 2)),
+    );
+
+    win.setBounds({ x, y, width: targetW, height: targetH }, true);
+  });
 };
 
 if (gotLock) {
   void app.whenReady().then(async () => {
-    const dbPath = path.join(app.getPath("userData"), "lumi-packets.db");
+    const dbPath = path.join(app.getPath("userData"), "lumidock-packets.db");
     packetDb = new PacketDatabase(dbPath, broadcastPacketStats);
     mqttManager.setPacketSink((msg) => packetDb?.enqueue(msg));
     mqttManager.setWorkMode(appStore.getWorkMode());

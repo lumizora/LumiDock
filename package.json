@@ -1,8 +1,8 @@
 {
-  "name": "lumi",
+  "name": "lumidock",
   "version": "0.0.1",
   "type": "module",
-  "description": "DJI Cloud API Desktop Monitor & DRC Station",
+  "description": "LumiDock — DJI Cloud API Desktop Workbench & DRC Flight Deck",
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",

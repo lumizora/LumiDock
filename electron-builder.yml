@@ -1,5 +1,5 @@
-appId: com.alwaysmissly.lumi
-productName: Lumi
+appId: com.alwaysmissly.lumidock
+productName: LumiDock
 directories:
   buildResources: build
   output: release

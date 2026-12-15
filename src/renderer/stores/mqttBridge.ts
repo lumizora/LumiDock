@@ -9,6 +9,7 @@ import type { CloudConfig } from "@shared/dji";
 import type { DockGeneration, ThemeMode } from "@shared/ipc";
 import { useCloudStore } from "./cloudStore";
 import { useDeviceStore } from "./deviceStore";
+import { useDrcStore } from "./drcStore";
 import { usePacketStore } from "./packetStore";
 import { useUiStore } from "./uiStore";
 
@@ -43,6 +44,7 @@ export async function initAppStores(): Promise<void> {
     }),
     window.commands.onMqttMessagesBatch((batch) => {
       useDeviceStore.getState().ingestBatch(batch);
+      useDrcStore.getState().ingestBatch(batch);
     }),
     window.commands.onPacketStats((stats) => {
       usePacketStore.getState().updateStats(stats);

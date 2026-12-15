@@ -1,842 +1,1260 @@
-import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { Code } from "@astryxdesign/core/Code";
-import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 import { Divider } from "@astryxdesign/core/Divider";
-import { Grid } from "@astryxdesign/core/Grid";
-import { Heading } from "@astryxdesign/core/Heading";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
-import { LayoutHeader } from "@astryxdesign/core/Layout";
-import { NumberInput } from "@astryxdesign/core/NumberInput";
-import { Selector } from "@astryxdesign/core/Selector";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
-import type { MonitoredAircraft } from "@shared/protocol";
+import type { WorkMode } from "@shared/ipc";
 import {
+  AIRCRAFT_MODE_MAP,
+  buildCameraAimPayload,
+  buildCameraFocalLengthPayload,
+  buildCameraModeSwitchPayload,
+  buildCameraScreenDragPayload,
+  buildDrcModeEnterPayload,
+  buildDrcModeExitPayload,
+  buildDrcServicePayload,
+  buildDrcSetFlyingMaxSpeedPayload,
+  buildDroneEmergencyStopPayload,
+  buildFlightAuthorityGrabPayload,
+  buildFlyToPointPayload,
+  buildGimbalResetPayload,
+  buildLiveCameraChangePayload,
+  buildLiveLensChangePayload,
+  buildLiveSetQualityPayload,
+  buildLiveStartPushPayload,
+  buildLiveStopPushPayload,
+  buildPayloadAuthorityGrabPayload,
+  buildReturnHomeCancelPayload,
+  buildReturnHomePayload,
+  buildSuggestedVideoId,
+  buildTakeoffToPointPayload,
+  type DrcControlMode,
+  type DrcFlyToParams,
+  type DrcModeEnterParams,
+  type DrcSensitivityPreset,
+  type DrcTakeoffParams,
+  deriveDrcBrokerFromCloud,
+  deriveFlightPhase,
+  evaluatePreFlightCheck,
+  extractCandidatePayloads,
+  type MonitoredAircraft,
+} from "@shared/protocol";
+import {
+  ArrowDown,
   Camera,
   Circle,
+  Crosshair,
+  Gamepad2,
   Home,
+  KeyRound,
+  Link2,
+  Lock,
+  LockOpen,
+  Maximize2,
   Minus,
   Navigation,
   Octagon,
-  Plus,
   RadioTower,
+  ScrollText,
+  Settings2,
+  ShieldAlert,
+  ShieldCheck,
   Signal,
   Square,
   Upload,
+  Video,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import {
+  DrcEnterDialog,
+  DrcFlyToDialog,
+  DrcLiveConfigDialog,
+  DrcTakeoffDialog,
+} from "@/features/drc/DrcDialogs";
+import {
+  FlightInstrumentCluster,
+  TacticalRadarCard,
+  VirtualJoystickPad,
+} from "@/features/drc/DrcHudWidgets";
+import { type DrcDrawerTab, DrcSettingsDrawer } from "@/features/drc/DrcSettingsDrawer";
+import {
+  type DrcStreamConfig,
+  DrcVideoStage,
+  type StreamConnectionState,
+} from "@/features/drc/DrcVideoStage";
+import { useDrcFlightLoop } from "@/features/drc/useDrcFlightLoop";
 import { useCloudStore } from "@/stores/cloudStore";
 import { useDeviceStore } from "@/stores/deviceStore";
+import { useDrcStore } from "@/stores/drcStore";
 
-/* ------------------------------------------------------------------ */
-/*  Attitude Indicator（姿态仪）                                        */
-/* ------------------------------------------------------------------ */
-function AttitudeIndicator({
-  roll = 0,
-  pitch = 0,
-  heading = 0,
-  size = 118,
-}: {
-  roll?: number;
-  pitch?: number;
-  heading?: number;
-  size?: number;
-}) {
-  const r = size / 2;
-  const horizonOffset = (pitch / 90) * r;
-  const headingDeg = ((heading % 360) + 360) % 360;
-  const headingLabel =
-    headingDeg >= 337.5 || headingDeg < 22.5
-      ? "N"
-      : headingDeg < 67.5
-        ? "NE"
-        : headingDeg < 112.5
-          ? "E"
-          : headingDeg < 157.5
-            ? "SE"
-            : headingDeg < 202.5
-              ? "S"
-              : headingDeg < 247.5
-                ? "SW"
-                : headingDeg < 292.5
-                  ? "W"
-                  : "NW";
+const ZOOM_MIN_FACTOR = 1;
+const ZOOM_MAX_VISIBLE = 112;
+const ZOOM_MAX_IR = 20;
+const WHEEL_ZOOM_THROTTLE_MS = 100;
 
-  return (
-    <VStack align="center" gap={1}>
-      <HStack align="center" gap={1.5}>
-        <Text type="supporting" weight="bold">
-          {headingLabel}
-        </Text>
-        <Code>{Math.round(headingDeg)}°</Code>
-      </HStack>
-
-      <VStack width={size} height={size} align="center" justify="center">
-        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-          <title>姿态仪</title>
-          <defs>
-            <clipPath id="horizonClip">
-              <circle cx={r} cy={r} r={r - 3} />
-            </clipPath>
-          </defs>
-          <circle
-            cx={r}
-            cy={r}
-            r={r - 1.5}
-            fill="none"
-            stroke="var(--color-border-emphasized)"
-            strokeWidth="1"
-          />
-          <g clipPath="url(#horizonClip)">
-            <g transform={`rotate(${-roll} ${r} ${r})`}>
-              <rect
-                x={0}
-                y={r - 3 + horizonOffset}
-                width={size}
-                height={size}
-                fill="var(--color-background-green)"
-                opacity="0.35"
-              />
-              <rect
-                x={0}
-                y={r - 3 + horizonOffset}
-                width={size}
-                height={2}
-                fill="var(--color-success)"
-              />
-              {[-30, -20, -10, 10, 20, 30].map((deg) => {
-                const y = r - 3 + horizonOffset + (deg / 90) * r;
-                const w = Math.abs(deg) === 10 ? 28 : Math.abs(deg) === 20 ? 44 : 56;
-                return (
-                  <g key={deg}>
-                    <line
-                      x1={r - w / 2}
-                      y1={y}
-                      x2={r + w / 2}
-                      y2={y}
-                      stroke="var(--color-text-secondary)"
-                      strokeWidth="1"
-                      opacity="0.7"
-                    />
-                    <text
-                      x={r + w / 2 + 6}
-                      y={y + 3}
-                      fill="var(--color-text-secondary)"
-                      fontSize="9"
-                      fontFamily="var(--font-family-code)"
-                      opacity="0.8"
-                    >
-                      {Math.abs(deg)}
-                    </text>
-                  </g>
-                );
-              })}
-            </g>
-          </g>
-          <g>
-            <line
-              x1={r - 36}
-              y1={r}
-              x2={r - 12}
-              y2={r}
-              stroke="var(--color-warning)"
-              strokeWidth="2"
-            />
-            <line
-              x1={r + 12}
-              y1={r}
-              x2={r + 36}
-              y2={r}
-              stroke="var(--color-warning)"
-              strokeWidth="2"
-            />
-            <circle cx={r} cy={r} r={4} fill="none" stroke="var(--color-warning)" strokeWidth="2" />
-          </g>
-        </svg>
-      </VStack>
-    </VStack>
-  );
+function streamStorageKey(dockSn: string): string {
+  return `lumi_drc_stream_v1_${dockSn}`;
 }
 
-/* ------------------------------------------------------------------ */
-/*  遥测数据行                                                          */
-/* ------------------------------------------------------------------ */
-function TelemetryRow({ label, value, unit }: { label: string; value: string; unit?: string }) {
-  return (
-    <HStack justify="between" align="center" gap={3} width="100%">
-      <Text type="supporting" color="secondary" weight="medium">
-        {label}
-      </Text>
-      <HStack align="center" gap={1}>
-        <Text type="large" weight="bold" hasTabularNumbers>
-          {value}
-        </Text>
-        {unit && (
-          <Text type="supporting" color="secondary">
-            {unit}
-          </Text>
-        )}
-      </HStack>
-    </HStack>
-  );
-}
-
-function StatusCard({ aircraft }: { aircraft: MonitoredAircraft | null }) {
-  const gpsFixed = aircraft?.position_state?.is_fixed === 1;
-  const gpsCount = aircraft?.position_state?.gps_number ?? 0;
-  const modeCode = aircraft?.mode_code;
-  const modeLabel =
-    modeCode === 0
-      ? "待命"
-      : modeCode === 1
-        ? "起飞"
-        : modeCode === 2
-          ? "悬停"
-          : modeCode === 3
-            ? "飞行"
-            : modeCode === 4
-              ? "降落"
-              : "--";
-
-  return (
-    <VStack gap={1.5} width="100%">
-      <HStack justify="between" align="center">
-        <Text type="supporting" color="secondary" weight="semibold">
-          位置
-        </Text>
-        <HStack align="center" gap={1}>
-          <StatusDot
-            variant={gpsFixed ? "success" : "warning"}
-            label={gpsFixed ? "已锁定" : "搜索中"}
-          />
-          <Text type="supporting">{gpsFixed ? "锁定" : "搜索"}</Text>
-        </HStack>
-      </HStack>
-      <Divider />
-      <HStack justify="between" align="center">
-        <Text type="supporting" color="secondary">
-          模式
-        </Text>
-        <Text weight="semibold">{modeLabel}</Text>
-      </HStack>
-      <HStack justify="between" align="center">
-        <Text type="supporting" color="secondary">
-          卫星
-        </Text>
-        <Code>{gpsCount}</Code>
-      </HStack>
-      <HStack justify="between" align="center">
-        <Text type="supporting" color="secondary">
-          纬度
-        </Text>
-        <Code>{aircraft?.latitude != null ? `${aircraft.latitude.toFixed(5)}°` : "--°"}</Code>
-      </HStack>
-      <HStack justify="between" align="center">
-        <Text type="supporting" color="secondary">
-          经度
-        </Text>
-        <Code>{aircraft?.longitude != null ? `${aircraft.longitude.toFixed(5)}°` : "--°"}</Code>
-      </HStack>
-    </VStack>
-  );
-}
-
-type TakeoffParams = {
-  target_latitude: number;
-  target_longitude: number;
-  target_height: number;
-  security_takeoff_height: number;
-  rth_mode: number;
-  rth_altitude: number;
-  rc_lost_action: number;
-  commander_mode_lost_action: number;
-  commander_flight_mode: number;
-  commander_flight_height: number;
-  max_speed: number;
-};
-
-const RTH_MODE_OPTIONS = [
-  { value: "0", label: "智能高度" },
-  { value: "1", label: "设定高度" },
-];
-
-const RC_LOST_OPTIONS = [
-  { value: "0", label: "悬停" },
-  { value: "1", label: "着陆 (降落)" },
-  { value: "2", label: "返航" },
-];
-
-const COMMANDER_LOST_OPTIONS = [
-  { value: "0", label: "继续执行指点飞行任务" },
-  { value: "1", label: "退出指点飞行任务，执行普通失控行为" },
-];
-
-const COMMANDER_MODE_OPTIONS = [
-  { value: "0", label: "智能高度飞行" },
-  { value: "1", label: "设定高度飞行" },
-];
-
-function TakeoffDialog({
-  isOpen,
-  params,
-  setParams,
-  onConfirm,
-  onOpenChange,
-}: {
-  isOpen: boolean;
-  params: TakeoffParams;
-  setParams: React.Dispatch<React.SetStateAction<TakeoffParams>>;
-  onConfirm: () => void;
-  onOpenChange: (isOpen: boolean) => void;
-}) {
-  const updateNum = (key: keyof TakeoffParams) => (value: number) => {
-    setParams((prev) => ({ ...prev, [key]: value }));
-  };
-
-  const updateSelect = (key: keyof TakeoffParams) => (value: string | null) => {
-    if (value != null) {
-      setParams((prev) => ({ ...prev, [key]: Number(value) }));
+function loadSavedStreamConfig(dockSn: string, defaultVideoId: string): DrcStreamConfig {
+  try {
+    const raw = localStorage.getItem(streamStorageKey(dockSn));
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<DrcStreamConfig>;
+      return {
+        protocolMode: parsed.protocolMode ?? "zlm-webrtc",
+        pushUrl: parsed.pushUrl ?? "",
+        pushUrlType: typeof parsed.pushUrlType === "number" ? parsed.pushUrlType : 1,
+        playUrl: parsed.playUrl ?? "",
+        videoId: parsed.videoId || defaultVideoId,
+        videoQuality: typeof parsed.videoQuality === "number" ? parsed.videoQuality : 2,
+      };
     }
+  } catch {
+    /* ignore storage corruption */
+  }
+  return {
+    protocolMode: "zlm-webrtc",
+    pushUrl: "",
+    pushUrlType: 1,
+    playUrl: "",
+    videoId: defaultVideoId,
+    videoQuality: 2,
   };
-
-  return (
-    <Dialog isOpen={isOpen} onOpenChange={onOpenChange} width={520} purpose="form">
-      <DialogHeader
-        title="起飞参数设置"
-        subtitle="配置指点起飞坐标、高度与失控保护策略"
-        onOpenChange={onOpenChange}
-      />
-
-      <VStack gap={3} padding={4} isScrollable>
-        <Grid columns={2} gap={3}>
-          <NumberInput
-            label="目标纬度"
-            value={params.target_latitude}
-            step={0.00001}
-            onChange={updateNum("target_latitude")}
-            width="100%"
-          />
-          <NumberInput
-            label="目标经度"
-            value={params.target_longitude}
-            step={0.00001}
-            onChange={updateNum("target_longitude")}
-            width="100%"
-          />
-          <NumberInput
-            label="目标高度"
-            units="m"
-            min={2}
-            max={1500}
-            step={0.1}
-            value={params.target_height}
-            onChange={updateNum("target_height")}
-            width="100%"
-          />
-          <NumberInput
-            label="安全起飞高度 (相对机场)"
-            units="m"
-            min={20}
-            max={1500}
-            step={0.1}
-            value={params.security_takeoff_height}
-            onChange={updateNum("security_takeoff_height")}
-            width="100%"
-          />
-          <Selector
-            label="返航模式"
-            options={RTH_MODE_OPTIONS}
-            value={String(params.rth_mode)}
-            onChange={updateSelect("rth_mode")}
-            width="100%"
-          />
-          <NumberInput
-            label="返航高度 (相对机场)"
-            units="m"
-            min={2}
-            max={1500}
-            value={params.rth_altitude}
-            onChange={updateNum("rth_altitude")}
-            width="100%"
-          />
-          <Selector
-            label="遥控信号丢失"
-            options={RC_LOST_OPTIONS}
-            value={String(params.rc_lost_action)}
-            onChange={updateSelect("rc_lost_action")}
-            width="100%"
-          />
-          <Selector
-            label="航线飞行模式"
-            options={COMMANDER_MODE_OPTIONS}
-            value={String(params.commander_flight_mode)}
-            onChange={updateSelect("commander_flight_mode")}
-            width="100%"
-          />
-          <NumberInput
-            label="航线飞行高度 (相对机场)"
-            units="m"
-            min={2}
-            max={3000}
-            step={0.1}
-            value={params.commander_flight_height}
-            onChange={updateNum("commander_flight_height")}
-            width="100%"
-          />
-          <NumberInput
-            label="最大速度"
-            units="m/s"
-            min={1}
-            max={15}
-            value={params.max_speed}
-            onChange={updateNum("max_speed")}
-            width="100%"
-          />
-        </Grid>
-
-        <Selector
-          label="航线信号丢失"
-          options={COMMANDER_LOST_OPTIONS}
-          value={String(params.commander_mode_lost_action)}
-          onChange={updateSelect("commander_mode_lost_action")}
-          width="100%"
-        />
-
-        <HStack justify="end" gap={2} paddingBlockStart={2}>
-          <Button label="取消" variant="secondary" onClick={() => onOpenChange(false)} />
-          <Button label="确认起飞" variant="primary" onClick={onConfirm} />
-        </HStack>
-      </VStack>
-    </Dialog>
-  );
 }
 
-/* ------------------------------------------------------------------ */
-/*  主视图                                                               */
-/* ------------------------------------------------------------------ */
 export const DrcStationView = () => {
   const [searchParams] = useSearchParams();
   const dockSn = searchParams.get("dockSn") ?? "--";
   const dockName = searchParams.get("dockName") ?? dockSn;
-  const aircraftSn = searchParams.get("aircraftSn") ?? undefined;
+  const aircraftSnParam = searchParams.get("aircraftSn") ?? undefined;
 
+  const clouds = useCloudStore((s) => s.clouds);
   const activeCloudId = useCloudStore((s) => s.activeCloudId);
+  const mqttStatus = useCloudStore((s) => s.mqttStatus);
+  const workMode = useCloudStore((s) => s.workMode);
+  const setWorkMode = useCloudStore((s) => s.setWorkMode);
+
   const dock = useDeviceStore((s) =>
     activeCloudId ? (s.docksByCloud[activeCloudId]?.[dockSn] ?? null) : null,
   );
-  const [roll, setRoll] = useState(0);
-  const [pitch, setPitch] = useState(0);
-  const [isEmergencyDialogOpen, setIsEmergencyDialogOpen] = useState(false);
-  const videoRef = useRef<HTMLVideoElement>(null);
-
-  const aircraft: MonitoredAircraft | null = dock?.aircraft ?? null;
-  const gatewaySn = dock?.gatewaySn ?? dockSn;
-
-  useEffect(() => {
-    if (aircraft) {
-      setRoll(aircraft.attitude_roll ?? 0);
-      setPitch(aircraft.attitude_pitch ?? 0);
-    }
-  }, [aircraft]);
-
-  const publish = useCallback(
-    (topic: string, payload: Record<string, unknown>) =>
-      void window.commands.mqttPublish(topic, JSON.stringify(payload)),
-    [],
+  const hmsMap = useDeviceStore((s) =>
+    activeCloudId ? (s.hmsByCloud[activeCloudId] ?? null) : null,
   );
 
+  const activeCloud = useMemo(
+    () => clouds.find((c) => c.id === activeCloudId) ?? null,
+    [activeCloudId, clouds],
+  );
+
+  const aircraft: MonitoredAircraft | null = dock?.aircraft ?? null;
+  const effectiveAircraftSn = aircraft?.sn ?? aircraftSnParam ?? "";
+  const gatewaySn = dock?.gatewaySn ?? dockSn;
   const drcTopic = `thing/product/${gatewaySn}/drc/down`;
   const servicesTopic = `thing/product/${gatewaySn}/services`;
 
-  const defaultTakeoffParams = useCallback(() => {
+  const drcSession = useDrcStore((s) => s.sessionsByGateway[gatewaySn] ?? null);
+  const setDrcModePhase = useDrcStore((s) => s.setDrcModePhase);
+  const pushLocalLog = useDrcStore((s) => s.pushLocalLog);
+  const clearTrail = useDrcStore((s) => s.clearTrail);
+
+  const isMqttConnected = mqttStatus.state === "connected";
+  const canPublish = workMode !== "observer";
+  const isDrcActive = drcSession?.drcMode === "active" || dock?.drc_state === 2;
+
+  const payloadOptions = useMemo(() => extractCandidatePayloads(dock, aircraft), [aircraft, dock]);
+  const [selectedPayload, setSelectedPayload] = useState<string>(
+    () => payloadOptions[0]?.value ?? "99-0-0",
+  );
+  useEffect(() => {
+    if (
+      payloadOptions.length > 0 &&
+      !payloadOptions.some((item) => item.value === selectedPayload)
+    ) {
+      setSelectedPayload(payloadOptions[0]!.value);
+    }
+  }, [payloadOptions, selectedPayload]);
+
+  const defaultVideoId = useMemo(
+    () => buildSuggestedVideoId(effectiveAircraftSn || dockSn, selectedPayload, "normal-0"),
+    [dockSn, effectiveAircraftSn, selectedPayload],
+  );
+  const [streamConfig, setStreamConfig] = useState<DrcStreamConfig>(() =>
+    loadSavedStreamConfig(dockSn, defaultVideoId),
+  );
+  const [draftStreamConfig, setDraftStreamConfig] = useState<DrcStreamConfig>(() =>
+    loadSavedStreamConfig(dockSn, defaultVideoId),
+  );
+  const [streamReconnectToken, setStreamReconnectToken] = useState(0);
+  const [streamState, setStreamState] = useState<StreamConnectionState>("idle");
+  const [autoRetryUntil, setAutoRetryUntil] = useState<number | null>(null);
+  const lastStreamWakeRef = useRef<number | null>(null);
+  const wasAirborneRef = useRef(false);
+
+  // 相机 / 飞控交互状态
+  const [selectedLens, setSelectedLens] = useState<"wide" | "zoom" | "ir">("wide");
+  const [cameraMode, setCameraMode] = useState<"photo" | "video">("photo");
+  const [gimbalLocked, setGimbalLocked] = useState(false);
+  const [zoomFactor, setZoomFactor] = useState<number>(1);
+  const wheelZoomTimerRef = useRef<number | null>(null);
+  const lastZoomDispatchAtRef = useRef<number>(0);
+  const pendingZoomRef = useRef<{ zoom: number; cameraType: "zoom" | "ir" } | null>(null);
+  const zoomFactorRef = useRef<number>(1);
+  zoomFactorRef.current = zoomFactor;
+
+  const [isRecording, setIsRecording] = useState(false);
+  const [rthRequested, setRthRequested] = useState(false);
+  const [controlMode, setControlMode] = useState<DrcControlMode>("stick_control");
+  const [sensitivity, setSensitivity] = useState<DrcSensitivityPreset>("standard");
+  const [drcMaxSpeed, setDrcMaxSpeed] = useState<string>("12");
+  const [keyboardEnabled, setKeyboardEnabled] = useState(true);
+
+  // 极简桌面覆盖控制：抽屉与虚拟摇杆默认收起，保证 100% 画面沉浸感
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<DrcDrawerTab>("flight");
+  const [showVirtualSticks, setShowVirtualSticks] = useState(false);
+  const [isWindowMaximized, setIsWindowMaximized] = useState(false);
+  const [coverWhenMaximized, setCoverWhenMaximized] = useState(false);
+  const [toast, setToast] = useState<{
+    id: string;
+    variant: "info" | "success" | "warning" | "error";
+    text: string;
+  } | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return window.commands.onMaximizeChange((maximized) => {
+      setIsWindowMaximized(maximized);
+    });
+  }, []);
+
+  // 弹窗状态
+  const [showEnterDialog, setShowEnterDialog] = useState(false);
+  const [showLiveDialog, setShowLiveDialog] = useState(false);
+  const [showTakeoffDialog, setShowTakeoffDialog] = useState(false);
+  const [showFlyToDialog, setShowFlyToDialog] = useState(false);
+
+  const [enterParams, setEnterParams] = useState<DrcModeEnterParams>(() => ({
+    mqtt_broker: deriveDrcBrokerFromCloud(activeCloud, gatewaySn),
+    osd_frequency: 10,
+    hsi_frequency: 1,
+  }));
+
+  const buildDefaultTakeoffParams = useCallback((): DrcTakeoffParams => {
+    const baseHeight =
+      typeof dock?.height === "number" && dock.height > 0 ? Math.round(dock.height + 60) : 100;
     return {
-      target_latitude: dock?.latitude ?? 35.14738,
-      target_longitude: dock?.longitude ?? 118.25557,
-      target_height: 100,
-      security_takeoff_height: 100,
+      target_latitude: dock?.latitude ?? 0,
+      target_longitude: dock?.longitude ?? 0,
+      target_height: baseHeight,
+      security_takeoff_height: 50,
       rth_mode: 1,
-      rth_altitude: 100,
+      rth_altitude: 80,
       rc_lost_action: 2,
       commander_mode_lost_action: 1,
       commander_flight_mode: 1,
-      commander_flight_height: 80,
+      commander_flight_height: 60,
       max_speed: 10,
+      flight_safety_advance_check: true,
     };
-  }, [dock?.latitude, dock?.longitude]);
+  }, [dock?.height, dock?.latitude, dock?.longitude]);
 
-  const [showTakeoffPanel, setShowTakeoffPanel] = useState(false);
-  const [takeoffParams, setTakeoffParams] = useState(() => defaultTakeoffParams());
+  const [takeoffParams, setTakeoffParams] = useState<DrcTakeoffParams>(() =>
+    buildDefaultTakeoffParams(),
+  );
 
-  const handleTakeoff = useCallback(() => {
-    setTakeoffParams(defaultTakeoffParams());
-    setShowTakeoffPanel(true);
-  }, [defaultTakeoffParams]);
+  const [flyToParams, setFlyToParams] = useState<DrcFlyToParams>(() => ({
+    latitude: aircraft?.latitude ?? dock?.latitude ?? 0,
+    longitude: aircraft?.longitude ?? dock?.longitude ?? 0,
+    height: typeof aircraft?.height === "number" ? Math.round(aircraft.height) : 100,
+    max_speed: 8,
+  }));
 
-  const handleTakeoffConfirm = useCallback(() => {
-    publish(servicesTopic, {
-      bid: crypto.randomUUID(),
-      tid: crypto.randomUUID(),
-      timestamp: Date.now(),
-      method: "takeoff_to_point",
-      data: {
-        flight_id: crypto.randomUUID(),
-        ...takeoffParams,
-      },
-    });
-    setShowTakeoffPanel(false);
-  }, [publish, servicesTopic, takeoffParams]);
+  const preflightReport = useMemo(() => {
+    if (!dock) return null;
+    const hmsList = hmsMap
+      ? Object.values(hmsMap).filter(
+          (item) =>
+            item.deviceSn === dock.sn ||
+            item.gatewaySn === dock.gatewaySn ||
+            (dock.aircraft?.sn ? item.deviceSn === dock.aircraft.sn : false),
+        )
+      : [];
+    return evaluatePreFlightCheck(dock, hmsList);
+  }, [dock, hmsMap]);
 
-  const [isReturningHome, setIsReturningHome] = useState(false);
-
-  const handleReturnHome = useCallback(() => {
-    publish(servicesTopic, { data: {}, method: "return_home" });
-    setIsReturningHome(true);
-  }, [publish, servicesTopic]);
-
-  const handleCancelReturnHome = useCallback(() => {
-    publish(servicesTopic, { data: {}, method: "return_home_cancel" });
-    setIsReturningHome(false);
-  }, [publish, servicesTopic]);
-
-  const handleEmergencyStopConfirm = useCallback(() => {
-    publish(drcTopic, { data: {}, method: "drone_emergency_stop" });
-    setIsEmergencyDialogOpen(false);
-  }, [publish, drcTopic]);
+  // 将最新一条 DRC 日志自动映射为顶部 3 秒轻量 Toast（无需常驻日志墙）
+  const latestLog = drcSession?.logs[0] ?? null;
+  const lastToastIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!latestLog || latestLog.id === lastToastIdRef.current) return;
+    lastToastIdRef.current = latestLog.id;
+    setToast({ id: latestLog.id, variant: latestLog.level, text: latestLog.text });
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast((curr) => (curr?.id === latestLog.id ? null : curr));
+    }, 3200);
+  }, [latestLog]);
 
   useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-
-    let pc: RTCPeerConnection | null = null;
-
-    const play = async () => {
-      try {
-        pc = new RTCPeerConnection({ iceServers: [] });
-        pc.addTransceiver("video", { direction: "recvonly" });
-        pc.ontrack = (event) => {
-          video.srcObject = event.streams[0] ?? null;
-        };
-
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-
-        const response = await fetch(
-          "//192.168.111.248:80/index/api/webrtc?app=SBTP010204&stream=37130000991180000001_37130000991320000001&type=play",
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/sdp" },
-            body: offer.sdp,
-          },
-        );
-
-        const json = await response.json();
-        await pc.setRemoteDescription({ type: json.type, sdp: json.sdp });
-      } catch {
-        /* WebRTC 不可达时静默降级 */
-      }
-    };
-
-    void play();
-
     return () => {
-      pc?.close();
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      if (wheelZoomTimerRef.current) window.clearTimeout(wheelZoomTimerRef.current);
     };
   }, []);
 
+  const publish = useCallback(
+    async (topic: string, payload: Record<string, unknown>, logLabel?: string) => {
+      if (!canPublish) {
+        pushLocalLog(gatewaySn, "warning", "当前处于只读模式，已拦截指令下发");
+        return false;
+      }
+      const res = await window.commands.mqttPublish(topic, JSON.stringify(payload));
+      if (!res.ok) {
+        pushLocalLog(gatewaySn, "error", `下发失败：${res.error ?? "未知错误"}`);
+        return false;
+      }
+      if (logLabel) {
+        pushLocalLog(gatewaySn, "info", logLabel);
+      }
+      return true;
+    },
+    [canPublish, gatewaySn, pushLocalLog],
+  );
+
+  const handleEmergencyBrake = useCallback(() => {
+    void publish(drcTopic, buildDroneEmergencyStopPayload(), "已触发紧急刹停悬停");
+  }, [drcTopic, publish]);
+
+  const flightLoop = useDrcFlightLoop({
+    drcTopic,
+    isDrcActive,
+    canPublish,
+    isMqttConnected,
+    controlMode,
+    sensitivity,
+    keyboardEnabled,
+    onPublish: (topic, payload) => {
+      void window.commands.mqttPublish(topic, JSON.stringify(payload));
+    },
+    onEmergencyBrake: handleEmergencyBrake,
+    onSafetyCutoff: (reason) => {
+      pushLocalLog(gatewaySn, "warning", reason);
+    },
+  });
+
+  const openDrawer = (targetTab: DrcDrawerTab) => {
+    if (drawerOpen && drawerTab === targetTab) {
+      setDrawerOpen(false);
+    } else {
+      setDrawerTab(targetTab);
+      setDrawerOpen(true);
+    }
+  };
+
+  const openEnterDialog = () => {
+    setEnterParams((prev) => ({
+      ...prev,
+      mqtt_broker: {
+        ...deriveDrcBrokerFromCloud(activeCloud, gatewaySn),
+        address:
+          prev.mqtt_broker.address && prev.mqtt_broker.address !== "127.0.0.1:1883"
+            ? prev.mqtt_broker.address
+            : deriveDrcBrokerFromCloud(activeCloud, gatewaySn).address,
+      },
+    }));
+    setShowEnterDialog(true);
+  };
+
+  const openLiveDialog = useCallback(() => {
+    setDraftStreamConfig(streamConfig);
+    setShowLiveDialog(true);
+  }, [streamConfig]);
+
+  const saveStreamConfig = (next: DrcStreamConfig) => {
+    setStreamConfig(next);
+    try {
+      localStorage.setItem(streamStorageKey(dockSn), JSON.stringify(next));
+    } catch {
+      /* ignore quota */
+    }
+    setStreamReconnectToken((t) => t + 1);
+  };
+
+  const handleConfirmDrcEnter = async () => {
+    setDrcModePhase(gatewaySn, "entering");
+    const ok = await publish(
+      servicesTopic,
+      buildDrcModeEnterPayload(enterParams),
+      `请求进入 DRC (${enterParams.mqtt_broker.address})`,
+    );
+    if (!ok) setDrcModePhase(gatewaySn, "error");
+    setShowEnterDialog(false);
+  };
+
+  const handleDrcExit = async () => {
+    setDrcModePhase(gatewaySn, "exiting");
+    await publish(servicesTopic, buildDrcModeExitPayload(), "请求退出指令飞行");
+  };
+
+  const handleGrabFlightAuth = () => {
+    void publish(servicesTopic, buildFlightAuthorityGrabPayload(), "请求抢占飞行控制权");
+  };
+
+  const handleGrabPayloadAuth = () => {
+    void publish(
+      servicesTopic,
+      buildPayloadAuthorityGrabPayload(selectedPayload),
+      `请求抢占负载控制权 (${selectedPayload})`,
+    );
+  };
+
+  const handleStartLivePush = () => {
+    if (!streamConfig.pushUrl.trim() || !streamConfig.videoId.trim()) {
+      openLiveDialog();
+      return;
+    }
+    void publish(
+      servicesTopic,
+      buildLiveStartPushPayload({
+        urlType: streamConfig.pushUrlType,
+        url: streamConfig.pushUrl,
+        videoId: streamConfig.videoId,
+        videoQuality: streamConfig.videoQuality,
+      }),
+      `下发开始推流 (${streamConfig.videoId})`,
+    );
+  };
+
+  const handleStopLivePush = () => {
+    void publish(
+      servicesTopic,
+      buildLiveStopPushPayload(streamConfig.videoId || defaultVideoId),
+      "下发停止推流",
+    );
+  };
+
+  const handleSwitchLens = (lens: "wide" | "zoom" | "ir") => {
+    setSelectedLens(lens);
+    void publish(
+      servicesTopic,
+      buildLiveLensChangePayload(lens, {
+        payloadIndex: selectedPayload,
+        videoId: streamConfig.videoId || defaultVideoId,
+      }),
+      `切换镜头 (${lens})`,
+    );
+  };
+
+  const handleAimPoint = useCallback(
+    (x: number, y: number) => {
+      void publish(
+        servicesTopic,
+        buildCameraAimPayload({
+          payloadIndex: selectedPayload,
+          cameraType: selectedLens,
+          locked: gimbalLocked,
+          x,
+          y,
+        }),
+        `指点云台 (${(x * 100).toFixed(0)}%, ${(y * 100).toFixed(0)}%)`,
+      );
+    },
+    [gimbalLocked, publish, selectedLens, selectedPayload, servicesTopic],
+  );
+
+  const handleScreenDrag = useCallback(
+    (pitchSpeed: number, yawSpeed: number) => {
+      void publish(
+        servicesTopic,
+        buildCameraScreenDragPayload({
+          payloadIndex: selectedPayload,
+          locked: gimbalLocked,
+          pitchSpeed,
+          yawSpeed,
+        }),
+      );
+    },
+    [gimbalLocked, publish, selectedPayload, servicesTopic],
+  );
+
+  const dispatchZoom = useCallback(
+    (nextZoom: number, cameraType: "zoom" | "ir") => {
+      lastZoomDispatchAtRef.current = Date.now();
+      pendingZoomRef.current = null;
+      void publish(
+        servicesTopic,
+        buildCameraFocalLengthPayload({
+          payloadIndex: selectedPayload,
+          cameraType,
+          zoomFactor: nextZoom,
+        }),
+        `变焦 ${nextZoom}x`,
+      );
+    },
+    [publish, selectedPayload, servicesTopic],
+  );
+
+  const handleWheelZoom = useCallback(
+    (direction: 1 | -1) => {
+      const cameraType: "zoom" | "ir" = selectedLens === "ir" ? "ir" : "zoom";
+      const maxZoom = cameraType === "ir" ? ZOOM_MAX_IR : ZOOM_MAX_VISIBLE;
+      const curr = Math.round(zoomFactorRef.current);
+      const nextZoom = Math.max(ZOOM_MIN_FACTOR, Math.min(maxZoom, curr + direction));
+      if (nextZoom === curr) return;
+
+      zoomFactorRef.current = nextZoom;
+      setZoomFactor(nextZoom);
+
+      const elapsed = Date.now() - lastZoomDispatchAtRef.current;
+      if (elapsed >= WHEEL_ZOOM_THROTTLE_MS) {
+        if (wheelZoomTimerRef.current) {
+          window.clearTimeout(wheelZoomTimerRef.current);
+          wheelZoomTimerRef.current = null;
+        }
+        dispatchZoom(nextZoom, cameraType);
+      } else {
+        pendingZoomRef.current = { zoom: nextZoom, cameraType };
+        if (!wheelZoomTimerRef.current) {
+          wheelZoomTimerRef.current = window.setTimeout(() => {
+            wheelZoomTimerRef.current = null;
+            const pending = pendingZoomRef.current;
+            if (pending) {
+              dispatchZoom(pending.zoom, pending.cameraType);
+            }
+          }, WHEEL_ZOOM_THROTTLE_MS - elapsed);
+        }
+      }
+    },
+    [dispatchZoom, selectedLens],
+  );
+
+  // 合并高频 DRC OSD 与常规 OSD
+  const drcOsd = drcSession?.osd ?? null;
+  const heading = drcOsd?.attitudeHead ?? aircraft?.attitude_head ?? 0;
+  const roll = aircraft?.attitude_roll ?? 0;
+  const pitch = aircraft?.attitude_pitch ?? 0;
+  const lat = drcOsd?.latitude ?? aircraft?.latitude ?? null;
+  const lon = drcOsd?.longitude ?? aircraft?.longitude ?? null;
+  const relHeight = drcOsd?.elevation ?? aircraft?.elevation ?? null;
+  const aslHeight = drcOsd?.height ?? aircraft?.height ?? null;
+  const ultrasonicHeight = drcOsd?.ultrasonicHeight ?? aircraft?.ultrasonic_height ?? null;
+  const hSpeed = drcOsd?.horizontalSpeed ?? aircraft?.horizontal_speed ?? 0;
+  const vSpeed = drcOsd?.verticalSpeed ?? aircraft?.vertical_speed ?? 0;
+  const gimbalPitch = drcOsd?.gimbalPitch ?? aircraft?.gimbal_pitch ?? null;
+  const homeDistance = drcOsd?.homeDistance ?? aircraft?.home_distance ?? null;
+  const windSpeed =
+    drcOsd?.windSpeed != null
+      ? drcOsd.windSpeed / 10
+      : (aircraft?.wind_speed ?? dock?.wind_speed ?? null);
+  const batteryPct = aircraft?.battery?.capacity_percent ?? null;
+  const rttMs = drcSession?.heartbeat.rttMs ?? null;
+  const sdrDelayMs = drcSession?.delay?.sdrCmdDelayMs ?? null;
+
+  // 基于实时遥测（mode_code + 相对高度 + 在舱态）判定在空与返航状态，精确约束左侧起飞/指点/返航按钮
+  const flightPhase = deriveFlightPhase(dock, aircraft, relHeight);
+  const isAirborne = flightPhase.isAirborne;
+  const isReturningHome = flightPhase.isReturning || (rthRequested && isAirborne);
+  const aircraftModeLabel =
+    typeof aircraft?.mode_code === "number"
+      ? (AIRCRAFT_MODE_MAP[aircraft.mode_code] ?? null)
+      : null;
+
+  useEffect(() => {
+    if (!flightPhase.isAirborne && rthRequested) {
+      setRthRequested(false);
+    }
+  }, [flightPhase.isAirborne, rthRequested]);
+
+  // 起飞指令成功（services_reply result=0 / takeoff_to_point_progress）、推流成功或检测到刚起飞离舱时，
+  // 若当前画面未在播放且已配置拉流地址，自动开启 90 秒周期重连窗口，待飞机开机推流后立即出画
+  const lastStreamWakeAt = drcSession?.lastStreamWakeAt ?? null;
+  useEffect(() => {
+    const wakeTriggered =
+      lastStreamWakeAt !== null && lastStreamWakeAt !== lastStreamWakeRef.current;
+    const justTookOff = isAirborne && !wasAirborneRef.current;
+    wasAirborneRef.current = isAirborne;
+    if (wakeTriggered) {
+      lastStreamWakeRef.current = lastStreamWakeAt;
+    }
+
+    if (
+      (wakeTriggered || justTookOff) &&
+      streamConfig.playUrl.trim() &&
+      streamState !== "playing"
+    ) {
+      setAutoRetryUntil(Date.now() + 90_000);
+      setStreamReconnectToken((t) => t + 1);
+    }
+  }, [isAirborne, lastStreamWakeAt, streamConfig.playUrl, streamState]);
+
+  useEffect(() => {
+    if (streamState === "playing" && autoRetryUntil !== null) {
+      setAutoRetryUntil(null);
+    }
+  }, [autoRetryUntil, streamState]);
+
   return (
     <VStack width="100vw" height="100vh" className="relative overflow-hidden select-none bg-black">
-      {/* WebRTC 直播背景 */}
-      <video
-        ref={videoRef}
-        autoPlay
-        playsInline
-        muted
-        className="absolute inset-0 size-full object-cover z-0"
+      {/* 1. 100% 全屏铺满实时图传背景（DJI RC Plus 核心沉浸画布） */}
+      <VStack className="absolute inset-0 z-0">
+        <DrcVideoStage
+          playUrl={streamConfig.playUrl}
+          protocolMode={streamConfig.protocolMode}
+          reconnectToken={streamReconnectToken}
+          autoRetryUntil={autoRetryUntil}
+          aimEnabled={canPublish && isMqttConnected}
+          zoomFactor={zoomFactor}
+          videoFit={isWindowMaximized && coverWhenMaximized ? "cover" : "contain"}
+          onAimPoint={handleAimPoint}
+          onScreenDrag={handleScreenDrag}
+          onWheelZoom={handleWheelZoom}
+          onVideoDimensions={(w, h) => {
+            void window.commands.windowFitAspectRatio(w, h);
+          }}
+          onStateChange={(nextState) => setStreamState(nextState)}
+          onOpenStreamConfig={openLiveDialog}
+        />
+      </VStack>
+
+      {/* 2. 顶部极细半透明遥测带（42px，DJI Pilot 2 招牌顶部状态栏） */}
+      <HStack
+        width="100%"
+        height={42}
+        align="center"
+        justify="between"
+        paddingInline={3}
+        gap={3}
+        className="title-bar absolute top-0 left-0 right-0 z-30 border-b border-white/10 bg-black/70 backdrop-blur-md"
       >
-        <track kind="captions" />
-      </video>
-
-      {/* 顶部栏 */}
-      <VStack className="absolute top-0 left-0 right-0 z-40">
-        <LayoutHeader hasDivider padding={2} height={52} label="DRC 飞行控制顶部栏">
-          <HStack
-            className="title-bar"
-            width="100%"
-            height="100%"
-            align="center"
-            justify="between"
-            gap={3}
-            paddingInline={2}
-          >
-            <HStack align="center" gap={2}>
-              <Badge
-                variant="success"
-                icon={<Icon icon={RadioTower} size="xsm" />}
-                label={dockName}
+        {/* 左：设备名 + DRC 链路胶囊（未建链时直接提供一键抢权/建链） */}
+        <HStack align="center" gap={2} className="no-drag">
+          <Icon icon={RadioTower} size="sm" color="accent" />
+          <Text weight="semibold">{dockName}</Text>
+          <Badge
+            variant={
+              isDrcActive
+                ? "success"
+                : drcSession?.drcMode === "entering"
+                  ? "info"
+                  : drcSession?.drcMode === "error"
+                    ? "error"
+                    : "neutral"
+            }
+            label={
+              isDrcActive
+                ? rttMs !== null
+                  ? `DRC · ${rttMs}ms`
+                  : "DRC 在线"
+                : drcSession?.drcMode === "entering"
+                  ? "DRC 建链中…"
+                  : "未建链"
+            }
+          />
+          {!isDrcActive && canPublish && isMqttConnected && (
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={<Icon icon={KeyRound} size="xsm" />}
+                label="抢权"
+                onClick={handleGrabFlightAuth}
               />
-              <Code color="secondary">{dockSn}</Code>
-              {aircraftSn && <Code color="secondary">✦ {aircraftSn}</Code>}
-            </HStack>
-
-            <HStack className="no-drag" align="center" gap={3}>
-              <HStack align="center" gap={1.5}>
-                <Icon icon={Signal} size="xsm" color="success" />
-                <Text type="supporting" weight="semibold">
-                  4G
-                </Text>
-                <Code color="secondary">
-                  {dock?.network_state?.rate != null ? `${dock.network_state.rate}kbps` : "N/A"}
-                </Code>
-              </HStack>
-
-              <Badge
-                variant="success"
-                label={`RTK ${aircraft?.position_state?.rtk_number ?? "--"}`}
+              <Button
+                size="sm"
+                variant="primary"
+                icon={<Icon icon={Link2} size="xsm" />}
+                label="进入 DRC"
+                onClick={openEnterDialog}
               />
+            </>
+          )}
+          {isDrcActive && flightLoop.sendHz > 0 && (
+            <Badge variant="info" label={`${flightLoop.sendHz} Hz`} />
+          )}
+          {aircraftModeLabel && (
+            <Badge variant={isReturningHome ? "warning" : "neutral"} label={aircraftModeLabel} />
+          )}
+        </HStack>
 
-              <Badge
-                variant={(aircraft?.battery?.capacity_percent ?? 100) <= 20 ? "error" : "success"}
-                label={`⚡ ${aircraft?.battery?.capacity_percent ?? "--"}%${
-                  dock?.drone_charge_state?.state === 1 ? " 充电" : ""
-                }`}
-              />
+        {/* 右：精简航空状态条（安全锁 / 信号 / RTK / 电量 / 窗口控制） */}
+        <HStack align="center" gap={2} className="no-drag">
+          <Button
+            size="sm"
+            variant={canPublish ? "secondary" : "destructive"}
+            icon={<Icon icon={canPublish ? ShieldCheck : ShieldAlert} size="xsm" />}
+            label={canPublish ? "主动调试" : "只读锁定"}
+            onClick={() => {
+              const next: WorkMode = canPublish ? "observer" : "active";
+              void setWorkMode(next);
+            }}
+          />
 
-              <Divider orientation="vertical" />
-
-              <HStack align="center" gap={0.5}>
-                <IconButton
-                  label="最小化"
-                  variant="ghost"
-                  size="sm"
-                  icon={<Icon icon={Minus} size="sm" />}
-                  onClick={() => void window.commands.windowMinimize()}
-                />
-                <IconButton
-                  label="最大化"
-                  variant="ghost"
-                  size="sm"
-                  icon={<Icon icon={Square} size="xsm" />}
-                  onClick={() => void window.commands.windowMaximize()}
-                />
-                <IconButton
-                  label="关闭"
-                  variant="ghost"
-                  size="sm"
-                  icon={<Icon icon={X} size="sm" />}
-                  onClick={() => void window.commands.windowClose()}
-                />
-              </HStack>
-            </HStack>
+          <HStack align="center" gap={1.5}>
+            <StatusDot
+              variant={isMqttConnected ? "success" : "error"}
+              label={isMqttConnected ? "在线" : "断开"}
+            />
+            <Icon icon={Signal} size="xsm" color="success" />
+            <Text type="supporting" color="secondary" hasTabularNumbers>
+              {sdrDelayMs !== null ? `${sdrDelayMs}ms` : isMqttConnected ? "4G" : "离线"}
+            </Text>
           </HStack>
-        </LayoutHeader>
-      </VStack>
 
-      {/* 左侧：飞行控制 */}
-      <VStack width={172} gap={2} className="absolute left-5 top-1/2 -translate-y-1/2 z-30">
-        <Card padding={3} elevation="high">
-          <VStack gap={2}>
-            <Heading level={6} color="secondary">
-              飞行控制
-            </Heading>
-            <Button
-              label="一键起飞"
-              variant="primary"
-              width="100%"
-              icon={<Icon icon={Upload} size="sm" />}
-              onClick={handleTakeoff}
-            />
-            <Button
-              label={isReturningHome ? "取消返航" : "一键返航"}
-              variant="secondary"
-              width="100%"
-              icon={<Icon icon={Home} size="sm" />}
-              onClick={isReturningHome ? handleCancelReturnHome : handleReturnHome}
-            />
-            <Divider />
-            <Button
-              label="急停"
-              variant="destructive"
-              width="100%"
-              icon={<Icon icon={Octagon} size="sm" />}
-              onClick={() => setIsEmergencyDialogOpen(true)}
-            />
-          </VStack>
-        </Card>
-      </VStack>
+          <Badge
+            variant={aircraft?.position_state?.is_fixed === 1 ? "success" : "warning"}
+            label={`RTK ${aircraft?.position_state?.rtk_number ?? "--"}`}
+          />
 
-      {/* 右侧：负载控制 */}
-      <VStack width={148} gap={2} className="absolute right-5 top-1/2 -translate-y-1/2 z-30">
-        <Card padding={3} elevation="high">
-          <VStack gap={2}>
-            <Heading level={6} color="secondary">
-              负载控制
-            </Heading>
-            <Button
-              label="拍照"
-              variant="secondary"
-              width="100%"
-              icon={<Icon icon={Camera} size="sm" />}
-              onClick={() => publish(servicesTopic, { data: {}, method: "camera_photo_take" })}
+          <Badge
+            variant={
+              batteryPct === null
+                ? "neutral"
+                : batteryPct <= 20
+                  ? "error"
+                  : batteryPct <= 35
+                    ? "warning"
+                    : "success"
+            }
+            label={`⚡ ${batteryPct ?? "--"}%`}
+          />
+
+          <Divider orientation="vertical" />
+
+          <HStack align="center" gap={0.5}>
+            <IconButton
+              label="最小化"
+              variant="ghost"
+              size="sm"
+              icon={<Icon icon={Minus} size="sm" />}
+              onClick={() => void window.commands.windowMinimize()}
             />
-            <Button
-              label="录像"
-              variant="secondary"
-              width="100%"
-              icon={<Icon icon={Circle} size="xsm" color="error" />}
-              onClick={() => publish(servicesTopic, { data: {}, method: "camera_recording_start" })}
+            <IconButton
+              label="最大化"
+              variant="ghost"
+              size="sm"
+              icon={<Icon icon={Square} size="xsm" />}
+              onClick={() => void window.commands.windowMaximize()}
             />
-          </VStack>
-        </Card>
-      </VStack>
+            <IconButton
+              label="关闭"
+              variant="ghost"
+              size="sm"
+              icon={<Icon icon={X} size="sm" />}
+              onClick={() => void window.commands.windowClose()}
+            />
+          </HStack>
+        </HStack>
+      </HStack>
 
-      {/* 左下角：小地图 */}
-      <VStack width={256} height={176} className="absolute left-5 bottom-5 z-30 overflow-hidden">
-        <Card padding={0} elevation="high" width="100%" height="100%">
-          <VStack width="100%" height="100%" className="relative">
-            <svg className="absolute inset-0 size-full" viewBox="0 0 256 176">
-              <title>飞行器位置小地图</title>
-              {[0, 24.5, 49, 73.5, 98, 122.5, 147, 171.5].map((y) => (
-                <line
-                  key={`h-${y}`}
-                  x1="0"
-                  y1={y}
-                  x2="256"
-                  y2={y}
-                  stroke="var(--color-border)"
-                  strokeWidth="0.6"
-                />
-              ))}
-              {[0, 25.6, 51.2, 76.8, 102.4, 128, 153.6, 179.2, 204.8, 230.4, 256].map((x) => (
-                <line
-                  key={`v-${x}`}
-                  x1={x}
-                  y1="0"
-                  x2={x}
-                  y2="176"
-                  stroke="var(--color-border)"
-                  strokeWidth="0.6"
-                />
-              ))}
-              <path
-                d="M 52 132 Q 99 86 116 80 Q 151 66 180 48"
-                stroke="var(--color-warning)"
-                strokeWidth="2"
-                strokeDasharray="4 3"
-                fill="none"
-              />
-              <circle
-                cx="52"
-                cy="132"
-                r="10"
-                fill="var(--color-background-surface)"
-                stroke="var(--color-text-primary)"
-                strokeWidth="1.5"
-              />
-              <text
-                x="52"
-                y="136"
-                textAnchor="middle"
-                fill="var(--color-text-primary)"
-                fontSize="10"
-                fontWeight="700"
-              >
-                H
-              </text>
-              <circle cx="180" cy="48" r="5" fill="var(--color-success)" />
-            </svg>
-
-            <VStack gap={0.5} className="absolute top-1 right-1 z-10">
-              <IconButton
-                label="放大地图"
-                variant="secondary"
-                size="sm"
-                icon={<Icon icon={Plus} size="xsm" />}
-                onClick={() => {}}
-              />
-              <IconButton
-                label="缩小地图"
-                variant="secondary"
-                size="sm"
-                icon={<Icon icon={Minus} size="xsm" />}
-                onClick={() => {}}
-              />
-            </VStack>
-
-            <HStack align="center" gap={1} className="absolute bottom-1 left-2 z-10">
-              <Icon icon={Navigation} size="xsm" color="info" />
-              <Text type="supporting" weight="bold">
-                N
+      {/* 3. 顶部居中瞬态提示带（仅在告警/安全护栏/指令回执时出现，平时 0 遮挡） */}
+      {(flightLoop.safetyNotice || drcSession?.lastInvalidNotice || toast) && (
+        <VStack
+          align="center"
+          gap={1.5}
+          className="absolute top-14 left-1/2 -translate-x-1/2 z-30 pointer-events-none"
+        >
+          {flightLoop.safetyNotice && (
+            <HStack
+              align="center"
+              gap={2}
+              paddingInline={3}
+              paddingBlock={1.5}
+              className="pointer-events-auto rounded-full border border-white/15 bg-black/80 backdrop-blur-md shadow-lg"
+            >
+              <Icon icon={ShieldCheck} size="sm" color="warning" />
+              <Text type="supporting" weight="medium">
+                {flightLoop.safetyNotice}
               </Text>
+              <IconButton
+                size="sm"
+                variant="ghost"
+                label="关闭提示"
+                icon={<Icon icon={X} size="xsm" />}
+                onClick={flightLoop.clearSafetyNotice}
+              />
             </HStack>
-          </VStack>
-        </Card>
+          )}
+          {!flightLoop.safetyNotice && toast && (
+            <HStack
+              align="center"
+              gap={1.5}
+              paddingInline={3}
+              paddingBlock={1}
+              className="rounded-full border border-white/15 bg-black/75 backdrop-blur-md shadow-lg"
+            >
+              <StatusDot
+                variant={
+                  toast.variant === "error"
+                    ? "error"
+                    : toast.variant === "warning"
+                      ? "warning"
+                      : toast.variant === "success"
+                        ? "success"
+                        : "neutral"
+                }
+                label={toast.variant}
+              />
+              <Text type="supporting">{toast.text}</Text>
+            </HStack>
+          )}
+        </VStack>
+      )}
+
+      {/* 4. 左侧悬浮飞行动作列（DJI RC Plus 左侧高频 4 键，随在空/返航状态实时互锁） */}
+      <VStack
+        gap={1.5}
+        padding={1.5}
+        className="absolute left-4 top-1/2 -translate-y-1/2 z-20 rounded-2xl border border-white/10 bg-black/65 backdrop-blur-md shadow-lg"
+      >
+        <Button
+          size="sm"
+          variant={isAirborne ? "secondary" : "primary"}
+          width="100%"
+          icon={<Icon icon={Upload} size="xsm" />}
+          label={isAirborne ? "已起飞" : "起飞"}
+          isDisabled={!canPublish || !isMqttConnected || isAirborne}
+          onClick={() => {
+            setTakeoffParams(buildDefaultTakeoffParams());
+            setShowTakeoffDialog(true);
+          }}
+        />
+        <Button
+          size="sm"
+          variant="secondary"
+          width="100%"
+          icon={<Icon icon={Navigation} size="xsm" />}
+          label="指点"
+          isDisabled={!canPublish || !isMqttConnected || !isAirborne}
+          onClick={() => {
+            setFlyToParams({
+              latitude: lat ?? dock?.latitude ?? 0,
+              longitude: lon ?? dock?.longitude ?? 0,
+              height: aslHeight !== null ? Math.round(aslHeight) : 100,
+              max_speed: 8,
+            });
+            setShowFlyToDialog(true);
+          }}
+        />
+        <Button
+          size="sm"
+          variant={isReturningHome ? "destructive" : "secondary"}
+          width="100%"
+          icon={<Icon icon={Home} size="xsm" />}
+          label={isReturningHome ? "取消" : "返航"}
+          isDisabled={!canPublish || !isMqttConnected || !isAirborne}
+          onClick={() => {
+            if (isReturningHome) {
+              void publish(servicesTopic, buildReturnHomeCancelPayload(), "请求取消返航");
+              setRthRequested(false);
+            } else {
+              void publish(servicesTopic, buildReturnHomePayload(), "请求一键返航");
+              setRthRequested(true);
+            }
+          }}
+        />
+        <Divider />
+        <Button
+          size="sm"
+          variant="destructive"
+          width="100%"
+          icon={<Icon icon={Octagon} size="xsm" />}
+          label="急停"
+          isDisabled={!canPublish || !isMqttConnected}
+          onClick={handleEmergencyBrake}
+        />
       </VStack>
 
-      {/* 底部 HUD */}
-      <VStack className="absolute left-72 right-5 bottom-5 z-30">
-        <Card padding={4} elevation="high">
-          <Grid columns={4} gap={4} align="center">
-            <VStack gap={2}>
-              <TelemetryRow
-                label="水平"
-                value={(aircraft?.horizontal_speed ?? 0).toFixed(1)}
-                unit="m/s"
-              />
-              <TelemetryRow
-                label="垂直"
-                value={(aircraft?.vertical_speed ?? 0).toFixed(1)}
-                unit="m/s"
-              />
-            </VStack>
+      {/* 5. 右侧悬浮大疆风格相机与云台控制柱 */}
+      <VStack
+        gap={2}
+        padding={2}
+        align="center"
+        className="absolute right-4 top-1/2 -translate-y-1/2 z-20 rounded-2xl border border-white/10 bg-black/65 backdrop-blur-md shadow-lg"
+      >
+        {/* 镜头一键切换（广角 / 变焦 / 红外） */}
+        <VStack gap={1} width="100%">
+          {(
+            [
+              ["wide", "广角"],
+              ["zoom", "变焦"],
+              ["ir", "红外"],
+            ] as const
+          ).map(([lens, label]) => (
+            <Button
+              key={lens}
+              size="sm"
+              variant={selectedLens === lens ? "primary" : "ghost"}
+              width="100%"
+              label={label}
+              isDisabled={!canPublish || !isMqttConnected}
+              onClick={() => handleSwitchLens(lens)}
+            />
+          ))}
+        </VStack>
 
-            <VStack align="center" justify="center">
-              <AttitudeIndicator
-                roll={roll}
-                pitch={pitch}
-                heading={aircraft?.attitude_head ?? 0}
-                size={118}
-              />
-            </VStack>
+        <Divider />
 
-            <VStack gap={2}>
-              <TelemetryRow label="海拔" value={(aircraft?.elevation ?? 0).toFixed(1)} unit="m" />
-              <TelemetryRow label="相对" value={(aircraft?.height ?? 0).toFixed(1)} unit="m" />
-              <TelemetryRow
-                label="超声"
-                value={(aircraft?.ultrasonic_height ?? 0).toFixed(1)}
-                unit="m"
-              />
-            </VStack>
+        {/* 当前倍率显示（滚轮直接 ±1x 调节，点击复位 1x） */}
+        <Button
+          size="sm"
+          variant="secondary"
+          width="100%"
+          label={`${zoomFactor}x`}
+          isDisabled={!canPublish || !isMqttConnected}
+          onClick={() => {
+            if (zoomFactor === 1) return;
+            zoomFactorRef.current = 1;
+            setZoomFactor(1);
+            dispatchZoom(1, selectedLens === "ir" ? "ir" : "zoom");
+          }}
+        />
 
-            <StatusCard aircraft={aircraft} />
-          </Grid>
-        </Card>
+        <Divider />
+
+        {/* 拍照 / 录像模式切换 + 主快门键 */}
+        <HStack gap={1}>
+          <IconButton
+            size="sm"
+            variant={cameraMode === "photo" ? "primary" : "ghost"}
+            label="拍照模式"
+            icon={<Icon icon={Camera} size="xsm" />}
+            isDisabled={!canPublish || !isMqttConnected}
+            onClick={() => {
+              setCameraMode("photo");
+              void publish(
+                servicesTopic,
+                buildCameraModeSwitchPayload(selectedPayload, 0),
+                "切换拍照模式",
+              );
+            }}
+          />
+          <IconButton
+            size="sm"
+            variant={cameraMode === "video" ? "primary" : "ghost"}
+            label="录像模式"
+            icon={<Icon icon={Video} size="xsm" />}
+            isDisabled={!canPublish || !isMqttConnected}
+            onClick={() => {
+              setCameraMode("video");
+              void publish(
+                servicesTopic,
+                buildCameraModeSwitchPayload(selectedPayload, 1),
+                "切换录像模式",
+              );
+            }}
+          />
+        </HStack>
+
+        {cameraMode === "photo" ? (
+          <Button
+            size="md"
+            variant="primary"
+            width="100%"
+            icon={<Icon icon={Camera} size="sm" />}
+            label="拍照"
+            isDisabled={!canPublish || !isMqttConnected}
+            onClick={() =>
+              void publish(
+                servicesTopic,
+                buildDrcServicePayload("camera_photo_take", { payload_index: selectedPayload }),
+                "触发拍照",
+              )
+            }
+          />
+        ) : (
+          <Button
+            size="md"
+            variant={isRecording ? "destructive" : "primary"}
+            width="100%"
+            icon={<Icon icon={isRecording ? Square : Circle} size="sm" />}
+            label={isRecording ? "停止" : "录像"}
+            isDisabled={!canPublish || !isMqttConnected}
+            onClick={() => {
+              const method = isRecording ? "camera_recording_stop" : "camera_recording_start";
+              void publish(
+                servicesTopic,
+                buildDrcServicePayload(method, { payload_index: selectedPayload }),
+                isRecording ? "停止录像" : "开始录像",
+              );
+              setIsRecording((prev) => !prev);
+            }}
+          />
+        )}
+
+        <Divider />
+
+        {/* 云台高频动作：图标 + 文字直出，与下方自由/锁头风格统一 */}
+        <VStack gap={1} width="100%">
+          <Button
+            size="sm"
+            variant="ghost"
+            width="100%"
+            icon={<Icon icon={Crosshair} size="xsm" />}
+            label="回中"
+            isDisabled={!canPublish || !isMqttConnected}
+            onClick={() =>
+              void publish(servicesTopic, buildGimbalResetPayload(selectedPayload, 0), "云台回中")
+            }
+          />
+          <Button
+            size="sm"
+            variant="ghost"
+            width="100%"
+            icon={<Icon icon={ArrowDown} size="xsm" />}
+            label="朝下"
+            isDisabled={!canPublish || !isMqttConnected}
+            onClick={() =>
+              void publish(servicesTopic, buildGimbalResetPayload(selectedPayload, 1), "云台朝下")
+            }
+          />
+        </VStack>
+        <Button
+          size="sm"
+          variant={gimbalLocked ? "primary" : "ghost"}
+          width="100%"
+          icon={<Icon icon={gimbalLocked ? Lock : LockOpen} size="xsm" />}
+          label={gimbalLocked ? "锁头" : "自由"}
+          onClick={() => setGimbalLocked((prev) => !prev)}
+        />
       </VStack>
 
-      <TakeoffDialog
-        isOpen={showTakeoffPanel}
-        params={takeoffParams}
-        setParams={setTakeoffParams}
-        onConfirm={handleTakeoffConfirm}
-        onOpenChange={setShowTakeoffPanel}
+      {/* 6. 左下角：DJI 迷你悬浮雷达 */}
+      <VStack className="absolute left-4 bottom-4 z-20">
+        <TacticalRadarCard
+          homeLat={dock?.latitude ?? null}
+          homeLon={dock?.longitude ?? null}
+          droneLat={lat}
+          droneLon={lon}
+          headingDeg={heading}
+          trail={drcSession?.trail ?? []}
+          hsi={drcSession?.hsi ?? null}
+          onClearTrail={() => clearTrail(gatewaySn)}
+        />
+      </VStack>
+
+      {/* 7. 底部居中：按需虚拟双摇杆 + 紧凑 PFD 主飞行仪表盘 */}
+      <VStack align="center" gap={2} className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20">
+        {/* 实时按键捕获指示（仅在按下飞控按键时显示） */}
+        {flightLoop.activeKeys.length > 0 && (
+          <HStack
+            gap={1}
+            paddingInline={3}
+            paddingBlock={1}
+            className="rounded-full border border-white/15 bg-black/70 backdrop-blur-md"
+          >
+            {flightLoop.activeKeys.map((code) => (
+              <Badge
+                key={code}
+                variant="info"
+                label={code.replace(/^Key/, "").replace(/^Arrow/, "")}
+              />
+            ))}
+          </HStack>
+        )}
+
+        <HStack align="end" gap={3}>
+          {showVirtualSticks && (
+            <VirtualJoystickPad
+              title="油门 / 偏航"
+              verticalLabel="T"
+              horizontalLabel="Y"
+              verticalValue={flightLoop.liveStick.throttle}
+              horizontalValue={flightLoop.liveStick.yaw}
+              isDisabled={!isDrcActive || !canPublish || !isMqttConnected}
+              onAxesChange={(x, y) => flightLoop.setVirtualAxes({ yaw: x, throttle: y })}
+            />
+          )}
+
+          <FlightInstrumentCluster
+            roll={roll}
+            pitch={pitch}
+            heading={heading}
+            gimbalPitch={gimbalPitch}
+            relHeight={relHeight}
+            aslHeight={aslHeight}
+            ultrasonicHeight={ultrasonicHeight}
+            horizontalSpeed={hSpeed}
+            verticalSpeed={vSpeed}
+            homeDistance={homeDistance}
+            windSpeed={windSpeed}
+          />
+
+          {showVirtualSticks && (
+            <VirtualJoystickPad
+              title="俯仰 / 横滚"
+              verticalLabel="P"
+              horizontalLabel="R"
+              verticalValue={flightLoop.liveStick.pitch}
+              horizontalValue={flightLoop.liveStick.roll}
+              isDisabled={!isDrcActive || !canPublish || !isMqttConnected}
+              onAxesChange={(x, y) => flightLoop.setVirtualAxes({ roll: x, pitch: y })}
+            />
+          )}
+        </HStack>
+      </VStack>
+
+      {/* 8. 右下角：极简工具胶囊（虚拟摇杆 / 满屏填充 / 回执日志 / 设置抽屉） */}
+      <HStack
+        gap={1}
+        padding={1.5}
+        className="absolute right-4 bottom-4 z-20 rounded-xl border border-white/10 bg-black/65 backdrop-blur-md shadow-lg"
+      >
+        {isWindowMaximized && (
+          <Button
+            size="sm"
+            variant={coverWhenMaximized ? "primary" : "ghost"}
+            icon={<Icon icon={Maximize2} size="xsm" />}
+            label={coverWhenMaximized ? "铺满" : "原比例"}
+            onClick={() => setCoverWhenMaximized((v) => !v)}
+          />
+        )}
+        <Button
+          size="sm"
+          variant={showVirtualSticks ? "primary" : "ghost"}
+          icon={<Icon icon={Gamepad2} size="xsm" />}
+          label="摇杆"
+          onClick={() => setShowVirtualSticks((v) => !v)}
+        />
+        <Button
+          size="sm"
+          variant={drawerOpen && drawerTab === "logs" ? "primary" : "ghost"}
+          icon={<Icon icon={ScrollText} size="xsm" />}
+          label="日志"
+          onClick={() => openDrawer("logs")}
+        />
+        <Button
+          size="sm"
+          variant={drawerOpen && drawerTab !== "logs" ? "primary" : "ghost"}
+          icon={<Icon icon={Settings2} size="xsm" />}
+          label="设置"
+          onClick={() => openDrawer("flight")}
+        />
+      </HStack>
+
+      {/* 9. 右侧滑出式工程设置抽屉（默认收起，不打扰主飞行视野） */}
+      <DrcSettingsDrawer
+        isOpen={drawerOpen}
+        initialTab={drawerTab}
+        onClose={() => setDrawerOpen(false)}
+        canPublish={canPublish}
+        isMqttConnected={isMqttConnected}
+        isDrcActive={isDrcActive}
+        drcSession={drcSession}
+        sendHz={flightLoop.sendHz}
+        controlMode={controlMode}
+        onChangeControlMode={setControlMode}
+        sensitivity={sensitivity}
+        onChangeSensitivity={setSensitivity}
+        drcMaxSpeed={drcMaxSpeed}
+        onChangeDrcMaxSpeed={(v) => {
+          setDrcMaxSpeed(v);
+          void publish(
+            drcTopic,
+            buildDrcSetFlyingMaxSpeedPayload(Number(v)),
+            `设置最大飞行速度 ${v} m/s`,
+          );
+        }}
+        keyboardEnabled={keyboardEnabled}
+        onChangeKeyboardEnabled={setKeyboardEnabled}
+        gamepadName={flightLoop.gamepadName}
+        onGrabFlightAuth={handleGrabFlightAuth}
+        onOpenDrcEnter={openEnterDialog}
+        onDrcExit={() => void handleDrcExit()}
+        payloadOptions={payloadOptions}
+        selectedPayload={selectedPayload}
+        onChangePayload={setSelectedPayload}
+        onGrabPayloadAuth={handleGrabPayloadAuth}
+        streamQuality={streamConfig.videoQuality}
+        onChangeStreamQuality={(quality) => {
+          saveStreamConfig({ ...streamConfig, videoQuality: quality });
+          void publish(
+            servicesTopic,
+            buildLiveSetQualityPayload(streamConfig.videoId || defaultVideoId, quality),
+            `设置清晰度 (${quality})`,
+          );
+        }}
+        onOpenStreamConfig={openLiveDialog}
+        onStartLivePush={handleStartLivePush}
+        onStopLivePush={handleStopLivePush}
+        onSwitchDockFpv={(pos) =>
+          void publish(
+            servicesTopic,
+            buildLiveCameraChangePayload(`${dockSn}/165-0-7/normal-0`, pos),
+            pos === 0 ? "切换机场舱内 FPV" : "切换机场舱外 FPV",
+          )
+        }
       />
 
-      <AlertDialog
-        isOpen={isEmergencyDialogOpen}
-        onOpenChange={setIsEmergencyDialogOpen}
-        title="确认执行紧急停桨？"
-        description="急停将立即停止所有电机，飞行器会直接坠落。仅在危及人身或重大财产安全时执行。"
-        actionLabel="确认急停"
-        cancelLabel="取消"
-        actionVariant="destructive"
-        onAction={handleEmergencyStopConfirm}
+      {/* 10. 标准弹窗组 */}
+      <DrcEnterDialog
+        isOpen={showEnterDialog}
+        params={enterParams}
+        setParams={setEnterParams}
+        onConfirm={() => void handleConfirmDrcEnter()}
+        onOpenChange={setShowEnterDialog}
+      />
+
+      <DrcLiveConfigDialog
+        isOpen={showLiveDialog}
+        config={draftStreamConfig}
+        setConfig={setDraftStreamConfig}
+        canPublish={canPublish && isMqttConnected}
+        onSaveAndPlay={() => {
+          saveStreamConfig(draftStreamConfig);
+          setShowLiveDialog(false);
+        }}
+        onStartPushAndPlay={() => {
+          saveStreamConfig(draftStreamConfig);
+          void publish(
+            servicesTopic,
+            buildLiveStartPushPayload({
+              urlType: draftStreamConfig.pushUrlType,
+              url: draftStreamConfig.pushUrl,
+              videoId: draftStreamConfig.videoId,
+              videoQuality: draftStreamConfig.videoQuality,
+            }),
+            `下发开始推流 (${draftStreamConfig.videoId})`,
+          );
+          setShowLiveDialog(false);
+        }}
+        onOpenChange={setShowLiveDialog}
+      />
+
+      <DrcTakeoffDialog
+        isOpen={showTakeoffDialog}
+        params={takeoffParams}
+        setParams={setTakeoffParams}
+        preflight={preflightReport}
+        onConfirm={() => {
+          void publish(
+            servicesTopic,
+            buildTakeoffToPointPayload(takeoffParams),
+            `下发一键起飞 (安全高 ${takeoffParams.security_takeoff_height}m)`,
+          );
+          setShowTakeoffDialog(false);
+        }}
+        onOpenChange={setShowTakeoffDialog}
+      />
+
+      <DrcFlyToDialog
+        isOpen={showFlyToDialog}
+        params={flyToParams}
+        setParams={setFlyToParams}
+        onConfirm={() => {
+          void publish(
+            servicesTopic,
+            buildFlyToPointPayload(flyToParams),
+            `下发指点飞行 (${flyToParams.latitude.toFixed(5)}, ${flyToParams.longitude.toFixed(5)})`,
+          );
+          setShowFlyToDialog(false);
+        }}
+        onOpenChange={setShowFlyToDialog}
       />
     </VStack>
   );

@@ -73,6 +73,8 @@ export const commands: RendererCommands = {
   windowMinimize: () => ipcRenderer.invoke("window:minimize"),
   windowMaximize: () => ipcRenderer.invoke("window:maximize"),
   windowClose: () => ipcRenderer.invoke("window:close"),
+  windowFitAspectRatio: (width: number, height: number) =>
+    ipcRenderer.invoke("window:fitAspectRatio", width, height),
 
   onMqttStatus: (callback: (event: MqttStatusEvent) => void) =>
     subscribe(IPC_EVENTS.mqttStatus, callback),

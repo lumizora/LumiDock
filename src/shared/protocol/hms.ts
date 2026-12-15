@@ -372,7 +372,7 @@ export function buildHmsTroubleshootingReport(
   const infoCount = active.filter((a) => a.level === 0).length;
 
   const lines: string[] = [
-    `# Lumi HMS 健康告警排障报告`,
+    `# LumiDock HMS 健康告警排障报告`,
     ``,
     `- 生成时间：${now}`,
     `- 目标环境：${cloudLabel}`,

@@ -36,7 +36,7 @@ RULES:
 To remove this block, run `astryx init --remove-agents`, which removes it from the agent files at the project root and in the folder you run it in; from any other file it leaves, delete everything from ASTRYX:START to ASTRYX:END.
 <!-- ASTRYX:END -->
 
-## Lumi Project Conventions & Hard-Won Pitfalls
+## LumiDock Project Conventions & Hard-Won Pitfalls
 
 以下规范均来自本项目真机联调（DJI Dock 2 / Dock 3 / Dock 4）与架构踩坑总结，后续开发必须严格遵守：
 

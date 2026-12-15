@@ -137,7 +137,7 @@ export const TitleBar = ({
               icon={<Icon icon={PlaneTakeoff} size="md" color="accent" />}
               onClick={onGoHome}
             />
-            <Heading level={5}>Lumi</Heading>
+            <Heading level={5}>LumiDock</Heading>
           </HStack>
 
           <SegmentedControl

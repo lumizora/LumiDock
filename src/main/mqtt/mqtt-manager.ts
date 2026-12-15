@@ -34,6 +34,7 @@ export const SUBSCRIBE_TOPICS = [
 ] as const;
 
 const BATCH_FLUSH_MS = 120;
+const DRC_FAST_FLUSH_MS = 40;
 const BATCH_MAX_SIZE = 300;
 const LOCAL_ECHO_TTL_MS = 5_000;
 
@@ -80,6 +81,21 @@ export function setPacketSink(sink: ((event: MqttMessageEvent) => void) | null):
   packetSink = sink;
 }
 
+const RENDERER_EVENT_METHODS = [
+  '"hms"',
+  '"joystick_invalid_notify"',
+  '"drc_status_notify"',
+  '"takeoff_to_point_progress"',
+  '"fly_to_point_progress"',
+  '"obstacle_avoidance_notify"',
+  '"camera_photo_take_progress"',
+];
+
+function extractFastMethodName(payload: string): string {
+  const m = payload.match(/"method"\s*:\s*"([^"]+)"/);
+  return m?.[1] ?? "";
+}
+
 function isCoalescableTelemetryTopic(topic: string): boolean {
   return topic.endsWith("/osd") || topic.endsWith("/state") || topic.endsWith("/drc/up");
 }
@@ -88,8 +104,15 @@ function isDeviceStateTopic(topic: string, payload: string): boolean {
   if (isCoalescableTelemetryTopic(topic) || topic.endsWith("/status")) {
     return true;
   }
-  // 低频 HMS 健康告警事件直推渲染层，驱动实时告警中心与起飞前体检
-  return topic.endsWith("/events") && payload.includes('"hms"');
+  // 低频指令回执（如 drc_mode_enter / flight_authority_grab / live_* / camera_*）直推渲染层驱动实时反馈
+  if (topic.endsWith("/services_reply")) {
+    return true;
+  }
+  // 低频 HMS 健康告警与 DRC 关键事件直推渲染层，驱动告警中心、起飞前体检与 DRC 驾驶舱
+  if (topic.endsWith("/events")) {
+    return RENDERER_EVENT_METHODS.some((token) => payload.includes(token));
+  }
+  return false;
 }
 
 function broadcast(channel: string, payload: unknown): void {
@@ -117,7 +140,12 @@ function enqueueTelemetryForRenderer(message: MqttMessageEvent): void {
   if (!isDeviceStateTopic(message.topic, message.payload)) return;
 
   if (isCoalescableTelemetryTopic(message.topic)) {
-    coalescedTelemetry.set(`${message.cloudId}:${message.topic}`, message);
+    // drc/up 复用同一 topic 承载 osd_info_push / hsi_info_push / delay_info_push / heart_beat，
+    // 必须按 method 分桶合并，避免高频 OSD 覆盖心跳回包或避障帧
+    const coalesceKey = message.topic.endsWith("/drc/up")
+      ? `${message.cloudId}:${message.topic}:${extractFastMethodName(message.payload)}`
+      : `${message.cloudId}:${message.topic}`;
+    coalescedTelemetry.set(coalesceKey, message);
   } else {
     messageBuffer.push(message);
   }
@@ -126,8 +154,9 @@ function enqueueTelemetryForRenderer(message: MqttMessageEvent): void {
     flushMessageBuffer();
     return;
   }
+  const targetDelay = message.topic.endsWith("/drc/up") ? DRC_FAST_FLUSH_MS : BATCH_FLUSH_MS;
   if (!flushTimer) {
-    flushTimer = setTimeout(flushMessageBuffer, BATCH_FLUSH_MS);
+    flushTimer = setTimeout(flushMessageBuffer, targetDelay);
   }
 }
 
@@ -190,7 +219,7 @@ export async function connect(cloud: CloudConfig): Promise<void> {
   currentCloudId = cloud.id;
   setState("connecting");
 
-  const clientId = `lumi_monitor_${Math.random().toString(16).slice(2, 10)}`;
+  const clientId = `lumidock_monitor_${Math.random().toString(16).slice(2, 10)}`;
 
   const next = mqtt.connect(cloud.brokerUrl, {
     protocolVersion: 5,

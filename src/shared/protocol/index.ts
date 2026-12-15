@@ -1,3 +1,4 @@
+export * from "./drc";
 export * from "./generated-catalog";
 export * from "./generated-error-codes";
 export * from "./generated-hms";
