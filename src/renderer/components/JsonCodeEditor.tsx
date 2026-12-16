@@ -54,7 +54,7 @@ export default function JsonCodeEditor({
         />
       </Card>
       <HStack justify="between" align="center">
-        <Text type="supporting" color="secondary" maxLines={1}>
+        <Text type="supporting" color="secondary" maxLines={1} hasTruncateTooltip={false}>
           {syntaxError ? `语法错误：${syntaxError}` : "JSON 语法校验通过"}
         </Text>
       </HStack>

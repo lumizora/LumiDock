@@ -6,19 +6,18 @@ import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Icon } from "@astryxdesign/core/Icon";
-import { Item } from "@astryxdesign/core/Item";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { lookupErrorSolution, type PacketFull, type RpcTransactionSummary } from "@shared/protocol";
-import { useVirtualizer } from "@tanstack/react-virtual";
-import { ArrowLeftRight, Clock, Link2 } from "lucide-react";
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeftRight, Link2 } from "lucide-react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useFixedVirtualList } from "@/hooks/useFixedVirtualList";
+import { TransactionRowSlot } from "./VirtualInspectorRows";
 
 interface TransactionChainPanelProps {
   cloudId: string;
-  latestId: number;
   rpcCount: number;
 }
 
@@ -51,11 +50,7 @@ function prettyJson(raw: string): string {
   }
 }
 
-export const TransactionChainPanel = ({
-  cloudId,
-  latestId,
-  rpcCount,
-}: TransactionChainPanelProps) => {
+export const TransactionChainPanel = ({ cloudId, rpcCount }: TransactionChainPanelProps) => {
   const [filter, setFilter] = useState<TxFilter>("all");
   const [search, setSearch] = useState("");
   const [matchedTotal, setMatchedTotal] = useState(0);
@@ -69,20 +64,17 @@ export const TransactionChainPanel = ({
   const scrollRef = useRef<HTMLElement>(null);
   const reqSeqRef = useRef(0);
 
-  const virtualizer = useVirtualizer({
+  const {
+    startIndex: firstVisibleIdx,
+    visibleIndices,
+    paddingTop,
+    paddingBottom,
+  } = useFixedVirtualList({
     count: matchedTotal,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => TX_ROW_HEIGHT,
+    rowHeight: TX_ROW_HEIGHT,
     overscan: 8,
+    scrollRef,
   });
-
-  const virtualItems = virtualizer.getVirtualItems();
-  const firstVisibleIdx = virtualItems.length > 0 ? virtualItems[0]!.index : 0;
-  const paddingTop = virtualItems.length > 0 ? virtualItems[0]!.start : 0;
-  const paddingBottom =
-    virtualItems.length > 0
-      ? Math.max(0, virtualizer.getTotalSize() - virtualItems[virtualItems.length - 1]!.end)
-      : 0;
 
   const desiredOffset = useMemo(
     () => Math.max(0, Math.floor(firstVisibleIdx / 20) * 20 - 15),
@@ -99,7 +91,6 @@ export const TransactionChainPanel = ({
   }, [cloudId]);
 
   useEffect(() => {
-    void latestId;
     void rpcCount;
     const seq = ++reqSeqRef.current;
     void window.commands
@@ -117,14 +108,17 @@ export const TransactionChainPanel = ({
         setWindowOffset(res.offset);
         setWindowItems(res.items);
       });
-  }, [cloudId, deferredSearch, desiredOffset, filter, latestId, rpcCount]);
+  }, [cloudId, deferredSearch, desiredOffset, filter, rpcCount]);
 
-  const handleSelectTx = (tx: RpcTransactionSummary) => {
-    setSelectedTx(tx);
-    void window.commands.packetsGetTransactionSteps(cloudId, tx.key).then((loaded) => {
-      setSteps(loaded);
-    });
-  };
+  const handleSelectTx = useCallback(
+    (tx: RpcTransactionSummary) => {
+      setSelectedTx(tx);
+      void window.commands.packetsGetTransactionSteps(cloudId, tx.key).then((loaded) => {
+        setSteps(loaded);
+      });
+    },
+    [cloudId],
+  );
 
   return (
     <VStack gap={2}>
@@ -182,77 +176,21 @@ export const TransactionChainPanel = ({
                   {paddingTop > 0 && (
                     <VStack height={paddingTop} minHeight={paddingTop} className="shrink-0" />
                   )}
-                  {virtualItems.map((vRow) => {
-                    const localIdx = vRow.index - windowOffset;
+                  {visibleIndices.map((rowIndex, slotIdx) => {
+                    const localIdx = rowIndex - windowOffset;
                     const tx =
                       localIdx >= 0 && localIdx < windowItems.length
                         ? windowItems[localIdx]
                         : undefined;
-                    if (!tx) {
-                      return (
-                        <VStack
-                          key={`tx-placeholder-${vRow.index}`}
-                          height={TX_ROW_HEIGHT}
-                          minHeight={TX_ROW_HEIGHT}
-                          justify="center"
-                          paddingInline={2}
-                          className="shrink-0"
-                        >
-                          <Text type="supporting" color="secondary">
-                            加载事务 #{vRow.index + 1}…
-                          </Text>
-                        </VStack>
-                      );
-                    }
-
-                    const statusInfo = txStatusBadge(tx);
-                    const isSelected = selectedTx?.key === tx.key;
-                    const dirLabel =
-                      tx.direction === "cloud-to-device"
-                        ? "云 → 端"
-                        : tx.direction === "device-to-cloud"
-                          ? "端 → 云"
-                          : "事件";
-
                     return (
-                      <VStack
-                        key={tx.key}
-                        height={TX_ROW_HEIGHT}
-                        minHeight={TX_ROW_HEIGHT}
-                        justify="center"
-                        className="shrink-0"
-                      >
-                        <Item
-                          density="compact"
-                          isSelected={isSelected}
-                          onClick={() => handleSelectTx(tx)}
-                          startContent={<Badge variant="neutral" label={dirLabel} />}
-                          label={
-                            <Text type="code" weight="semibold" maxLines={1}>
-                              {tx.method}
-                            </Text>
-                          }
-                          description={
-                            <Text type="supporting" color="secondary" maxLines={1}>
-                              {tx.sn} · {tx.packetCount} 帧
-                              {tx.progressPercent != null ? ` · ${tx.progressPercent}%` : ""}
-                            </Text>
-                          }
-                          endContent={
-                            <HStack align="center" gap={1.5}>
-                              {tx.rttMs != null && (
-                                <HStack align="center" gap={0.5}>
-                                  <Icon icon={Clock} size="xsm" color="secondary" />
-                                  <Text type="code" color="secondary" hasTabularNumbers>
-                                    {tx.rttMs} ms
-                                  </Text>
-                                </HStack>
-                              )}
-                              <Badge variant={statusInfo.variant} label={statusInfo.label} />
-                            </HStack>
-                          }
-                        />
-                      </VStack>
+                      <TransactionRowSlot
+                        // biome-ignore lint/suspicious/noArrayIndexKey: 虚拟滚动固定槽位复用，零 DOM 挂载/卸载
+                        key={slotIdx}
+                        rowIndex={rowIndex}
+                        tx={tx}
+                        isSelected={tx != null && selectedTx?.key === tx.key}
+                        onSelect={handleSelectTx}
+                      />
                     );
                   })}
                   {paddingBottom > 0 && (

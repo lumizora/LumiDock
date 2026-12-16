@@ -358,11 +358,27 @@ export function useDrcFlightLoop(options: UseDrcFlightLoopOptions): UseDrcFlight
     return () => window.clearInterval(timer);
   }, [canPublish, drcTopic, isDrcActive, isMqttConnected]);
 
-  // 5. 10 Hz 杆量维持循环（边沿按键由 keydown/keyup 0ms 立即发出，此循环负责长按与手柄持续保活）
+  // 5. 物理手柄事件监听（静置时零轮询，热插拔即时同步名称）
   useEffect(() => {
+    const syncGamepad = () => {
+      const pad = readFirstGamepad();
+      setGamepadName((prev) => (prev === pad.name ? prev : pad.name));
+    };
+    syncGamepad();
+    window.addEventListener("gamepadconnected", syncGamepad);
+    window.addEventListener("gamepaddisconnected", syncGamepad);
+    return () => {
+      window.removeEventListener("gamepadconnected", syncGamepad);
+      window.removeEventListener("gamepaddisconnected", syncGamepad);
+    };
+  }, []);
+
+  // 6. 10 Hz 杆量维持循环（仅在 DRC 活跃且允许控制时运行；未建链静置时 0 定时器开销）
+  useEffect(() => {
+    if (!isDrcActive || !canPublish || !isMqttConnected) return;
     const timer = window.setInterval(() => dispatchControlFrame(false), DRC_CONTROL_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [dispatchControlFrame]);
+  }, [canPublish, dispatchControlFrame, isDrcActive, isMqttConnected]);
 
   const setVirtualAxes = useCallback(
     (patch: Partial<DrcNormalizedAxes>) => {

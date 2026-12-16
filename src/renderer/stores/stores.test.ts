@@ -122,4 +122,35 @@ describe("Zustand deviceStore & lightweight packetStore", () => {
     const after = useDeviceStore.getState().hmsByCloud.c1?.["8UUXNBS00A0UA0:0x19110000:0:0"];
     expect(after?.active).toBe(false);
   });
+
+  it("applies single-field state updates (e.g. mode_code only) to an already known dock", () => {
+    useDeviceStore.getState().ingestBatch([
+      {
+        cloudId: "c1",
+        topic: "thing/product/8UUXP4N00A173F/osd",
+        timestamp: 1000,
+        payload: JSON.stringify({
+          data: {
+            mode_code: 0,
+            drone_in_dock: 1,
+            cover_state: 0,
+          },
+        }),
+      },
+      {
+        cloudId: "c1",
+        topic: "thing/product/8UUXP4N00A173F/state",
+        timestamp: 2000,
+        payload: JSON.stringify({
+          data: {
+            mode_code: 2,
+          },
+        }),
+      },
+    ]);
+
+    const dock = useDeviceStore.getState().docksByCloud.c1?.["8UUXP4N00A173F"];
+    expect(dock?.mode_code).toBe(2);
+    expect(dock?.drone_in_dock).toBe(1);
+  });
 });

@@ -19,7 +19,7 @@ import {
   modeBadge,
 } from "@shared/protocol";
 import { ArrowLeft, ClipboardCheck, RadioTower, ShieldAlert, Warehouse } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { CommandResponseCard } from "@/features/dock-detail/CommandResponseCard";
 import {
@@ -100,6 +100,15 @@ export const AirportDetailView = () => {
       setNameInput(dockName);
     }
   }, [dockName, editingName]);
+
+  const handleCommandSent = useCallback((record: SentCommandRecord) => {
+    setSentHistory((prev) => [record, ...prev].slice(0, 20));
+    setActiveSentTid(record.tid);
+  }, []);
+
+  const handleUnlockActiveMode = useCallback(() => {
+    void setWorkMode("active");
+  }, [setWorkMode]);
 
   if (!dock) {
     return (
@@ -291,17 +300,15 @@ export const AirportDetailView = () => {
       {/* 下排 2 卡：单一职责（左：指令请求 Request / 右：本次执行回执 Response） */}
       <Grid columns={{ minWidth: 380, max: 2 }} gap={3} align="stretch">
         <CommandWorkbenchCard
-          dock={dock}
+          dockSn={dock.sn}
+          dockGeneration={dock.generation}
+          gatewaySn={dock.gatewaySn}
+          relaySn={dock.relaySn}
           status={status}
           workMode={workMode}
           onPublish={publishCommand}
-          onCommandSent={(record) => {
-            setSentHistory((prev) => [record, ...prev].slice(0, 20));
-            setActiveSentTid(record.tid);
-          }}
-          onUnlockActiveMode={() => {
-            void setWorkMode("active");
-          }}
+          onCommandSent={handleCommandSent}
+          onUnlockActiveMode={handleUnlockActiveMode}
         />
         <CommandResponseCard
           cloudId={effectiveCloudId}

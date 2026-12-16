@@ -61,6 +61,11 @@ const QUALITY_OPTIONS = [
   { value: "4", label: "超清" },
 ];
 
+const PROJECTION_MODE_OPTIONS = [
+  { value: "drape", label: "地表贴合（俯拍 / 倾斜摄影）" },
+  { value: "frustum", label: "空中画幅（平视零拉伸零倾斜）" },
+];
+
 export type DrcDrawerTab = "flight" | "payload" | "fusion" | "logs";
 
 function formatTime(ts: number): string {
@@ -486,6 +491,61 @@ export function DrcSettingsDrawer({
                 />
               </HStack>
 
+              <Selector
+                size="sm"
+                label="融合渲染模式"
+                options={PROJECTION_MODE_OPTIONS}
+                value={fusionConfig.projectionMode}
+                onChange={(v) => {
+                  if (v === "drape" || v === "frustum") {
+                    onUpdateFusionConfig({ projectionMode: v });
+                  }
+                }}
+              />
+
+              {fusionConfig.projectionMode === "drape" ? (
+                <>
+                  <Slider
+                    label="最大投影距离（防远端拉丝）"
+                    value={fusionConfig.maxRangeM}
+                    min={100}
+                    max={3000}
+                    step={50}
+                    valueDisplay="text"
+                    formatValue={(v) => `${v} m`}
+                    onChange={(val: number) => {
+                      onUpdateFusionConfig({ maxRangeM: val });
+                    }}
+                  />
+
+                  <Slider
+                    label="掠射角防拉伸阈值"
+                    value={fusionConfig.minGrazingDeg}
+                    min={0}
+                    max={35}
+                    step={1}
+                    valueDisplay="text"
+                    formatValue={(v) => (v === 0 ? "关闭" : `${v}°`)}
+                    onChange={(val: number) => {
+                      onUpdateFusionConfig({ minGrazingDeg: val });
+                    }}
+                  />
+                </>
+              ) : (
+                <Slider
+                  label="空中画幅视距"
+                  value={fusionConfig.frustumDistanceM}
+                  min={30}
+                  max={600}
+                  step={10}
+                  valueDisplay="text"
+                  formatValue={(v) => `${v} m`}
+                  onChange={(val: number) => {
+                    onUpdateFusionConfig({ frustumDistanceM: val });
+                  }}
+                />
+              )}
+
               <HStack justify="between" align="center" width="100%">
                 <Text type="supporting">视锥射线与足迹边框</Text>
                 <Switch
@@ -507,6 +567,16 @@ export function DrcSettingsDrawer({
               </HStack>
 
               <HStack justify="between" align="center" width="100%">
+                <Text type="supporting">激光测距准星（超时自动隐藏）</Text>
+                <Switch
+                  label="激光测距准星"
+                  isLabelHidden
+                  value={fusionConfig.showLaserTarget}
+                  onChange={(v) => onUpdateFusionConfig({ showLaserTarget: v })}
+                />
+              </HStack>
+
+              <HStack justify="between" align="center" width="100%">
                 <Text type="supporting">建筑/山体背面遮挡剔除</Text>
                 <Switch
                   label="背面遮挡剔除"
@@ -515,6 +585,29 @@ export function DrcSettingsDrawer({
                   onChange={(v) => onUpdateFusionConfig({ cullBackface: v })}
                 />
               </HStack>
+
+              <HStack justify="between" align="center" width="100%">
+                <Text type="supporting">锁定云台横滚角 0°（防左右晃）</Text>
+                <Switch
+                  label="锁定云台横滚角"
+                  isLabelHidden
+                  value={fusionConfig.lockGimbalRoll}
+                  onChange={(v) => onUpdateFusionConfig({ lockGimbalRoll: v })}
+                />
+              </HStack>
+
+              <Slider
+                label="云台/位姿防抖平滑"
+                value={Math.round(fusionConfig.stabilizationStrength * 100)}
+                min={0}
+                max={100}
+                step={5}
+                valueDisplay="text"
+                formatValue={(v) => (v === 0 ? "关闭" : `${v}%`)}
+                onChange={(val: number) => {
+                  onUpdateFusionConfig({ stabilizationStrength: val / 100 });
+                }}
+              />
 
               <Slider
                 label="视频叠加透明度"
@@ -544,6 +637,11 @@ export function DrcSettingsDrawer({
                   label="重置"
                   onClick={() =>
                     onUpdateFusionConfig({
+                      maxRangeM: DEFAULT_CESIUM_FUSION_CONFIG.maxRangeM,
+                      minGrazingDeg: DEFAULT_CESIUM_FUSION_CONFIG.minGrazingDeg,
+                      frustumDistanceM: DEFAULT_CESIUM_FUSION_CONFIG.frustumDistanceM,
+                      stabilizationStrength: DEFAULT_CESIUM_FUSION_CONFIG.stabilizationStrength,
+                      lockGimbalRoll: DEFAULT_CESIUM_FUSION_CONFIG.lockGimbalRoll,
                       videoDelayMs: DEFAULT_CESIUM_FUSION_CONFIG.videoDelayMs,
                       heightOffsetM: 0,
                       yawOffsetDeg: 0,

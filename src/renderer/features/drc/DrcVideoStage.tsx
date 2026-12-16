@@ -4,7 +4,7 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { RefreshCw, Settings2, VideoOff } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 
 export type StreamProtocolMode = "zlm-webrtc" | "whep" | "direct";
 
@@ -77,7 +77,7 @@ export function normalizeSignalingUrl(raw: string): string | null {
   }
 }
 
-export function DrcVideoStage({
+export const DrcVideoStage = memo(function DrcVideoStage({
   playUrl,
   protocolMode,
   reconnectToken,
@@ -190,7 +190,8 @@ export function DrcVideoStage({
     };
   }, [stopScreenDrag]);
 
-  // 原生 non-passive wheel 监听：按物理滚轮刻度累积，确保每格精确 ±1x，兼容高精度触控板与普通滚轮
+  // 原生 non-passive wheel 监听：统一要求 Shift + 滚轮调节焦距，避免普通滚动误触；
+  // 兼容 Windows/Chromium 按住 Shift 滚轮时将垂直滚动映射为 deltaX 的行为
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
@@ -199,15 +200,17 @@ export function DrcVideoStage({
     const NOTCH_THRESHOLD = 80;
 
     const handleWheel = (event: WheelEvent) => {
-      if (!aimEnabledRef.current || !onWheelZoomRef.current) return;
-      if (Math.abs(event.deltaY) < 1) return;
+      if (!event.shiftKey || !aimEnabledRef.current || !onWheelZoomRef.current) return;
+      const primaryDelta =
+        Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+      if (Math.abs(primaryDelta) < 1) return;
       event.preventDefault();
 
       // 若反向滚动则清零累积量，避免滞后
-      if (wheelAccum !== 0 && Math.sign(wheelAccum) !== Math.sign(event.deltaY)) {
+      if (wheelAccum !== 0 && Math.sign(wheelAccum) !== Math.sign(primaryDelta)) {
         wheelAccum = 0;
       }
-      wheelAccum += event.deltaY;
+      wheelAccum += primaryDelta;
 
       if (accumResetTimer) window.clearTimeout(accumResetTimer);
       accumResetTimer = window.setTimeout(() => {
@@ -674,4 +677,4 @@ export function DrcVideoStage({
       )}
     </VStack>
   );
-}
+});

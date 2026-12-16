@@ -360,3 +360,146 @@ export function interpolatePoseAt(
     zoomFactor: a.zoomFactor + (b.zoomFactor - a.zoomFactor) * t,
   };
 }
+
+function wrapAngle180(deg: number): number {
+  return (((deg % 360) + 540) % 360) - 180;
+}
+
+function oneEuroAlpha(dtSec: number, cutoffHz: number): number {
+  const safeCutoff = Math.max(0.01, cutoffHz);
+  const tau = 1 / (2 * Math.PI * safeCutoff);
+  return 1 / (1 + tau / Math.max(1e-4, dtSec));
+}
+
+class OneEuroAxis {
+  private hasValue = false;
+  private xHat = 0;
+  private dxHat = 0;
+  private readonly isAngle: boolean;
+
+  constructor(isAngle = false) {
+    this.isAngle = isAngle;
+  }
+
+  public reset(): void {
+    this.hasValue = false;
+    this.xHat = 0;
+    this.dxHat = 0;
+  }
+
+  public filter(
+    raw: number,
+    dtSec: number,
+    minCutoffHz: number,
+    beta: number,
+    dCutoffHz = 1.0,
+  ): number {
+    const x = this.isAngle ? wrapAngle180(raw) : raw;
+    if (!this.hasValue || dtSec <= 0 || dtSec > 1.5) {
+      this.hasValue = true;
+      this.xHat = x;
+      this.dxHat = 0;
+      return x;
+    }
+
+    const delta = this.isAngle ? wrapAngle180(x - this.xHat) : x - this.xHat;
+    const dx = delta / dtSec;
+    const aD = oneEuroAlpha(dtSec, dCutoffHz);
+    this.dxHat = aD * dx + (1 - aD) * this.dxHat;
+
+    const cutoff = minCutoffHz + beta * Math.abs(this.dxHat);
+    const aX = oneEuroAlpha(dtSec, cutoff);
+    const next = this.xHat + aX * delta;
+    this.xHat = this.isAngle ? wrapAngle180(next) : next;
+    return this.xHat;
+  }
+}
+
+export interface PoseStabilizerOptions {
+  /** 防抖平滑强度：0 = 关闭（原始透传），0.65 = 推荐默认，1 = 强力锁定 */
+  strength: number;
+  /** 锁定三轴机械云台横滚角为 0°（过滤 IMU 横滚噪点引起的画面左右晃动） */
+  lockGimbalRoll: boolean;
+}
+
+/**
+ * 基于 1€ Filter（One-Euro 自适应低通滤波）的无人机位姿/云台防抖器：
+ * - 悬停或慢速移动时自动压低截止频率，大幅消除 P/R/Y 编码器与 GPS 高频微抖；
+ * - 快速转云台或高速飞行时根据角速度动态抬高截止频率，保持低延迟跟手。
+ */
+export class AdaptivePoseStabilizer {
+  private readonly latFilter = new OneEuroAxis(false);
+  private readonly lonFilter = new OneEuroAxis(false);
+  private readonly heightFilter = new OneEuroAxis(false);
+  private readonly headingFilter = new OneEuroAxis(true);
+  private readonly yawFilter = new OneEuroAxis(true);
+  private readonly pitchFilter = new OneEuroAxis(false);
+  private readonly rollFilter = new OneEuroAxis(false);
+  private readonly zoomFilter = new OneEuroAxis(false);
+  private lastTickMs: number | null = null;
+
+  public reset(): void {
+    this.lastTickMs = null;
+    this.latFilter.reset();
+    this.lonFilter.reset();
+    this.heightFilter.reset();
+    this.headingFilter.reset();
+    this.yawFilter.reset();
+    this.pitchFilter.reset();
+    this.rollFilter.reset();
+    this.zoomFilter.reset();
+  }
+
+  public update(
+    sample: TelemetryPoseSample,
+    nowMs: number,
+    options: PoseStabilizerOptions,
+  ): TelemetryPoseSample {
+    const strength = clamp(options.strength, 0, 1);
+    const rollInput = options.lockGimbalRoll ? 0 : sample.gimbalRollDeg;
+
+    if (strength <= 0.001) {
+      this.lastTickMs = nowMs;
+      return {
+        ...sample,
+        gimbalRollDeg: rollInput,
+      };
+    }
+
+    const dtSec =
+      this.lastTickMs === null ? 0 : clamp((nowMs - this.lastTickMs) / 1000, 1 / 240, 0.5);
+    this.lastTickMs = nowMs;
+
+    // 强度越大，静止时截止频率越低（更稳）；高速运动时仍通过 beta 动态放宽
+    const angleMinCutoff = 2.4 - strength * 2.15; // 0 -> 2.4Hz, 0.65 -> 1.0Hz, 1.0 -> 0.25Hz
+    const angleBeta = 0.22 - strength * 0.17; // 0 -> 0.22, 0.65 -> 0.11, 1.0 -> 0.05
+    const posMinCutoff = 3.2 - strength * 2.7; // 0 -> 3.2Hz, 0.65 -> 1.45Hz, 1.0 -> 0.5Hz
+    const posBeta = 0.28 - strength * 0.2;
+
+    // 将经纬度微弧度放大到“近似米”量级参与速度自适应，避免 1e-5 度级导数太小无法触发 beta
+    const LAT_TO_M = 111_320;
+    const lonToM = Math.max(10_000, LAT_TO_M * Math.cos(sample.latitude * DEG2RAD));
+
+    const latM = this.latFilter.filter(sample.latitude * LAT_TO_M, dtSec, posMinCutoff, posBeta);
+    const lonM = this.lonFilter.filter(sample.longitude * lonToM, dtSec, posMinCutoff, posBeta);
+
+    return {
+      timestamp: sample.timestamp,
+      latitude: latM / LAT_TO_M,
+      longitude: lonM / lonToM,
+      height: this.heightFilter.filter(sample.height, dtSec, posMinCutoff, posBeta),
+      headingDeg: this.headingFilter.filter(sample.headingDeg, dtSec, angleMinCutoff, angleBeta),
+      gimbalYawDeg: this.yawFilter.filter(sample.gimbalYawDeg, dtSec, angleMinCutoff, angleBeta),
+      gimbalPitchDeg: this.pitchFilter.filter(
+        sample.gimbalPitchDeg,
+        dtSec,
+        angleMinCutoff,
+        angleBeta,
+      ),
+      gimbalRollDeg: options.lockGimbalRoll
+        ? 0
+        : this.rollFilter.filter(rollInput, dtSec, angleMinCutoff * 0.7, angleBeta * 0.5),
+      zoomFactor: this.zoomFilter.filter(sample.zoomFactor, dtSec, 2.5, 0.2),
+    };
+  }
+}

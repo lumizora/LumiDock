@@ -32,13 +32,60 @@ const RENDERER_URL = process.env.ELECTRON_RENDERER_URL;
 const isDev = !app.isPackaged && Boolean(RENDERER_URL);
 
 let mainWindow: BrowserWindow | null = null;
+const drcWindows = new Set<BrowserWindow>();
 let packetDb: PacketDatabase | null = null;
+let pendingMainStats: PacketCloudStats | null = null;
+let lastMainStatsSent: PacketCloudStats | null = null;
+let lastMainStatsSentAt = 0;
+let mainStatsTimer: ReturnType<typeof setTimeout> | null = null;
 
+function flushMainPacketStats(force = false): void {
+  if (mainStatsTimer) {
+    clearTimeout(mainStatsTimer);
+    mainStatsTimer = null;
+  }
+  if (!pendingMainStats || !mainWindow || mainWindow.isDestroyed()) return;
+  const stats = pendingMainStats;
+  if (!force && (mainWindow.isMinimized() || !mainWindow.isVisible())) {
+    return;
+  }
+  pendingMainStats = null;
+  if (
+    !force &&
+    lastMainStatsSent &&
+    lastMainStatsSent.cloudId === stats.cloudId &&
+    lastMainStatsSent.totalCount === stats.totalCount &&
+    lastMainStatsSent.rpcCount === stats.rpcCount &&
+    lastMainStatsSent.latestId === stats.latestId
+  ) {
+    return;
+  }
+  lastMainStatsSent = stats;
+  lastMainStatsSentAt = Date.now();
+  mainWindow.webContents.send(IPC_EVENTS.packetStats, stats);
+}
+
+/**
+ * 抓包统计仅推送给主窗口（DRC 子窗口不挂载协议实验室）；
+ * 前台 800ms 节流（避免未打开协议实验室时高频 IPC 扰动），
+ * 主窗口被 DRC 窗口遮挡且失焦时自动降频至 2s，切回主窗口瞬间立即补发最新统计。
+ */
 function broadcastPacketStats(stats: PacketCloudStats): void {
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (!win.isDestroyed()) {
-      win.webContents.send(IPC_EVENTS.packetStats, stats);
-    }
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  pendingMainStats = stats;
+
+  if (mainWindow.isMinimized() || !mainWindow.isVisible()) {
+    return;
+  }
+
+  const hasVisibleDrc = Array.from(drcWindows).some((w) => !w.isDestroyed() && w.isVisible());
+  const minIntervalMs = hasVisibleDrc && !mainWindow.isFocused() ? 2000 : 800;
+  const elapsed = Date.now() - lastMainStatsSentAt;
+
+  if (elapsed >= minIntervalMs) {
+    flushMainPacketStats();
+  } else if (!mainStatsTimer) {
+    mainStatsTimer = setTimeout(() => flushMainPacketStats(), minIntervalMs - elapsed);
   }
 }
 
@@ -135,6 +182,7 @@ const bindMaximizeEvents = (win: BrowserWindow) => {
 
 const createWindow = async () => {
   const win = new BrowserWindow({
+    title: "LumiDock",
     width: 1280,
     height: 820,
     minWidth: 960,
@@ -150,8 +198,19 @@ const createWindow = async () => {
   });
 
   mainWindow = win;
+  mqttManager.registerWindow(win, "main");
+  win.on("focus", () => flushMainPacketStats(true));
+  win.on("restore", () => flushMainPacketStats(true));
   win.on("closed", () => {
-    if (mainWindow === win) mainWindow = null;
+    if (mainWindow === win) {
+      mainWindow = null;
+      pendingMainStats = null;
+      lastMainStatsSent = null;
+      if (mainStatsTimer) {
+        clearTimeout(mainStatsTimer);
+        mainStatsTimer = null;
+      }
+    }
   });
 
   hardenWindow(win);
@@ -177,6 +236,7 @@ const createDrcStationWindow = async (params: {
   if (params.aircraftSn) query.set("aircraftSn", params.aircraftSn);
 
   const win = new BrowserWindow({
+    title: `LumiDock · ${params.dockName || params.dockSn}`,
     width: 1200,
     height: 900,
     minWidth: 960,
@@ -189,6 +249,12 @@ const createDrcStationWindow = async (params: {
       nodeIntegration: false,
       sandbox: true,
     },
+  });
+
+  drcWindows.add(win);
+  mqttManager.registerWindow(win, "drc");
+  win.on("closed", () => {
+    drcWindows.delete(win);
   });
 
   hardenWindow(win);

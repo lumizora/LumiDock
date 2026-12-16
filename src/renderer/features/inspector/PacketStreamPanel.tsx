@@ -7,7 +7,6 @@ import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Icon } from "@astryxdesign/core/Icon";
-import { Item } from "@astryxdesign/core/Item";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Selector } from "@astryxdesign/core/Selector";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
@@ -25,11 +24,12 @@ import {
   type PacketSummary,
   parsePayloadForProfile,
 } from "@shared/protocol";
-import { useVirtualizer } from "@tanstack/react-virtual";
-import { ArrowDownLeft, ArrowUpRight, GitCompare, Pause, Play, Radio, Trash2 } from "lucide-react";
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { GitCompare, Pause, Play, Radio, Trash2 } from "lucide-react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useFixedVirtualList } from "@/hooks/useFixedVirtualList";
 import { useUiStore } from "@/stores/uiStore";
+import { PacketRowSlot } from "./VirtualInspectorRows";
 
 interface PacketStreamPanelProps {
   cloudId: string;
@@ -73,27 +73,6 @@ function formatBytes(bytes: number): string {
   return `${(bytes / 1024).toFixed(1)}KB`;
 }
 
-function channelBadgeVariant(
-  channel: PacketChannel,
-): "info" | "success" | "warning" | "error" | "purple" | "neutral" {
-  switch (channel) {
-    case "services":
-    case "services_reply":
-      return "info";
-    case "requests":
-    case "requests_reply":
-      return "purple";
-    case "events":
-    case "events_reply":
-      return "warning";
-    case "status":
-    case "status_reply":
-      return "success";
-    default:
-      return "neutral";
-  }
-}
-
 function safeParseJson(raw: string): Record<string, unknown> | null {
   try {
     const val = JSON.parse(raw);
@@ -104,6 +83,218 @@ function safeParseJson(raw: string): Record<string, unknown> | null {
     return null;
   }
 }
+
+interface PacketDetailPaneProps {
+  detail: PacketDetailResult;
+  detailTab: DetailTab;
+  onChangeTab: (tab: DetailTab) => void;
+}
+
+/** 右侧报文详情与相邻帧 Diff 面板：独立 memo，流式抓包刷新时零重绘。 */
+const PacketDetailPane = memo(({ detail, detailTab, onChangeTab }: PacketDetailPaneProps) => {
+  const selectedPacket = detail.packet;
+  const prevComparable = detail.prevComparable;
+
+  const selectedJson = useMemo(
+    () => (selectedPacket ? safeParseJson(selectedPacket.payload) : null),
+    [selectedPacket],
+  );
+
+  const formattedJsonCode = useMemo(() => {
+    if (!selectedPacket || detailTab !== "json") return "";
+    const full = selectedJson ? JSON.stringify(selectedJson, null, 2) : selectedPacket.payload;
+    if (full.length <= MAX_RENDERED_JSON_CHARS) return full;
+    return `${full.slice(0, MAX_RENDERED_JSON_CHARS)}\n\n... (载荷超过 64 KB，已截断显示)`;
+  }, [detailTab, selectedJson, selectedPacket]);
+
+  const diffRows = useMemo(() => {
+    if (detailTab !== "diff" || !selectedJson || !prevComparable) return [];
+    const prevJson = safeParseJson(prevComparable.payload);
+    if (!prevJson) return [];
+    return computeJsonDiff(prevJson.data ?? prevJson, selectedJson.data ?? selectedJson);
+  }, [detailTab, prevComparable, selectedJson]);
+
+  const parsedRows = useMemo(() => {
+    if (detailTab !== "parsed" || !selectedPacket || !selectedJson) return [];
+    const sn = selectedPacket.sn ?? "";
+    const data =
+      selectedJson.data &&
+      typeof selectedJson.data === "object" &&
+      !Array.isArray(selectedJson.data)
+        ? (selectedJson.data as Record<string, unknown>)
+        : undefined;
+    const gen = detectDockGeneration({ sn, data }) ?? "dock4";
+    return parsePayloadForProfile(DOCK_PROFILES[gen], selectedJson);
+  }, [detailTab, selectedJson, selectedPacket]);
+
+  return (
+    <Card padding={3} elevation="none">
+      <VStack gap={2}>
+        <HStack justify="between" align="center" wrap="wrap" gap={2}>
+          <Heading level={5}>报文详情与相邻帧 Diff</Heading>
+          <SegmentedControl
+            size="sm"
+            label="检视模式"
+            value={detailTab}
+            onChange={(v) => onChangeTab(v as DetailTab)}
+          >
+            <SegmentedControlItem value="json" label="JSON" />
+            <SegmentedControlItem value="diff" label="相邻帧 Diff" />
+            <SegmentedControlItem value="parsed" label="字段翻译" />
+          </SegmentedControl>
+        </HStack>
+        <Divider />
+
+        {!selectedPacket ? (
+          <VStack height="calc(100vh - 332px)" minHeight={260} align="center" justify="center">
+            <Text type="supporting" color="secondary">
+              点击左侧任意一条报文查看完整载荷、相邻帧差异对比与字段翻译。
+            </Text>
+          </VStack>
+        ) : (
+          <VStack gap={2}>
+            <Card variant="muted" padding={2} elevation="none">
+              <VStack gap={1}>
+                <HStack justify="between" align="center" wrap="wrap" gap={2}>
+                  <Text type="code" weight="semibold">
+                    {selectedPacket.topic}
+                  </Text>
+                  <Text type="supporting" color="secondary" hasTabularNumbers>
+                    #{selectedPacket.id} · {formatBytes(selectedPacket.byteSize)} ·{" "}
+                    {formatClock(selectedPacket.timestamp)}
+                  </Text>
+                </HStack>
+                <HStack align="center" gap={2} wrap="wrap">
+                  {selectedPacket.method && (
+                    <Badge variant="info" label={`method: ${selectedPacket.method}`} />
+                  )}
+                  {selectedPacket.tid && (
+                    <Text type="code" color="secondary">
+                      tid: {selectedPacket.tid}
+                    </Text>
+                  )}
+                  {selectedPacket.result != null && (
+                    <Badge
+                      variant={selectedPacket.result === 0 ? "success" : "error"}
+                      label={`${selectedPacket.result} · ${lookupErrorCode(selectedPacket.result)}`}
+                    />
+                  )}
+                </HStack>
+              </VStack>
+            </Card>
+
+            {detailTab === "json" && (
+              <CodeBlock
+                code={formattedJsonCode}
+                language="json"
+                title="原始报文载荷"
+                width="100%"
+                maxHeight="calc(100vh - 418px)"
+                hasCopyButton
+              />
+            )}
+
+            {detailTab === "diff" &&
+              (prevComparable ? (
+                diffRows.length > 0 ? (
+                  <Card padding={3} elevation="none">
+                    <VStack gap={2} height="calc(100vh - 438px)" minHeight={180} isScrollable>
+                      <HStack align="center" gap={1.5}>
+                        <Icon icon={GitCompare} size="xsm" color="accent" />
+                        <Text type="supporting" color="secondary">
+                          对比上一帧（#{prevComparable.id} · {formatClock(prevComparable.timestamp)}
+                          ）共 {diffRows.length} 处字段变更
+                        </Text>
+                      </HStack>
+                      <Divider />
+                      {diffRows.map((row) => (
+                        <HStack key={row.path} justify="between" align="center" gap={2}>
+                          <HStack align="center" gap={1.5}>
+                            <Badge
+                              variant={
+                                row.kind === "added"
+                                  ? "success"
+                                  : row.kind === "removed"
+                                    ? "error"
+                                    : "warning"
+                              }
+                              label={
+                                row.kind === "added" ? "+" : row.kind === "removed" ? "-" : "~"
+                              }
+                            />
+                            <Text type="code" weight="medium">
+                              {row.path}
+                            </Text>
+                          </HStack>
+                          <Text type="code" color="secondary" hasTabularNumbers>
+                            {row.kind === "changed"
+                              ? `${row.before ?? ""} → ${row.after ?? ""}`
+                              : row.kind === "added"
+                                ? (row.after ?? "")
+                                : (row.before ?? "")}
+                          </Text>
+                        </HStack>
+                      ))}
+                    </VStack>
+                  </Card>
+                ) : (
+                  <VStack
+                    height="calc(100vh - 418px)"
+                    minHeight={180}
+                    align="center"
+                    justify="center"
+                  >
+                    <Text type="supporting" color="secondary">
+                      与同设备同频道上一帧（#{prevComparable.id}）字段完全一致，无变化。
+                    </Text>
+                  </VStack>
+                )
+              ) : (
+                <VStack
+                  height="calc(100vh - 418px)"
+                  minHeight={180}
+                  align="center"
+                  justify="center"
+                >
+                  <Text type="supporting" color="secondary">
+                    该设备当前频道暂无更早的历史帧可供对比。
+                  </Text>
+                </VStack>
+              ))}
+
+            {detailTab === "parsed" && (
+              <Card padding={3} elevation="none">
+                <VStack gap={1.5} height="calc(100vh - 438px)" minHeight={180} isScrollable>
+                  {parsedRows.length > 0 ? (
+                    parsedRows.map((row) => (
+                      <HStack key={row.key} justify="between" align="center" gap={3}>
+                        <VStack gap={0}>
+                          <Text type="supporting" weight="medium">
+                            {row.label}
+                          </Text>
+                          <Text type="code" color="secondary">
+                            {row.key}
+                          </Text>
+                        </VStack>
+                        <Text type="code" weight="semibold" hasTabularNumbers>
+                          {row.value}
+                        </Text>
+                      </HStack>
+                    ))
+                  ) : (
+                    <Text type="supporting" color="secondary">
+                      该报文不含可翻译的 JSON 字段。
+                    </Text>
+                  )}
+                </VStack>
+              </Card>
+            )}
+          </VStack>
+        )}
+      </VStack>
+    </Card>
+  );
+});
 
 export const PacketStreamPanel = ({
   cloudId,
@@ -135,20 +326,17 @@ export const PacketStreamPanel = ({
   const reqSeqRef = useRef(0);
   const lastTailIdRef = useRef(0);
 
-  const virtualizer = useVirtualizer({
+  const {
+    startIndex: firstVisibleIdx,
+    visibleIndices,
+    paddingTop,
+    paddingBottom,
+  } = useFixedVirtualList({
     count: matchedTotal,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW_HEIGHT,
+    rowHeight: ROW_HEIGHT,
     overscan: 8,
+    scrollRef,
   });
-
-  const virtualItems = virtualizer.getVirtualItems();
-  const firstVisibleIdx = virtualItems.length > 0 ? virtualItems[0]!.index : 0;
-  const paddingTop = virtualItems.length > 0 ? virtualItems[0]!.start : 0;
-  const paddingBottom =
-    virtualItems.length > 0
-      ? Math.max(0, virtualizer.getTotalSize() - virtualItems[virtualItems.length - 1]!.end)
-      : 0;
 
   // 切换数据源（在线 Cloud ↔ 离线回放）时重置选中项与滚动位置
   useEffect(() => {
@@ -189,7 +377,17 @@ export const PacketStreamPanel = ({
         if (cancelled || seq !== reqSeqRef.current) return;
         setMatchedTotal(res.totalCount);
         setWindowOffset(res.offset);
-        setWindowItems(res.items);
+        setWindowItems((prev) => {
+          if (
+            prev.length === res.items.length &&
+            prev.length > 0 &&
+            prev[0]!.id === res.items[0]!.id &&
+            prev[prev.length - 1]!.id === res.items[res.items.length - 1]!.id
+          ) {
+            return prev;
+          }
+          return res.items;
+        });
 
         if (autoTail && res.items.length > 0) {
           const newestId = res.items[res.items.length - 1]!.id;
@@ -219,47 +417,16 @@ export const PacketStreamPanel = ({
   ]);
 
   // 点击某一行时按 id 从主进程 SQLite 亚毫秒懒加载完整正文 + 上一帧对照报文
-  const handleSelectRow = (id: number) => {
+  const handleSelectRow = useCallback((id: number) => {
     setSelectedId(id);
     void window.commands.packetsGetDetail(id).then((res) => {
       setDetail(res);
     });
-  };
+  }, []);
 
-  const selectedPacket = detail.packet;
-  const prevComparable = detail.prevComparable;
-
-  const selectedJson = useMemo(
-    () => (selectedPacket ? safeParseJson(selectedPacket.payload) : null),
-    [selectedPacket],
-  );
-
-  const formattedJsonCode = useMemo(() => {
-    if (!selectedPacket || detailTab !== "json") return "";
-    const full = selectedJson ? JSON.stringify(selectedJson, null, 2) : selectedPacket.payload;
-    if (full.length <= MAX_RENDERED_JSON_CHARS) return full;
-    return `${full.slice(0, MAX_RENDERED_JSON_CHARS)}\n\n... (载荷超过 64 KB，已截断显示)`;
-  }, [detailTab, selectedJson, selectedPacket]);
-
-  const diffRows = useMemo(() => {
-    if (detailTab !== "diff" || !selectedJson || !prevComparable) return [];
-    const prevJson = safeParseJson(prevComparable.payload);
-    if (!prevJson) return [];
-    return computeJsonDiff(prevJson.data ?? prevJson, selectedJson.data ?? selectedJson);
-  }, [detailTab, prevComparable, selectedJson]);
-
-  const parsedRows = useMemo(() => {
-    if (detailTab !== "parsed" || !selectedPacket || !selectedJson) return [];
-    const sn = selectedPacket.sn ?? "";
-    const data =
-      selectedJson.data &&
-      typeof selectedJson.data === "object" &&
-      !Array.isArray(selectedJson.data)
-        ? (selectedJson.data as Record<string, unknown>)
-        : undefined;
-    const gen = detectDockGeneration({ sn, data }) ?? "dock4";
-    return parsePayloadForProfile(DOCK_PROFILES[gen], selectedJson);
-  }, [detailTab, selectedJson, selectedPacket]);
+  const handleChangeDetailTab = useCallback((nextTab: DetailTab) => {
+    setDetailTab(nextTab);
+  }, []);
 
   return (
     <VStack gap={2}>
@@ -373,86 +540,22 @@ export const PacketStreamPanel = ({
                   {paddingTop > 0 && (
                     <VStack height={paddingTop} minHeight={paddingTop} className="shrink-0" />
                   )}
-                  {virtualItems.map((vRow) => {
-                    const localIdx = vRow.index - windowOffset;
+                  {visibleIndices.map((rowIndex, slotIdx) => {
+                    const localIdx = rowIndex - windowOffset;
                     const pkt =
                       localIdx >= 0 && localIdx < windowItems.length
                         ? windowItems[localIdx]
                         : undefined;
 
-                    if (!pkt) {
-                      return (
-                        <VStack
-                          key={`placeholder-${vRow.index}`}
-                          height={ROW_HEIGHT}
-                          minHeight={ROW_HEIGHT}
-                          justify="center"
-                          paddingInline={2}
-                          className="shrink-0"
-                        >
-                          <Text type="supporting" color="secondary">
-                            加载 #{vRow.index + 1}…
-                          </Text>
-                        </VStack>
-                      );
-                    }
-
-                    const isSelected = selectedId === pkt.id;
-                    const dirIcon = pkt.direction === "down" ? ArrowDownLeft : ArrowUpRight;
-                    const dirColor = pkt.direction === "down" ? "accent" : "success";
-
                     return (
-                      <VStack
-                        key={pkt.id}
-                        height={ROW_HEIGHT}
-                        minHeight={ROW_HEIGHT}
-                        justify="center"
-                        className="shrink-0"
-                      >
-                        <Item
-                          density="compact"
-                          layout="inline"
-                          isSelected={isSelected}
-                          onClick={() => handleSelectRow(pkt.id)}
-                          startContent={
-                            <HStack align="center" gap={1.5}>
-                              <Icon icon={dirIcon} size="xsm" color={dirColor} />
-                              <Badge
-                                variant={channelBadgeVariant(pkt.channel)}
-                                label={pkt.channel}
-                              />
-                            </HStack>
-                          }
-                          label={
-                            <Text type="code" weight="semibold" maxLines={1}>
-                              {pkt.sn ?? "--"}
-                            </Text>
-                          }
-                          description={
-                            pkt.method ? (
-                              <Text type="code" color="secondary" maxLines={1}>
-                                {pkt.method}
-                              </Text>
-                            ) : undefined
-                          }
-                          endContent={
-                            <HStack align="center" gap={1.5}>
-                              {pkt.result != null && (
-                                <Badge
-                                  variant={pkt.result === 0 ? "success" : "error"}
-                                  label={pkt.result === 0 ? "OK" : `${pkt.result}`}
-                                />
-                              )}
-                              <Text type="code" color="secondary" hasTabularNumbers>
-                                {formatBytes(pkt.byteSize)}
-                              </Text>
-                              <Text type="supporting" color="secondary" hasTabularNumbers>
-                                {formatClock(pkt.timestamp)}
-                              </Text>
-                            </HStack>
-                          }
-                        />
-                      </VStack>
+                      <PacketRowSlot
+                        // biome-ignore lint/suspicious/noArrayIndexKey: 虚拟滚动固定槽位复用，零 DOM 挂载/卸载
+                        key={slotIdx}
+                        rowIndex={rowIndex}
+                        packet={pkt}
+                        isSelected={pkt != null && selectedId === pkt.id}
+                        onSelect={handleSelectRow}
+                      />
                     );
                   })}
                   {paddingBottom > 0 && (
@@ -465,172 +568,11 @@ export const PacketStreamPanel = ({
         </Card>
 
         {/* 右侧：按需加载的正文与 Diff 检视器 */}
-        <Card padding={3} elevation="none">
-          <VStack gap={2}>
-            <HStack justify="between" align="center" wrap="wrap" gap={2}>
-              <Heading level={5}>报文详情与相邻帧 Diff</Heading>
-              <SegmentedControl
-                size="sm"
-                label="检视模式"
-                value={detailTab}
-                onChange={(v) => setDetailTab(v as DetailTab)}
-              >
-                <SegmentedControlItem value="json" label="JSON" />
-                <SegmentedControlItem value="diff" label="相邻帧 Diff" />
-                <SegmentedControlItem value="parsed" label="字段翻译" />
-              </SegmentedControl>
-            </HStack>
-            <Divider />
-
-            {!selectedPacket ? (
-              <VStack height="calc(100vh - 332px)" minHeight={260} align="center" justify="center">
-                <Text type="supporting" color="secondary">
-                  点击左侧任意一条报文查看完整载荷、相邻帧差异对比与字段翻译。
-                </Text>
-              </VStack>
-            ) : (
-              <VStack gap={2}>
-                <Card variant="muted" padding={2} elevation="none">
-                  <VStack gap={1}>
-                    <HStack justify="between" align="center" wrap="wrap" gap={2}>
-                      <Text type="code" weight="semibold">
-                        {selectedPacket.topic}
-                      </Text>
-                      <Text type="supporting" color="secondary" hasTabularNumbers>
-                        #{selectedPacket.id} · {formatBytes(selectedPacket.byteSize)} ·{" "}
-                        {formatClock(selectedPacket.timestamp)}
-                      </Text>
-                    </HStack>
-                    <HStack align="center" gap={2} wrap="wrap">
-                      {selectedPacket.method && (
-                        <Badge variant="info" label={`method: ${selectedPacket.method}`} />
-                      )}
-                      {selectedPacket.tid && (
-                        <Text type="code" color="secondary">
-                          tid: {selectedPacket.tid}
-                        </Text>
-                      )}
-                      {selectedPacket.result != null && (
-                        <Badge
-                          variant={selectedPacket.result === 0 ? "success" : "error"}
-                          label={`${selectedPacket.result} · ${lookupErrorCode(selectedPacket.result)}`}
-                        />
-                      )}
-                    </HStack>
-                  </VStack>
-                </Card>
-
-                {detailTab === "json" && (
-                  <CodeBlock
-                    code={formattedJsonCode}
-                    language="json"
-                    title="原始报文载荷"
-                    width="100%"
-                    maxHeight="calc(100vh - 418px)"
-                    hasCopyButton
-                  />
-                )}
-
-                {detailTab === "diff" &&
-                  (prevComparable ? (
-                    diffRows.length > 0 ? (
-                      <Card padding={3} elevation="none">
-                        <VStack gap={2} height="calc(100vh - 438px)" minHeight={180} isScrollable>
-                          <HStack align="center" gap={1.5}>
-                            <Icon icon={GitCompare} size="xsm" color="accent" />
-                            <Text type="supporting" color="secondary">
-                              对比上一帧（#{prevComparable.id} ·{" "}
-                              {formatClock(prevComparable.timestamp)}）共 {diffRows.length}{" "}
-                              处字段变更
-                            </Text>
-                          </HStack>
-                          <Divider />
-                          {diffRows.map((row) => (
-                            <HStack key={row.path} justify="between" align="center" gap={2}>
-                              <HStack align="center" gap={1.5}>
-                                <Badge
-                                  variant={
-                                    row.kind === "added"
-                                      ? "success"
-                                      : row.kind === "removed"
-                                        ? "error"
-                                        : "warning"
-                                  }
-                                  label={
-                                    row.kind === "added" ? "+" : row.kind === "removed" ? "-" : "~"
-                                  }
-                                />
-                                <Text type="code" weight="medium">
-                                  {row.path}
-                                </Text>
-                              </HStack>
-                              <Text type="code" color="secondary" hasTabularNumbers>
-                                {row.kind === "changed"
-                                  ? `${row.before ?? ""} → ${row.after ?? ""}`
-                                  : row.kind === "added"
-                                    ? (row.after ?? "")
-                                    : (row.before ?? "")}
-                              </Text>
-                            </HStack>
-                          ))}
-                        </VStack>
-                      </Card>
-                    ) : (
-                      <VStack
-                        height="calc(100vh - 418px)"
-                        minHeight={180}
-                        align="center"
-                        justify="center"
-                      >
-                        <Text type="supporting" color="secondary">
-                          与同设备同频道上一帧（#{prevComparable.id}）字段完全一致，无变化。
-                        </Text>
-                      </VStack>
-                    )
-                  ) : (
-                    <VStack
-                      height="calc(100vh - 418px)"
-                      minHeight={180}
-                      align="center"
-                      justify="center"
-                    >
-                      <Text type="supporting" color="secondary">
-                        该设备当前频道暂无更早的历史帧可供对比。
-                      </Text>
-                    </VStack>
-                  ))}
-
-                {detailTab === "parsed" && (
-                  <Card padding={3} elevation="none">
-                    <VStack gap={1.5} height="calc(100vh - 438px)" minHeight={180} isScrollable>
-                      {parsedRows.length > 0 ? (
-                        parsedRows.map((row) => (
-                          <HStack key={row.key} justify="between" align="center" gap={3}>
-                            <VStack gap={0}>
-                              <Text type="supporting" weight="medium">
-                                {row.label}
-                              </Text>
-                              <Text type="code" color="secondary">
-                                {row.key}
-                              </Text>
-                            </VStack>
-                            <Text type="code" weight="semibold" hasTabularNumbers>
-                              {row.value}
-                            </Text>
-                          </HStack>
-                        ))
-                      ) : (
-                        <Text type="supporting" color="secondary">
-                          该报文不含可翻译的 JSON 字段。
-                        </Text>
-                      )}
-                    </VStack>
-                  </Card>
-                )}
-              </VStack>
-            )}
-          </VStack>
-        </Card>
+        <PacketDetailPane
+          detail={detail}
+          detailTab={detailTab}
+          onChangeTab={handleChangeDetailTab}
+        />
       </Grid>
     </VStack>
   );

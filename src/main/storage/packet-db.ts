@@ -21,8 +21,8 @@ import type {
   TransactionWindowResult,
 } from "../../shared/protocol/types";
 
-const MAX_ROWS_PER_CLOUD = 500_000;
-const BATCH_FLUSH_MS = 250;
+const MAX_ROWS_PER_CLOUD = 150_000;
+const BATCH_FLUSH_MS = 350;
 const BATCH_MAX_PENDING = 500;
 
 interface PendingInsert {
@@ -105,8 +105,15 @@ export class PacketDatabase {
   private isPaused = false;
   private onStatsChanged?: (stats: PacketCloudStats) => void;
   private insertCountSincePrune = 0;
+  private readonly statsCache = new Map<string, PacketCloudStats>();
 
   private readonly insertStmt;
+  private readonly countMaxStmt;
+  private readonly countRpcStmt;
+  private readonly pruneDeleteStmt;
+  private readonly detailStmt;
+  private readonly prevComparableStmt;
+  private readonly deleteCloudStmt;
 
   constructor(dbPath: string, onStatsChanged?: (stats: PacketCloudStats) => void) {
     this.onStatsChanged = onStatsChanged;
@@ -115,7 +122,8 @@ export class PacketDatabase {
       PRAGMA journal_mode = WAL;
       PRAGMA synchronous = NORMAL;
       PRAGMA temp_store = MEMORY;
-      PRAGMA cache_size = -16000;
+      PRAGMA cache_size = -8000;
+      PRAGMA journal_size_limit = 16777216;
 
       CREATE TABLE IF NOT EXISTS packets (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -151,6 +159,35 @@ export class PacketDatabase {
         gateway, result, need_reply, progress_percent, byte_size, is_rpc, payload
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
+    this.countMaxStmt = this.db.prepare(`
+      SELECT COUNT(*) AS totalCount, COALESCE(MAX(id), 0) AS latestId
+      FROM packets WHERE cloud_id = ?
+    `);
+    this.countRpcStmt = this.db.prepare(`
+      SELECT COUNT(*) AS rpcCount
+      FROM packets WHERE cloud_id = ? AND is_rpc = 1
+    `);
+    this.pruneDeleteStmt = this.db.prepare(`
+      DELETE FROM packets WHERE id IN (
+        SELECT id FROM packets WHERE cloud_id = ? ORDER BY id ASC LIMIT ?
+      )
+    `);
+    this.detailStmt = this.db.prepare(`
+      SELECT
+        id, cloud_id, ts, topic, sn, channel, direction, method, tid, bid,
+        gateway, result, need_reply, progress_percent, byte_size, is_rpc, payload
+      FROM packets WHERE id = ?
+    `);
+    this.prevComparableStmt = this.db.prepare(`
+      SELECT
+        id, cloud_id, ts, topic, sn, channel, direction, method, tid, bid,
+        gateway, result, need_reply, progress_percent, byte_size, is_rpc, payload
+      FROM packets
+      WHERE cloud_id = ? AND sn = ? AND channel = ? AND id < ?
+      ORDER BY id DESC
+      LIMIT 1
+    `);
+    this.deleteCloudStmt = this.db.prepare("DELETE FROM packets WHERE cloud_id = ?");
   }
 
   setPaused(paused: boolean): void {
@@ -226,13 +263,12 @@ export class PacketDatabase {
 
     const batch = this.pending;
     this.pending = [];
-    const touchedClouds = new Set<string>();
+    const batchDeltas = new Map<string, { total: number; rpc: number; latestId: number }>();
 
     this.db.exec("BEGIN IMMEDIATE");
     try {
       for (const row of batch) {
-        touchedClouds.add(row.cloudId);
-        this.insertStmt.run(
+        const res = this.insertStmt.run(
           row.cloudId,
           row.ts,
           row.topic,
@@ -250,6 +286,19 @@ export class PacketDatabase {
           row.isRpc,
           row.payload,
         );
+        const insertedId = Number(res.lastInsertRowid ?? 0);
+        const delta = batchDeltas.get(row.cloudId);
+        if (delta) {
+          delta.total += 1;
+          delta.rpc += row.isRpc;
+          if (insertedId > delta.latestId) delta.latestId = insertedId;
+        } else {
+          batchDeltas.set(row.cloudId, {
+            total: 1,
+            rpc: row.isRpc,
+            latestId: insertedId,
+          });
+        }
       }
       this.db.exec("COMMIT");
     } catch (err) {
@@ -258,53 +307,57 @@ export class PacketDatabase {
       return;
     }
 
+    // O(1) 增量更新统计缓存，彻底避免每次 flush 全表扫描 SUM(is_rpc)
+    for (const [cloudId, delta] of batchDeltas) {
+      const cached = this.statsCache.get(cloudId);
+      if (cached) {
+        cached.totalCount += delta.total;
+        cached.rpcCount += delta.rpc;
+        if (delta.latestId > cached.latestId) cached.latestId = delta.latestId;
+      }
+    }
+
     this.insertCountSincePrune += batch.length;
     if (this.insertCountSincePrune >= 5000) {
       this.insertCountSincePrune = 0;
-      for (const cloudId of touchedClouds) {
+      for (const cloudId of batchDeltas.keys()) {
         this.pruneIfNeeded(cloudId);
       }
     }
 
     if (this.onStatsChanged) {
-      for (const cloudId of touchedClouds) {
+      for (const cloudId of batchDeltas.keys()) {
         this.onStatsChanged(this.getCloudStats(cloudId));
       }
     }
   }
 
   private pruneIfNeeded(cloudId: string): void {
-    const row = this.db
-      .prepare("SELECT COUNT(*) AS cnt FROM packets WHERE cloud_id = ?")
-      .get(cloudId) as { cnt: number } | undefined;
-    const total = row?.cnt ?? 0;
-    if (total <= MAX_ROWS_PER_CLOUD) return;
-    const excess = total - MAX_ROWS_PER_CLOUD;
-    this.db
-      .prepare(
-        `DELETE FROM packets WHERE id IN (
-          SELECT id FROM packets WHERE cloud_id = ? ORDER BY id ASC LIMIT ?
-        )`,
-      )
-      .run(cloudId, excess);
+    const stats = this.getCloudStats(cloudId);
+    if (stats.totalCount <= MAX_ROWS_PER_CLOUD) return;
+    const excess = stats.totalCount - MAX_ROWS_PER_CLOUD;
+    this.pruneDeleteStmt.run(cloudId, excess);
+    this.statsCache.delete(cloudId);
   }
 
   getCloudStats(cloudId: string): PacketCloudStats {
-    const row = this.db
-      .prepare(
-        `SELECT
-          COUNT(*) AS totalCount,
-          COALESCE(SUM(is_rpc), 0) AS rpcCount,
-          COALESCE(MAX(id), 0) AS latestId
-        FROM packets WHERE cloud_id = ?`,
-      )
-      .get(cloudId) as { totalCount: number; rpcCount: number; latestId: number } | undefined;
-    return {
+    const cached = this.statsCache.get(cloudId);
+    if (cached) {
+      return { ...cached };
+    }
+    // 使用覆盖索引 (cloud_id, id) 与 (cloud_id, is_rpc, id) 分别统计，避免触碰 payload 数据页
+    const baseRow = this.countMaxStmt.get(cloudId) as
+      | { totalCount: number; latestId: number }
+      | undefined;
+    const rpcRow = this.countRpcStmt.get(cloudId) as { rpcCount: number } | undefined;
+    const fresh: PacketCloudStats = {
       cloudId,
-      totalCount: Number(row?.totalCount ?? 0),
-      rpcCount: Number(row?.rpcCount ?? 0),
-      latestId: Number(row?.latestId ?? 0),
+      totalCount: Number(baseRow?.totalCount ?? 0),
+      rpcCount: Number(rpcRow?.rpcCount ?? 0),
+      latestId: Number(baseRow?.latestId ?? 0),
     };
+    this.statsCache.set(cloudId, fresh);
+    return { ...fresh };
   }
 
   queryPacketsWindow(query: PacketWindowQuery): PacketWindowResult {
@@ -376,14 +429,7 @@ export class PacketDatabase {
   }
 
   getPacketDetail(id: number): PacketDetailResult {
-    const row = this.db
-      .prepare(
-        `SELECT
-          id, cloud_id, ts, topic, sn, channel, direction, method, tid, bid,
-          gateway, result, need_reply, progress_percent, byte_size, is_rpc, payload
-        FROM packets WHERE id = ?`,
-      )
-      .get(id) as unknown as PacketRowRaw | undefined;
+    const row = this.detailStmt.get(id) as unknown as PacketRowRaw | undefined;
 
     if (!row) {
       return { packet: null, prevComparable: null };
@@ -391,17 +437,12 @@ export class PacketDatabase {
 
     let prevComparable: PacketFull | null = null;
     if (row.sn) {
-      const prevRow = this.db
-        .prepare(
-          `SELECT
-            id, cloud_id, ts, topic, sn, channel, direction, method, tid, bid,
-            gateway, result, need_reply, progress_percent, byte_size, is_rpc, payload
-          FROM packets
-          WHERE cloud_id = ? AND sn = ? AND channel = ? AND id < ?
-          ORDER BY id DESC
-          LIMIT 1`,
-        )
-        .get(row.cloud_id, row.sn, row.channel, row.id) as unknown as PacketRowRaw | undefined;
+      const prevRow = this.prevComparableStmt.get(
+        row.cloud_id,
+        row.sn,
+        row.channel,
+        row.id,
+      ) as unknown as PacketRowRaw | undefined;
       if (prevRow) {
         prevComparable = toFull(prevRow);
       }
@@ -582,10 +623,16 @@ export class PacketDatabase {
 
   clearCloud(cloudId: string): PacketCloudStats {
     this.flush();
-    this.db.prepare("DELETE FROM packets WHERE cloud_id = ?").run(cloudId);
-    const stats = this.getCloudStats(cloudId);
-    this.onStatsChanged?.(stats);
-    return stats;
+    this.deleteCloudStmt.run(cloudId);
+    const empty: PacketCloudStats = {
+      cloudId,
+      totalCount: 0,
+      rpcCount: 0,
+      latestId: 0,
+    };
+    this.statsCache.set(cloudId, empty);
+    this.onStatsChanged?.({ ...empty });
+    return { ...empty };
   }
 
   async exportCloudToJsonl(cloudId: string, targetFilePath: string): Promise<number> {

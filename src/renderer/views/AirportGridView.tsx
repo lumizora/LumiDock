@@ -11,10 +11,11 @@ import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import type { CloudConfig } from "@shared/dji";
-import { COVER_SHORT_MAP, DOCK_PROFILES, type MonitoredDock, modeBadge } from "@shared/protocol";
+import { COVER_SHORT_MAP, DOCK_PROFILES, modeBadge } from "@shared/protocol";
 import { Pencil, Thermometer, Trash2, Warehouse, Wind } from "lucide-react";
-import { useMemo } from "react";
+import { memo, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
+import { useShallow } from "zustand/react/shallow";
 import { useDeviceStore } from "@/stores/deviceStore";
 import { useUiStore } from "@/stores/uiStore";
 
@@ -24,30 +25,167 @@ interface AirportGridViewProps {
   onDeleteCloud: () => void;
 }
 
-const EMPTY_DOCKS: Record<string, MonitoredDock> = {};
+interface DockSummaryCardProps {
+  cloudId: string;
+  dockSn: string;
+  onOpenDock: (sn: string) => void;
+}
+
+/**
+ * 单机场概览卡片：仅订阅卡片展示的原始字段（经 useShallow 浅比较），
+ * 挂机时若展示数值未变化（仅 lastReport 刷新）则零重渲染、零 Fiber 分配。
+ */
+const DockSummaryCard = memo(({ cloudId, dockSn, onOpenDock }: DockSummaryCardProps) => {
+  const card = useDeviceStore(
+    useShallow((s) => {
+      const dock = s.docksByCloud[cloudId]?.[dockSn];
+      if (!dock) return null;
+      return {
+        name: dock.name,
+        sn: dock.sn,
+        generation: dock.generation,
+        modeCode: dock.mode_code,
+        coverState: dock.cover_state,
+        droneInDock: dock.drone_in_dock,
+        aircraftLabel: dock.sub_device?.device_model_key ?? dock.sub_device?.device_sn ?? "未绑定",
+        battery: dock.aircraft?.battery.capacity_percent ?? null,
+        windText: dock.wind_speed.toFixed(1),
+        tempText: dock.environment_temperature.toFixed(1),
+      };
+    }),
+  );
+
+  const handleClick = useCallback(() => {
+    onOpenDock(dockSn);
+  }, [dockSn, onOpenDock]);
+
+  if (!card) return null;
+
+  const profile = card.generation ? DOCK_PROFILES[card.generation] : null;
+  const mode = profile?.modeMap[card.modeCode] ?? modeBadge(card.modeCode);
+  const cover = COVER_SHORT_MAP[card.coverState] ?? "状态未知";
+  const droneText = card.droneInDock === 1 ? "舱内" : "舱外";
+
+  return (
+    <ClickableCard
+      label={`打开 ${card.name} 监控详情`}
+      padding={4}
+      elevation="none"
+      onClick={handleClick}
+    >
+      <VStack gap={3} height="100%" justify="between">
+        <VStack gap={3}>
+          <HStack justify="between" align="start" gap={2}>
+            <HStack align="center" gap={2}>
+              <Card variant="blue" padding={2} elevation="none">
+                <Icon icon={Warehouse} size="sm" color="blue" />
+              </Card>
+              <VStack gap={0}>
+                <HStack align="center" gap={1.5}>
+                  <Heading level={5}>{card.name}</Heading>
+                  {profile && <Badge variant="neutral" label={profile.shortName} />}
+                </HStack>
+                <Text type="code" color="secondary">
+                  {card.sn}
+                </Text>
+              </VStack>
+            </HStack>
+            <Badge variant={mode.variant} label={mode.text} />
+          </HStack>
+
+          <Grid columns={2} gap={2} align="stretch">
+            <Card variant="muted" padding={2} elevation="none">
+              <VStack gap={0.5}>
+                <Text type="supporting" color="secondary">
+                  机场舱门
+                </Text>
+                <Text weight="semibold">{cover}</Text>
+              </VStack>
+            </Card>
+            <Card variant="muted" padding={2} elevation="none">
+              <VStack gap={0.5}>
+                <Text type="supporting" color="secondary" maxLines={1} hasTruncateTooltip={false}>
+                  飞行器 ({card.aircraftLabel})
+                </Text>
+                <Text weight="semibold" hasTabularNumbers>
+                  {droneText} ({card.battery == null ? "--" : `${card.battery}%`})
+                </Text>
+              </VStack>
+            </Card>
+          </Grid>
+        </VStack>
+
+        <VStack gap={2}>
+          <Divider />
+          <HStack gap={5} align="center">
+            <HStack gap={1} align="center">
+              <Icon icon={Wind} size="xsm" color="secondary" />
+              <Text type="supporting" color="secondary" hasTabularNumbers>
+                风速:{" "}
+                <Text type="code" color="primary" weight="semibold">
+                  {card.windText} m/s
+                </Text>
+              </Text>
+            </HStack>
+            <HStack gap={1} align="center">
+              <Icon icon={Thermometer} size="xsm" color="secondary" />
+              <Text type="supporting" color="secondary" hasTabularNumbers>
+                环温:{" "}
+                <Text type="code" color="primary" weight="semibold">
+                  {card.tempText} °C
+                </Text>
+              </Text>
+            </HStack>
+          </HStack>
+        </VStack>
+      </VStack>
+    </ClickableCard>
+  );
+});
 
 export const AirportGridView = ({ cloud, onEditCloud, onDeleteCloud }: AirportGridViewProps) => {
   const navigate = useNavigate();
   const query = useUiStore((s) => s.searchQuery);
   const setQuery = useUiStore((s) => s.setSearchQuery);
-  const docksMap = useDeviceStore((s) => s.docksByCloud[cloud.id] ?? EMPTY_DOCKS);
 
-  const docks = useMemo(
-    () => Object.values(docksMap).sort((a, b) => a.sn.localeCompare(b.sn)),
-    [docksMap],
-  );
+  // 仅订阅机场身份索引串（sn|name|gatewaySn|subSn），隔离高频 OSD 数值变动导致的整页重渲染
+  const dockIndexKey = useDeviceStore((s) => {
+    const map = s.docksByCloud[cloud.id];
+    if (!map) return "";
+    return Object.values(map)
+      .sort((a, b) => a.sn.localeCompare(b.sn))
+      .map((d) => `${d.sn}\0${d.name}\0${d.gatewaySn}\0${d.sub_device?.device_sn ?? ""}`)
+      .join("\n");
+  });
 
-  const filtered = useMemo(() => {
+  const dockEntries = useMemo(() => {
+    if (!dockIndexKey) return [];
+    return dockIndexKey.split("\n").map((line) => {
+      const [sn = "", name = "", gatewaySn = "", subSn = ""] = line.split("\0");
+      return { sn, name, gatewaySn, subSn };
+    });
+  }, [dockIndexKey]);
+
+  const filteredSns = useMemo(() => {
     const q = query.toLowerCase().trim();
-    if (!q) return docks;
-    return docks.filter(
-      (d) =>
-        d.name.toLowerCase().includes(q) ||
-        d.sn.toLowerCase().includes(q) ||
-        d.gatewaySn.toLowerCase().includes(q) ||
-        d.sub_device?.device_sn.toLowerCase().includes(q),
-    );
-  }, [docks, query]);
+    if (!q) return dockEntries.map((d) => d.sn);
+    return dockEntries
+      .filter(
+        (d) =>
+          d.name.toLowerCase().includes(q) ||
+          d.sn.toLowerCase().includes(q) ||
+          d.gatewaySn.toLowerCase().includes(q) ||
+          d.subSn.toLowerCase().includes(q),
+      )
+      .map((d) => d.sn);
+  }, [dockEntries, query]);
+
+  const handleOpenDock = useCallback(
+    (sn: string) => {
+      navigate(`/dock/${encodeURIComponent(sn)}`);
+    },
+    [navigate],
+  );
 
   return (
     <VStack gap={5}>
@@ -57,7 +195,7 @@ export const AirportGridView = ({ cloud, onEditCloud, onDeleteCloud }: AirportGr
           <VStack gap={1}>
             <HStack align="center" gap={2}>
               <Heading level={3}>{cloud.name}</Heading>
-              <Badge variant="info" label={`${docks.length} 个机场`} />
+              <Badge variant="info" label={`${dockEntries.length} 个机场`} />
               <IconButton
                 label="编辑 Cloud"
                 variant="ghost"
@@ -108,14 +246,14 @@ export const AirportGridView = ({ cloud, onEditCloud, onDeleteCloud }: AirportGr
       </Card>
 
       {/* 机场卡片网格 */}
-      {filtered.length === 0 ? (
+      {filteredSns.length === 0 ? (
         <Card padding={8} elevation="none">
           <EmptyState
             isCompact
             icon={<Icon icon={Warehouse} size="lg" color="secondary" />}
-            title={docks.length === 0 ? "等待机场上报" : "没有匹配的机场"}
+            title={dockEntries.length === 0 ? "等待机场上报" : "没有匹配的机场"}
             description={
-              docks.length === 0
+              dockEntries.length === 0
                 ? "该 Cloud 服务下暂未监听到任何机场设备（等待 MQTT 上报…）。"
                 : "尝试清空或更换搜索关键字。"
             }
@@ -123,92 +261,9 @@ export const AirportGridView = ({ cloud, onEditCloud, onDeleteCloud }: AirportGr
         </Card>
       ) : (
         <Grid columns={{ minWidth: 320, max: 3 }} gap={4}>
-          {filtered.map((dock) => {
-            const profile = dock.generation ? DOCK_PROFILES[dock.generation] : null;
-            const mode = profile?.modeMap[dock.mode_code] ?? modeBadge(dock.mode_code);
-            const cover = COVER_SHORT_MAP[dock.cover_state] ?? "状态未知";
-            const droneText = dock.drone_in_dock === 1 ? "舱内" : "舱外";
-            const aircraftLabel =
-              dock.sub_device?.device_model_key ?? dock.sub_device?.device_sn ?? "未绑定";
-            const battery = dock.aircraft?.battery.capacity_percent;
-
-            return (
-              <ClickableCard
-                key={dock.sn}
-                label={`打开 ${dock.name} 监控详情`}
-                padding={4}
-                elevation="none"
-                onClick={() => navigate(`/dock/${encodeURIComponent(dock.sn)}`)}
-              >
-                <VStack gap={3} height="100%" justify="between">
-                  <VStack gap={3}>
-                    <HStack justify="between" align="start" gap={2}>
-                      <HStack align="center" gap={2}>
-                        <Card variant="blue" padding={2} elevation="none">
-                          <Icon icon={Warehouse} size="sm" color="blue" />
-                        </Card>
-                        <VStack gap={0}>
-                          <HStack align="center" gap={1.5}>
-                            <Heading level={5}>{dock.name}</Heading>
-                            {profile && <Badge variant="neutral" label={profile.shortName} />}
-                          </HStack>
-                          <Text type="code" color="secondary">
-                            {dock.sn}
-                          </Text>
-                        </VStack>
-                      </HStack>
-                      <Badge variant={mode.variant} label={mode.text} />
-                    </HStack>
-
-                    <Grid columns={2} gap={2} align="stretch">
-                      <Card variant="muted" padding={2} elevation="none">
-                        <VStack gap={0.5}>
-                          <Text type="supporting" color="secondary">
-                            机场舱门
-                          </Text>
-                          <Text weight="semibold">{cover}</Text>
-                        </VStack>
-                      </Card>
-                      <Card variant="muted" padding={2} elevation="none">
-                        <VStack gap={0.5}>
-                          <Text type="supporting" color="secondary" maxLines={1}>
-                            飞行器 ({aircraftLabel})
-                          </Text>
-                          <Text weight="semibold" hasTabularNumbers>
-                            {droneText} ({battery == null ? "--" : `${battery}%`})
-                          </Text>
-                        </VStack>
-                      </Card>
-                    </Grid>
-                  </VStack>
-
-                  <VStack gap={2}>
-                    <Divider />
-                    <HStack gap={5} align="center">
-                      <HStack gap={1} align="center">
-                        <Icon icon={Wind} size="xsm" color="secondary" />
-                        <Text type="supporting" color="secondary" hasTabularNumbers>
-                          风速:{" "}
-                          <Text type="code" color="primary" weight="semibold">
-                            {dock.wind_speed.toFixed(1)} m/s
-                          </Text>
-                        </Text>
-                      </HStack>
-                      <HStack gap={1} align="center">
-                        <Icon icon={Thermometer} size="xsm" color="secondary" />
-                        <Text type="supporting" color="secondary" hasTabularNumbers>
-                          环温:{" "}
-                          <Text type="code" color="primary" weight="semibold">
-                            {dock.environment_temperature.toFixed(1)} °C
-                          </Text>
-                        </Text>
-                      </HStack>
-                    </HStack>
-                  </VStack>
-                </VStack>
-              </ClickableCard>
-            );
-          })}
+          {filteredSns.map((sn) => (
+            <DockSummaryCard key={sn} cloudId={cloud.id} dockSn={sn} onOpenDock={handleOpenDock} />
+          ))}
         </Grid>
       )}
     </VStack>

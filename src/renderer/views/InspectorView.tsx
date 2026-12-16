@@ -84,11 +84,7 @@ export const InspectorView = () => {
           onClear={() => void clearCloud(effectiveCloudId)}
         />
       ) : (
-        <TransactionChainPanel
-          cloudId={effectiveCloudId}
-          latestId={stats.latestId}
-          rpcCount={stats.rpcCount}
-        />
+        <TransactionChainPanel cloudId={effectiveCloudId} rpcCount={stats.rpcCount} />
       )}
     </VStack>
   );

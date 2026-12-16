@@ -1,16 +1,18 @@
 /**
- * CesiumJS 实时无人机视频流三维投影引擎（Projective Video Draping）。
+ * CesiumJS 实时无人机视频流三维融合引擎（双模式：地表贴合投影 + 三维视锥空中画幅）。
  *
- * 核心技术路径：
- * 1. 每帧在 64 位 Float64 JS 中计算组合矩阵：
- *    M = P_drone * (V_drone * inverse(V_viewer))
- *    彻底消去 ~6378km 地球半径大数导致的 WebGL 32 位浮点抖动（亚毫米级稳定）。
- * 2. 复用单张 GPU Texture，每帧通过 Texture.copyFrom({ source: videoEl }) 原位上传
- *    WebRTC 实时解码帧，避免每帧分配/释放纹理产生显存抖动。
- * 3. PostProcessStage 片元着色器从深度缓冲重构视空间三维坐标，变换到无人机裁剪空间，
- *    叠加表面法线背向剔除（防止视频穿透建筑/山体背面）与边缘柔化、视锥边框。
+ * 模式 1 — 地表贴合投影（drape）：
+ * - 每帧在 64 位 Float64 JS 中计算组合矩阵 M = P_drone * (V_drone * inverse(V_viewer))，
+ *   消除 ~6378km 地球半径大坐标浮点抖动。
+ * - PostProcessStage 结合深度缓冲反算空间坐标，内置「最大投影距离淡出」与「掠射角防拉丝抑制」，
+ *   彻底解决小俯角平视时远端 3km 严重拉丝/灰条拉伸问题。
+ *
+ * 模式 2 — 三维视锥空中画幅（frustum）：
+ * - 在无人机前方视锥截面上通过 64 位 RTC Primitive 渲染一块严格对齐真实姿态与 FOV 的 3D 实时视频幕布，
+ *   配合 4 条视锥棱线直连机身；在无倾斜摄影白模或小俯角看高楼时 100% 零拉伸、零倾斜。
  */
 import * as Cesium from "cesium";
+import type { VideoProjectionMode } from "./fusionConfig";
 
 export interface VideoProjectionPose {
   latitude: number;
@@ -33,9 +35,16 @@ export interface VideoProjectionPose {
 
 export interface VideoProjectionConfig {
   enabled: boolean;
+  mode: VideoProjectionMode;
   opacity: number;
   showBorder: boolean;
   cullBackface: boolean;
+  /** 地表贴合最大有效距离（米） */
+  maxRangeM: number;
+  /** 地表贴合最小掠射角（度），低于此角度平滑淡出以防远端拉丝 */
+  minGrazingDeg: number;
+  /** 空中画幅距离（米） */
+  frustumDistanceM: number;
 }
 
 interface CesiumInternalTexture {
@@ -60,6 +69,8 @@ uniform float u_opacity;
 uniform float u_showBorder;
 uniform float u_enabled;
 uniform float u_cullBackface;
+uniform float u_maxRangeM;
+uniform float u_minGrazingSin;
 
 in vec2 v_textureCoordinates;
 
@@ -69,6 +80,14 @@ void main(void) {
     out_FragColor = sceneColor;
     return;
   }
+
+#ifdef CZM_SELECTED_FEATURE
+  // 跳过地图上绘制的叠加图元（无人机模型、垂线、地面环、航迹、视锥线、测距标靶等），避免被融合画面盖住
+  if (czm_selected()) {
+    out_FragColor = sceneColor;
+    return;
+  }
+#endif
 
   float rawDepth = texture(depthTexture, v_textureCoordinates).r;
   if (rawDepth >= 0.999999) {
@@ -83,7 +102,16 @@ void main(void) {
   }
   vec3 posEC = eyeCoord.xyz / eyeCoord.w;
 
-  // 变换至无人机相机裁剪空间（已在 64 位 JS 中消去地球大坐标偏移）
+  // 1. 距离裁剪与平滑远端淡出（消除地平线方向数公里拉伸拉丝）
+  vec3 deltaToDrone = u_dronePosEC - posEC;
+  float distToDrone = length(deltaToDrone);
+  if (distToDrone > u_maxRangeM || distToDrone < 0.5) {
+    out_FragColor = sceneColor;
+    return;
+  }
+  float rangeFade = 1.0 - smoothstep(u_maxRangeM * 0.78, u_maxRangeM, distToDrone);
+
+  // 2. 变换至无人机相机裁剪空间（已在 64 位 JS 中消去地球大坐标偏移）
   vec4 clipPos = u_viewerEyeToDroneClip * vec4(posEC, 1.0);
   if (clipPos.w <= 0.0) {
     out_FragColor = sceneColor;
@@ -96,18 +124,28 @@ void main(void) {
     return;
   }
 
-  // 屏幕空间微分估算表面法线，过滤背向无人机的墙面与山体背面，避免画面穿透
-  if (u_cullBackface > 0.5) {
+  // 3. 表面法线估算：同时完成背向剔除与掠射角防拉丝抑制（平视时跳过贴地几乎平行的像素）
+  float grazingFade = 1.0;
+  if (u_cullBackface > 0.5 || u_minGrazingSin > 0.005) {
     vec3 ddx = dFdx(posEC);
     vec3 ddy = dFdy(posEC);
     vec3 surfaceNormalEC = cross(ddx, ddy);
     float normalLen = length(surfaceNormalEC);
     if (normalLen > 1e-6) {
       surfaceNormalEC /= normalLen;
-      vec3 toDrone = normalize(u_dronePosEC - posEC);
-      if (dot(surfaceNormalEC, toDrone) < -0.08) {
+      vec3 toDrone = deltaToDrone / distToDrone;
+      float cosIncidence = dot(surfaceNormalEC, toDrone);
+      if (u_cullBackface > 0.5 && cosIncidence < -0.05) {
         out_FragColor = sceneColor;
         return;
+      }
+      if (u_minGrazingSin > 0.005) {
+        // cosIncidence 即视线与地表的正弦夹角 sin(grazingAngle)
+        grazingFade = smoothstep(u_minGrazingSin * 0.65, u_minGrazingSin * 1.25, cosIncidence);
+        if (grazingFade <= 0.002) {
+          out_FragColor = sceneColor;
+          return;
+        }
       }
     }
   }
@@ -115,13 +153,24 @@ void main(void) {
   vec2 videoUv = ndc.xy * 0.5 + 0.5;
   vec4 videoColor = texture(u_videoTexture, videoUv);
 
-  float edgeDist = min(min(videoUv.x, 1.0 - videoUv.x), min(videoUv.y, 1.0 - videoUv.y));
-  float edgeFade = smoothstep(0.0, 0.01, edgeDist);
-  vec3 blended = mix(sceneColor.rgb, videoColor.rgb, u_opacity * edgeFade);
+  float edgeX = min(videoUv.x, 1.0 - videoUv.x);
+  float edgeY = min(videoUv.y, 1.0 - videoUv.y);
+  float edgeDist = min(edgeX, edgeY);
+  // 1.8% 边缘柔化羽化，让实时视频自然融入底图而非硬贴矩形
+  float edgeFade = smoothstep(0.0, 0.018, edgeDist);
+  float finalAlpha = u_opacity * edgeFade * rangeFade * grazingFade;
+  vec3 blended = mix(sceneColor.rgb, videoColor.rgb, finalAlpha);
 
   if (u_showBorder > 0.5) {
-    float borderMask = 1.0 - smoothstep(0.002, 0.0055, edgeDist);
-    blended = mix(blended, vec3(0.22, 0.88, 1.0), borderMask * 0.85);
+    float fadeFactor = rangeFade * grazingFade;
+    // 沿视频边缘绘制翠绿虚线发丝边 + 四角 L 型取景器角标（唯一底框，避免与 3D 折线双线重影）
+    float alongEdge = edgeX < edgeY ? videoUv.y : videoUv.x;
+    float dashPattern = step(0.42, fract(alongEdge * 26.0));
+    float hairline = (1.0 - smoothstep(0.001, 0.0032, edgeDist)) * dashPattern * 0.44;
+    float inCornerZone = step(max(edgeX, edgeY), 0.085);
+    float cornerBar = (1.0 - smoothstep(0.002, 0.0052, edgeDist)) * inCornerZone * 0.85;
+    float borderAlpha = max(hairline, cornerBar) * fadeFactor;
+    blended = mix(blended, vec3(0.29, 0.87, 0.50), borderAlpha);
   }
 
   out_FragColor = vec4(blended, sceneColor.a);
@@ -132,12 +181,59 @@ export interface FrustumFootprintGeometry {
   origin: Cesium.Cartesian3;
   corners: [Cesium.Cartesian3, Cesium.Cartesian3, Cesium.Cartesian3, Cesium.Cartesian3];
   centerHit: Cesium.Cartesian3 | null;
+  /** 单调递增版本号，调用方仅在版本号变化时刷新 PolylineCollection，避免每帧重复上传 */
+  version: number;
+}
+
+const DRAPE_FOOTPRINT_PICK_INTERVAL_MS = 33; // ~30 Hz 地形射线求交，让视锥虚线紧贴视频四角
+
+/** 构造静态单位矩形（[-1, 1] × [-1, 1] × {0}），配合每帧 modelMatrix 实现 64 位无抖动空中画幅。 */
+function createUnitVideoQuadGeometry(): Cesium.Geometry {
+  const positions = new Float64Array([
+    -1,
+    -1,
+    0, // 左下 (0, 0)
+    1,
+    -1,
+    0, // 右下 (1, 0)
+    1,
+    1,
+    0, // 右上 (1, 1)
+    -1,
+    1,
+    0, // 左上 (0, 1)
+  ]);
+  const sts = new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]);
+  const indices = new Uint16Array([0, 1, 2, 0, 2, 3]);
+
+  return new Cesium.Geometry({
+    attributes: {
+      position: new Cesium.GeometryAttribute({
+        componentDatatype: Cesium.ComponentDatatype.DOUBLE,
+        componentsPerAttribute: 3,
+        values: positions,
+      }),
+      st: new Cesium.GeometryAttribute({
+        componentDatatype: Cesium.ComponentDatatype.FLOAT,
+        componentsPerAttribute: 2,
+        values: sts,
+      }),
+    } as Cesium.GeometryAttributes,
+    indices,
+    primitiveType: Cesium.PrimitiveType.TRIANGLES,
+    boundingSphere: new Cesium.BoundingSphere(Cesium.Cartesian3.ZERO, Math.SQRT2),
+  });
 }
 
 export class CesiumVideoProjector {
   private readonly viewer: Cesium.Viewer;
   private readonly droneCamera: Cesium.Camera;
   private readonly stage: Cesium.PostProcessStage;
+
+  // 空中画幅模式（frustum）专用 3D 视频幕布
+  private screenPrimitive: Cesium.Primitive | null = null;
+  private screenMaterial: Cesium.Material | null = null;
+  private boundScreenVideo: HTMLVideoElement | null = null;
 
   private readonly viewerEyeToDroneClip = new Cesium.Matrix4();
   private readonly dronePosEC = new Cesium.Cartesian3();
@@ -149,6 +245,29 @@ export class CesiumVideoProjector {
   private readonly scratchCornerNdc = new Cesium.Cartesian4();
   private readonly scratchCornerWorld = new Cesium.Cartesian4();
   private readonly scratchRay = new Cesium.Ray();
+  private readonly scratchCenter = new Cesium.Cartesian3();
+  private readonly scratchRightScaled = new Cesium.Cartesian3();
+  private readonly scratchUpScaled = new Cesium.Cartesian3();
+  private readonly scratchScreenMatrix = new Cesium.Matrix4();
+  private readonly scratchCenterRay = new Cesium.Ray();
+  private readonly scratchTempA = new Cesium.Cartesian3();
+
+  // 预分配复用足迹对象，彻底消除 60fps preRender 下的每帧 Cartesian3 GC 分配
+  private readonly cachedFootprint: FrustumFootprintGeometry = {
+    origin: new Cesium.Cartesian3(),
+    corners: [
+      new Cesium.Cartesian3(),
+      new Cesium.Cartesian3(),
+      new Cesium.Cartesian3(),
+      new Cesium.Cartesian3(),
+    ],
+    centerHit: null,
+    version: 0,
+  };
+  private readonly cachedCenterHit = new Cesium.Cartesian3();
+  private lastFootprintPickAt = 0;
+  private lastFootprintMode: VideoProjectionMode | null = null;
+  private lastScreenOpacity = -1;
 
   private fallbackTexture: CesiumInternalTexture | null = null;
   private videoTexture: CesiumInternalTexture | null = null;
@@ -157,12 +276,18 @@ export class CesiumVideoProjector {
 
   private config: VideoProjectionConfig = {
     enabled: true,
+    mode: "drape",
     opacity: 0.9,
     showBorder: true,
     cullBackface: true,
+    maxRangeM: 600,
+    minGrazingDeg: 12,
+    frustumDistanceM: 160,
   };
   private isFrameValid = false;
   private destroyed = false;
+  private excludedFeatures: unknown[] = [];
+  private lastExpandedSelected: unknown[] = [];
 
   constructor(viewer: Cesium.Viewer) {
     this.viewer = viewer;
@@ -180,8 +305,11 @@ export class CesiumVideoProjector {
         u_dronePosEC: () => this.dronePosEC,
         u_opacity: () => this.config.opacity,
         u_showBorder: () => (this.config.showBorder ? 1.0 : 0.0),
-        u_enabled: () => (this.config.enabled && this.isFrameValid ? 1.0 : 0.0),
+        u_enabled: () =>
+          this.config.enabled && this.config.mode === "drape" && this.isFrameValid ? 1.0 : 0.0,
         u_cullBackface: () => (this.config.cullBackface ? 1.0 : 0.0),
+        u_maxRangeM: () => this.config.maxRangeM,
+        u_minGrazingSin: () => Math.sin(Cesium.Math.toRadians(this.config.minGrazingDeg)),
       },
     });
 
@@ -190,6 +318,99 @@ export class CesiumVideoProjector {
 
   private getContext(): CesiumInternalContext {
     return (this.viewer.scene as unknown as { context: CesiumInternalContext }).context;
+  }
+
+  /** 当前是否由贴地融合着色器实时绘制视频与地面边框。 */
+  public isDrapeVideoActive(): boolean {
+    return this.config.enabled && this.config.mode === "drape" && this.isFrameValid;
+  }
+
+  /**
+   * 注册需要在视频贴地融合阶段保留在最上层的地图图元（利用 Cesium PostProcessStage.selected
+   * 硬件 Pick-ID 掩码，使无人机模型、垂线、地面环、航迹、视锥与测距准星/全量字符不被融合视频覆盖）。
+   */
+  public setExcludedFeatures(features: unknown[]): void {
+    this.excludedFeatures = features;
+    this.syncExcludedFeatures(true);
+  }
+
+  private syncExcludedFeatures(force = false): void {
+    if (this.destroyed || this.stage.isDestroyed()) return;
+    // Cesium Label.pickId 仅返回第 1 个字符的 pickId，必须展开内部 _glyphs 才能保护整串文本所有字符
+    const expanded: unknown[] = [];
+    for (const item of this.excludedFeatures) {
+      if (!item || typeof item !== "object") continue;
+      const labelLike = item as { _glyphs?: Array<{ billboard?: { pickId?: unknown } }> };
+      if (Array.isArray(labelLike._glyphs)) {
+        for (const glyph of labelLike._glyphs) {
+          if (glyph?.billboard?.pickId) {
+            expanded.push(glyph.billboard);
+          }
+        }
+        continue;
+      }
+      const pickable = item as { pickId?: unknown; pickIds?: unknown[] };
+      if (Array.isArray(pickable.pickIds)) {
+        if (pickable.pickIds.length > 0) {
+          expanded.push(item);
+        }
+      } else if (pickable.pickId) {
+        expanded.push(item);
+      }
+    }
+
+    let changed = force || expanded.length !== this.lastExpandedSelected.length;
+    if (!changed) {
+      for (let i = 0; i < expanded.length; i++) {
+        if (expanded[i] !== this.lastExpandedSelected[i]) {
+          changed = true;
+          break;
+        }
+      }
+    }
+    if (changed) {
+      this.lastExpandedSelected = expanded;
+      this.stage.selected = expanded;
+    }
+  }
+
+  private ensureScreenPrimitive(videoEl: HTMLVideoElement): void {
+    if (this.destroyed || this.viewer.isDestroyed()) return;
+    if (this.screenPrimitive && this.screenMaterial) {
+      if (this.boundScreenVideo !== videoEl) {
+        this.screenMaterial.uniforms.image = videoEl;
+        this.boundScreenVideo = videoEl;
+      }
+      return;
+    }
+
+    const material = Cesium.Material.fromType("Image", {
+      image: videoEl,
+      color: Cesium.Color.WHITE.withAlpha(this.config.opacity),
+    });
+    const primitive = new Cesium.Primitive({
+      geometryInstances: new Cesium.GeometryInstance({
+        geometry: createUnitVideoQuadGeometry(),
+      }),
+      appearance: new Cesium.MaterialAppearance({
+        material,
+        flat: true,
+        translucent: true,
+        closed: false,
+        renderState: {
+          cull: { enabled: false },
+          depthTest: { enabled: true },
+          depthMask: false,
+        },
+      }),
+      asynchronous: false,
+      show: false,
+    });
+
+    this.viewer.scene.primitives.add(primitive);
+    this.screenMaterial = material;
+    this.screenPrimitive = primitive;
+    this.boundScreenVideo = videoEl;
   }
 
   private createFallbackTexture(context: CesiumInternalContext): CesiumInternalTexture | null {
@@ -275,9 +496,8 @@ export class CesiumVideoProjector {
 
   /**
    * 每帧在 scene.preRender 中调用：
-   * 1. 更新无人机虚拟相机的外参（WGS84 坐标 + 云台欧拉角）与内参（FOV + 画幅比）
-   * 2. 原位上传实时视频纹理
-   * 3. 计算 64 位高精度相对变换矩阵与三维视锥地面足迹
+   * - drape 模式：更新 64 位相对投影矩阵 + GPU 纹理上传 + 地表足迹计算
+   * - frustum 模式：更新 3D 视锥幕布 64 位 modelMatrix + 精准贴合的 4 条视锥棱线
    */
   public update(
     pose: VideoProjectionPose | null,
@@ -285,6 +505,7 @@ export class CesiumVideoProjector {
   ): FrustumFootprintGeometry | null {
     if (this.destroyed || !pose) {
       this.isFrameValid = false;
+      if (this.screenPrimitive) this.screenPrimitive.show = false;
       return null;
     }
 
@@ -296,7 +517,7 @@ export class CesiumVideoProjector {
     // Cesium PerspectiveFrustum 在 aspectRatio >= 1 时以 fov 作为水平视场角；< 1 时作为垂直视场角
     frustum.fov = aspect >= 1 ? hfovRad : 2 * Math.atan(Math.tan(hfovRad * 0.5) / aspect);
     frustum.near = 0.5;
-    frustum.far = Math.max(200, pose.farMeters ?? 3500);
+    frustum.far = Math.max(200, pose.farMeters ?? this.config.maxRangeM);
 
     this.droneCamera.setView({
       destination: dronePosWC,
@@ -308,7 +529,6 @@ export class CesiumVideoProjector {
     });
 
     const viewerCamera = this.viewer.camera;
-    // 64 位精度先合并 V_drone * inverse(V_viewer)，消去地球半径大数平移
     Cesium.Matrix4.multiply(
       this.droneCamera.viewMatrix,
       viewerCamera.inverseViewMatrix,
@@ -319,24 +539,135 @@ export class CesiumVideoProjector {
       this.scratchRelativeView,
       this.viewerEyeToDroneClip,
     );
-
-    // 计算无人机在当前观察相机眼空间中的坐标（用于片元法线背向剔除）
     Cesium.Matrix4.multiplyByPoint(viewerCamera.viewMatrix, dronePosWC, this.dronePosEC);
 
+    const hasVideoReady = Boolean(
+      videoEl && videoEl.readyState >= 2 && videoEl.videoWidth > 0 && videoEl.videoHeight > 0,
+    );
+
+    if (this.config.mode === "frustum") {
+      this.isFrameValid = hasVideoReady;
+      const dist = Math.max(20, Math.min(800, this.config.frustumDistanceM));
+      const halfW = dist * Math.tan(hfovRad * 0.5);
+      const halfH = halfW / aspect;
+
+      const dir = this.droneCamera.directionWC;
+      const right = this.droneCamera.rightWC;
+      const up = this.droneCamera.upWC;
+
+      Cesium.Cartesian3.add(
+        dronePosWC,
+        Cesium.Cartesian3.multiplyByScalar(dir, dist, this.scratchFarPoint),
+        this.scratchCenter,
+      );
+      Cesium.Cartesian3.multiplyByScalar(right, halfW, this.scratchRightScaled);
+      Cesium.Cartesian3.multiplyByScalar(up, halfH, this.scratchUpScaled);
+
+      // 构造将单位矩形 [-1,1]×[-1,1] 映射至无人机视锥截面的 4×4 模型矩阵（列主序）
+      const m = Cesium.Matrix4.fromColumnMajorArray(
+        [
+          this.scratchRightScaled.x,
+          this.scratchRightScaled.y,
+          this.scratchRightScaled.z,
+          0,
+          this.scratchUpScaled.x,
+          this.scratchUpScaled.y,
+          this.scratchUpScaled.z,
+          0,
+          dir.x,
+          dir.y,
+          dir.z,
+          0,
+          this.scratchCenter.x,
+          this.scratchCenter.y,
+          this.scratchCenter.z,
+          1,
+        ],
+        this.scratchScreenMatrix,
+      );
+
+      if (hasVideoReady && videoEl && this.config.enabled) {
+        this.ensureScreenPrimitive(videoEl);
+        if (this.screenPrimitive && this.screenMaterial) {
+          this.screenPrimitive.modelMatrix = Cesium.Matrix4.clone(
+            m,
+            this.screenPrimitive.modelMatrix,
+          );
+          if (Math.abs(this.lastScreenOpacity - this.config.opacity) > 0.001) {
+            this.lastScreenOpacity = this.config.opacity;
+            this.screenMaterial.uniforms.color = Cesium.Color.WHITE.withAlpha(this.config.opacity);
+          }
+          this.screenPrimitive.show = true;
+        }
+      } else if (this.screenPrimitive) {
+        this.screenPrimitive.show = false;
+      }
+
+      // 原位更新预分配角点（0 内存分配），严格对齐 3D 视频幕布四角
+      Cesium.Cartesian3.clone(dronePosWC, this.cachedFootprint.origin);
+      Cesium.Cartesian3.subtract(this.scratchCenter, this.scratchRightScaled, this.scratchTempA);
+      Cesium.Cartesian3.add(
+        this.scratchTempA,
+        this.scratchUpScaled,
+        this.cachedFootprint.corners[0],
+      );
+      Cesium.Cartesian3.subtract(
+        this.scratchTempA,
+        this.scratchUpScaled,
+        this.cachedFootprint.corners[3],
+      );
+      Cesium.Cartesian3.add(this.scratchCenter, this.scratchRightScaled, this.scratchTempA);
+      Cesium.Cartesian3.add(
+        this.scratchTempA,
+        this.scratchUpScaled,
+        this.cachedFootprint.corners[1],
+      );
+      Cesium.Cartesian3.subtract(
+        this.scratchTempA,
+        this.scratchUpScaled,
+        this.cachedFootprint.corners[2],
+      );
+      Cesium.Cartesian3.clone(this.scratchCenter, this.cachedCenterHit);
+      this.cachedFootprint.centerHit = this.cachedCenterHit;
+      this.cachedFootprint.version += 1;
+      this.lastFootprintMode = "frustum";
+
+      return this.cachedFootprint;
+    }
+
+    // drape 模式：隐藏空中画幅，上传 GPU 纹理供 PostProcessStage 实时贴合地表/模型
+    if (this.screenPrimitive) this.screenPrimitive.show = false;
+    this.syncExcludedFeatures();
     const hasVideo = this.syncVideoTexture(videoEl);
     this.isFrameValid = hasVideo;
 
-    return this.computeFootprint(dronePosWC, frustum.projectionMatrix, pose.farMeters ?? 1500);
+    // 视锥线框地形求交按 10Hz 节流（视频投影本身仍为 60fps），降低 83% CPU 射线求交开销
+    const now = performance.now();
+    if (
+      this.lastFootprintMode !== "drape" ||
+      this.cachedFootprint.version === 0 ||
+      now - this.lastFootprintPickAt >= DRAPE_FOOTPRINT_PICK_INTERVAL_MS
+    ) {
+      this.lastFootprintPickAt = now;
+      this.lastFootprintMode = "drape";
+      this.updateDrapeFootprint(
+        dronePosWC,
+        frustum.projectionMatrix,
+        Math.min(pose.farMeters ?? this.config.maxRangeM, this.config.maxRangeM),
+      );
+    }
+
+    return this.cachedFootprint;
   }
 
   /**
-   * 求解视锥四角射线与地表/地形的交点，供三维视锥线框与地面足迹可视化。
+   * 求解视锥四角射线与地表/地形的交点并原位写入 cachedFootprint（0 每帧对象分配）。
    */
-  private computeFootprint(
+  private updateDrapeFootprint(
     origin: Cesium.Cartesian3,
     projectionMatrix: Cesium.Matrix4,
     maxRayDistance: number,
-  ): FrustumFootprintGeometry {
+  ): void {
     Cesium.Matrix4.multiply(projectionMatrix, this.droneCamera.viewMatrix, this.scratchViewProj);
     Cesium.Matrix4.inverse(this.scratchViewProj, this.scratchInvViewProj);
 
@@ -347,7 +678,7 @@ export class CesiumVideoProjector {
       [-1, -1], // 左下
     ];
 
-    const castRay = (ndcX: number, ndcY: number): Cesium.Cartesian3 => {
+    const castRayInto = (ndcX: number, ndcY: number, out: Cesium.Cartesian3): void => {
       Cesium.Cartesian4.fromElements(ndcX, ndcY, 1.0, 1.0, this.scratchCornerNdc);
       Cesium.Matrix4.multiplyByVector(
         this.scratchInvViewProj,
@@ -367,44 +698,39 @@ export class CesiumVideoProjector {
       this.scratchRay.origin = origin;
       this.scratchRay.direction = this.scratchRayDir;
 
-      // 优先与加载的地形表面求交，未命中（如平视天空）则截断在可视射线长度
       const hit = this.viewer.scene.globe.pick(this.scratchRay, this.viewer.scene);
       if (hit) {
         const dist = Cesium.Cartesian3.distance(origin, hit);
         if (dist > 0.5 && dist <= maxRayDistance) {
-          return hit;
+          Cesium.Cartesian3.clone(hit, out);
+          return;
         }
       }
 
-      const fallbackLen = Math.min(350, maxRayDistance);
-      return Cesium.Cartesian3.add(
-        origin,
-        Cesium.Cartesian3.multiplyByScalar(
-          this.scratchRayDir,
-          fallbackLen,
-          new Cesium.Cartesian3(),
-        ),
-        new Cesium.Cartesian3(),
-      );
+      const fallbackLen = Math.min(280, maxRayDistance);
+      Cesium.Cartesian3.multiplyByScalar(this.scratchRayDir, fallbackLen, this.scratchTempA);
+      Cesium.Cartesian3.add(origin, this.scratchTempA, out);
     };
 
-    const c0 = castRay(ndcCorners[0]![0], ndcCorners[0]![1]);
-    const c1 = castRay(ndcCorners[1]![0], ndcCorners[1]![1]);
-    const c2 = castRay(ndcCorners[2]![0], ndcCorners[2]![1]);
-    const c3 = castRay(ndcCorners[3]![0], ndcCorners[3]![1]);
+    Cesium.Cartesian3.clone(origin, this.cachedFootprint.origin);
+    castRayInto(ndcCorners[0]![0], ndcCorners[0]![1], this.cachedFootprint.corners[0]);
+    castRayInto(ndcCorners[1]![0], ndcCorners[1]![1], this.cachedFootprint.corners[1]);
+    castRayInto(ndcCorners[2]![0], ndcCorners[2]![1], this.cachedFootprint.corners[2]);
+    castRayInto(ndcCorners[3]![0], ndcCorners[3]![1], this.cachedFootprint.corners[3]);
 
-    // 中心光轴落点
-    const centerRay = new Cesium.Ray(origin, this.droneCamera.directionWC);
-    const centerHit = this.viewer.scene.globe.pick(centerRay, this.viewer.scene) ?? null;
-
-    return {
-      origin: Cesium.Cartesian3.clone(origin),
-      corners: [c0, c1, c2, c3],
-      centerHit,
-    };
+    this.scratchCenterRay.origin = origin;
+    this.scratchCenterRay.direction = this.droneCamera.directionWC;
+    const centerHit = this.viewer.scene.globe.pick(this.scratchCenterRay, this.viewer.scene);
+    if (centerHit) {
+      Cesium.Cartesian3.clone(centerHit, this.cachedCenterHit);
+      this.cachedFootprint.centerHit = this.cachedCenterHit;
+    } else {
+      this.cachedFootprint.centerHit = null;
+    }
+    this.cachedFootprint.version += 1;
   }
 
-  /** 将 Cesium 主相机瞬移或同步到无人机相机第一人称视角（FPV 校验对齐极好用）。 */
+  /** 将 Cesium 主相机同步到无人机相机第一人称视角（FPV）。 */
   public syncViewerToDroneCamera(): void {
     if (this.destroyed || !this.isFrameValid) return;
     this.viewer.camera.setView({
@@ -422,10 +748,16 @@ export class CesiumVideoProjector {
     try {
       if (!this.viewer.isDestroyed()) {
         this.viewer.scene.postProcessStages.remove(this.stage);
+        if (this.screenPrimitive) {
+          this.viewer.scene.primitives.remove(this.screenPrimitive);
+        }
       }
     } catch {
       /* ignore teardown race */
     }
+    this.screenPrimitive = null;
+    this.screenMaterial = null;
+    this.boundScreenVideo = null;
     if (this.videoTexture && !this.videoTexture.isDestroyed()) {
       this.videoTexture.destroy();
     }

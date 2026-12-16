@@ -652,7 +652,12 @@ export const CommandResponseCard = ({
                             </HStack>
                           }
                           label={
-                            <Text type="supporting" weight="medium" maxLines={1}>
+                            <Text
+                              type="supporting"
+                              weight="medium"
+                              maxLines={1}
+                              hasTruncateTooltip={false}
+                            >
                               {summarizeStep(pkt, info)}
                             </Text>
                           }

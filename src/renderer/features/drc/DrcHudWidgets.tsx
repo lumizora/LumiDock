@@ -9,13 +9,13 @@ import {
   type DrcHsiSnapshot,
 } from "@shared/protocol";
 import { Trash2 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { memo, useMemo, useRef, useState } from "react";
 import type { DrcTrailPoint } from "@/stores/drcStore";
 
 /* ------------------------------------------------------------------ */
 /*  DJI Pilot 2 风格紧凑主飞行仪表盘（PFD）                              */
 /* ------------------------------------------------------------------ */
-export function FlightInstrumentCluster({
+export const FlightInstrumentCluster = memo(function FlightInstrumentCluster({
   roll = 0,
   pitch = 0,
   heading = 0,
@@ -336,7 +336,7 @@ export function FlightInstrumentCluster({
       </svg>
     </VStack>
   );
-}
+});
 
 /* ------------------------------------------------------------------ */
 /*  半透明虚拟摇杆（默认隐藏，PC 鼠标操控时按需唤出）                         */
@@ -477,7 +477,7 @@ export function VirtualJoystickPad({
 /* ------------------------------------------------------------------ */
 /*  左下角 DJI 风格悬浮迷你雷达（仅在存在近距障碍时亮起避障警示弧）          */
 /* ------------------------------------------------------------------ */
-export function TacticalRadarCard({
+export const TacticalRadarCard = memo(function TacticalRadarCard({
   homeLat,
   homeLon,
   droneLat,
@@ -679,4 +679,4 @@ export function TacticalRadarCard({
       )}
     </VStack>
   );
-}
+});

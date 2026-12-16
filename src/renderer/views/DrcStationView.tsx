@@ -105,8 +105,9 @@ const DrcCesiumStage = lazy(() =>
 
 import { useCloudStore } from "@/stores/cloudStore";
 import { useDeviceStore } from "@/stores/deviceStore";
-import { useDrcStore } from "@/stores/drcStore";
+import { type DrcTrailPoint, useDrcStore } from "@/stores/drcStore";
 
+const EMPTY_TRAIL: DrcTrailPoint[] = [];
 const ZOOM_MIN_FACTOR = 1;
 const ZOOM_MAX_VISIBLE = 112;
 const ZOOM_MAX_IR = 20;
@@ -155,12 +156,23 @@ export const DrcStationView = () => {
   const workMode = useCloudStore((s) => s.workMode);
   const setWorkMode = useCloudStore((s) => s.setWorkMode);
 
+  // 弹窗状态（提前声明，便于关闭态跳过 HMS 订阅与起飞前体检计算）
+  const [showEnterDialog, setShowEnterDialog] = useState(false);
+  const [showLiveDialog, setShowLiveDialog] = useState(false);
+  const [showTakeoffDialog, setShowTakeoffDialog] = useState(false);
+  const [showFlyToDialog, setShowFlyToDialog] = useState(false);
+
   const dock = useDeviceStore((s) =>
     activeCloudId ? (s.docksByCloud[activeCloudId]?.[dockSn] ?? null) : null,
   );
   const hmsMap = useDeviceStore((s) =>
-    activeCloudId ? (s.hmsByCloud[activeCloudId] ?? null) : null,
+    showTakeoffDialog && activeCloudId ? (s.hmsByCloud[activeCloudId] ?? null) : null,
   );
+
+  const windowDockTitle = dock?.name || dockName;
+  useEffect(() => {
+    document.title = `LumiDock · ${windowDockTitle}`;
+  }, [windowDockTitle]);
 
   const activeCloud = useMemo(
     () => clouds.find((c) => c.id === activeCloudId) ?? null,
@@ -262,12 +274,6 @@ export const DrcStationView = () => {
     });
   }, []);
 
-  // 弹窗状态
-  const [showEnterDialog, setShowEnterDialog] = useState(false);
-  const [showLiveDialog, setShowLiveDialog] = useState(false);
-  const [showTakeoffDialog, setShowTakeoffDialog] = useState(false);
-  const [showFlyToDialog, setShowFlyToDialog] = useState(false);
-
   const [enterParams, setEnterParams] = useState<DrcModeEnterParams>(() => ({
     mqtt_broker: deriveDrcBrokerFromCloud(activeCloud, gatewaySn),
     osd_frequency: 10,
@@ -305,7 +311,7 @@ export const DrcStationView = () => {
   }));
 
   const preflightReport = useMemo(() => {
-    if (!dock) return null;
+    if (!showTakeoffDialog || !dock) return null;
     const hmsList = hmsMap
       ? Object.values(hmsMap).filter(
           (item) =>
@@ -315,7 +321,7 @@ export const DrcStationView = () => {
         )
       : [];
     return evaluatePreFlightCheck(dock, hmsList);
-  }, [dock, hmsMap]);
+  }, [dock, hmsMap, showTakeoffDialog]);
 
   // 将最新一条 DRC 日志自动映射为顶部 3 秒轻量 Toast（无需常驻日志墙）
   const latestLog = drcSession?.logs[0] ?? null;
@@ -659,43 +665,74 @@ export const DrcStationView = () => {
   const effectiveZoomFactor = aircraft?.zoom_factor ?? zoomFactor;
   const effectiveIrZoomFactor =
     aircraft?.ir_zoom_factor ?? (selectedLens === "ir" ? zoomFactor : 1);
-  const liveGimbalYaw = drcOsd?.gimbalYaw ?? aircraft?.gimbal_yaw ?? heading;
-  const liveGimbalPitch = gimbalPitch ?? -45;
-  const liveGimbalRoll = drcOsd?.gimbalRoll ?? aircraft?.gimbal_roll ?? 0;
-  const livePoseTimestamp = Math.max(drcOsd?.updatedAt ?? 0, aircraft?.lastReport ?? 0);
+
+  // 单一遥测源优先：DRC 10Hz osd_info_push 活跃时严格只以其时间戳驱动位姿队列，
+  // 防止 2Hz 常规 aircraft/osd 电池等无关字段交替打断导致“台阶式”抖动。
+  const hasFreshDrcPose = Boolean(
+    drcOsd &&
+      drcOsd.latitude !== null &&
+      drcOsd.longitude !== null &&
+      (Math.abs(drcOsd.latitude) > 0.0001 || Math.abs(drcOsd.longitude) > 0.0001) &&
+      Date.now() - drcOsd.updatedAt < 2000,
+  );
 
   const livePose: TelemetryPoseSample | null = useMemo(() => {
+    if (hasFreshDrcPose && drcOsd && drcOsd.latitude !== null && drcOsd.longitude !== null) {
+      const height =
+        drcOsd.height ??
+        aslHeight ??
+        (dockLocation
+          ? dockLocation.height + (drcOsd.elevation ?? relHeight ?? 0)
+          : (relHeight ?? 0));
+      return {
+        timestamp: drcOsd.updatedAt,
+        latitude: drcOsd.latitude,
+        longitude: drcOsd.longitude,
+        height,
+        headingDeg: drcOsd.attitudeHead ?? heading,
+        gimbalYawDeg: drcOsd.gimbalYaw ?? aircraft?.gimbal_yaw ?? drcOsd.attitudeHead ?? heading,
+        gimbalPitchDeg: drcOsd.gimbalPitch ?? aircraft?.gimbal_pitch ?? -45,
+        gimbalRollDeg: drcOsd.gimbalRoll ?? aircraft?.gimbal_roll ?? 0,
+        zoomFactor: effectiveZoomFactor,
+      };
+    }
+
     if (lat === null || lon === null) return null;
     if (Math.abs(lat) < 0.0001 && Math.abs(lon) < 0.0001) return null;
     const height =
       aslHeight ?? (dockLocation ? dockLocation.height + (relHeight ?? 0) : (relHeight ?? 0));
     return {
-      timestamp: livePoseTimestamp || Date.now(),
+      timestamp: aircraft?.lastReport || Date.now(),
       latitude: lat,
       longitude: lon,
       height,
       headingDeg: heading,
-      gimbalYawDeg: liveGimbalYaw,
-      gimbalPitchDeg: liveGimbalPitch,
-      gimbalRollDeg: liveGimbalRoll,
+      gimbalYawDeg: aircraft?.gimbal_yaw ?? heading,
+      gimbalPitchDeg: aircraft?.gimbal_pitch ?? -45,
+      gimbalRollDeg: aircraft?.gimbal_roll ?? 0,
       zoomFactor: effectiveZoomFactor,
     };
   }, [
+    aircraft?.gimbal_pitch,
+    aircraft?.gimbal_roll,
+    aircraft?.gimbal_yaw,
+    aircraft?.lastReport,
     aslHeight,
     dockLocation,
+    drcOsd,
     effectiveZoomFactor,
+    hasFreshDrcPose,
     heading,
     lat,
-    liveGimbalPitch,
-    liveGimbalRoll,
-    liveGimbalYaw,
-    livePoseTimestamp,
     lon,
     relHeight,
   ]);
 
   const laserTarget = useMemo(() => {
     if (
+      (aircraft?.measure_target_error_state != null && aircraft.measure_target_error_state !== 0) ||
+      aircraft?.measure_target_distance == null ||
+      aircraft.measure_target_distance <= 1 ||
       typeof aircraft?.measure_target_latitude !== "number" ||
       typeof aircraft?.measure_target_longitude !== "number"
     ) {
@@ -705,14 +742,33 @@ export const DrcStationView = () => {
       lat: aircraft.measure_target_latitude,
       lon: aircraft.measure_target_longitude,
       alt: aircraft.measure_target_altitude ?? null,
-      distance: aircraft.measure_target_distance ?? null,
+      distance: aircraft.measure_target_distance,
     };
   }, [
     aircraft?.measure_target_altitude,
     aircraft?.measure_target_distance,
+    aircraft?.measure_target_error_state,
     aircraft?.measure_target_latitude,
     aircraft?.measure_target_longitude,
   ]);
+
+  const handleVideoDimensions = useCallback(
+    (w: number, h: number) => {
+      lastVideoDimsRef.current = { width: w, height: h };
+      if (stageMode === "video") {
+        void window.commands.windowFitAspectRatio(w, h);
+      }
+    },
+    [stageMode],
+  );
+
+  const handleStreamStateChange = useCallback((nextState: StreamConnectionState) => {
+    setStreamState(nextState);
+  }, []);
+
+  const handleClearTrail = useCallback(() => {
+    clearTrail(gatewaySn);
+  }, [clearTrail, gatewaySn]);
 
   return (
     <VStack width="100vw" height="100vh" className="relative overflow-hidden select-none bg-black">
@@ -738,14 +794,9 @@ export const DrcStationView = () => {
             onAimPoint={handleAimPoint}
             onScreenDrag={handleScreenDrag}
             onWheelZoom={handleWheelZoom}
-            onVideoDimensions={(w, h) => {
-              lastVideoDimsRef.current = { width: w, height: h };
-              if (stageMode === "video") {
-                void window.commands.windowFitAspectRatio(w, h);
-              }
-            }}
+            onVideoDimensions={handleVideoDimensions}
             onVideoElementChange={setLiveVideoEl}
-            onStateChange={(nextState) => setStreamState(nextState)}
+            onStateChange={handleStreamStateChange}
             onOpenStreamConfig={openLiveDialog}
           />
         </VStack>
@@ -784,6 +835,14 @@ export const DrcStationView = () => {
                 config={fusionConfig}
                 onUpdateConfig={updateFusionConfig}
                 onOpenFusionSettings={() => openDrawer("fusion")}
+                onWheelZoom={canPublish && isMqttConnected ? handleWheelZoom : undefined}
+                propellerState={
+                  flightPhase.isAirborne
+                    ? "flight"
+                    : aircraft?.mode_code === 1 || aircraft?.mode_code === 2
+                      ? "idle"
+                      : "stopped"
+                }
               />
             </Suspense>
           </VStack>
@@ -892,10 +951,30 @@ export const DrcStationView = () => {
             </Text>
           </HStack>
 
-          <Badge
-            variant={aircraft?.position_state?.is_fixed === 1 ? "success" : "warning"}
-            label={`RTK ${aircraft?.position_state?.rtk_number ?? "--"}`}
-          />
+          {(() => {
+            // 优先显示飞行器 RTK 状态；飞行器在舱关机未上报时回退显示机场自身 RTK 搜星状态
+            // DJI Cloud API position_state.is_fixed: 0未开始 1收敛中 2收敛成功 3收敛失败
+            const posState = aircraft?.position_state ?? dock?.position_state ?? null;
+            const rtkFixed = posState?.is_fixed === 2 || posState?.quality === 10;
+            const rtkVariant =
+              posState == null
+                ? "neutral"
+                : rtkFixed
+                  ? "success"
+                  : posState.is_fixed === 3
+                    ? "error"
+                    : "warning";
+            const rtkCount = posState?.rtk_number ?? posState?.gps_number ?? null;
+            const rtkLabel =
+              rtkCount == null
+                ? "RTK --"
+                : rtkFixed
+                  ? `RTK ${rtkCount}`
+                  : posState?.is_fixed === 1
+                    ? `RTK ${rtkCount} 收敛中`
+                    : `RTK ${rtkCount}`;
+            return <Badge variant={rtkVariant} label={rtkLabel} />;
+          })()}
 
           <Badge
             variant={
@@ -1086,7 +1165,7 @@ export const DrcStationView = () => {
 
         <Divider />
 
-        {/* 当前倍率显示（滚轮直接 ±1x 调节，点击复位 1x） */}
+        {/* 当前倍率显示（Shift + 滚轮 ±1x 调节，点击复位 1x） */}
         <Button
           size="sm"
           variant="secondary"
@@ -1219,9 +1298,9 @@ export const DrcStationView = () => {
             droneLat={lat}
             droneLon={lon}
             headingDeg={heading}
-            trail={drcSession?.trail ?? []}
+            trail={drcSession?.trail ?? EMPTY_TRAIL}
             hsi={drcSession?.hsi ?? null}
-            onClearTrail={() => clearTrail(gatewaySn)}
+            onClearTrail={handleClearTrail}
           />
         </VStack>
       )}
@@ -1336,128 +1415,138 @@ export const DrcStationView = () => {
         />
       </HStack>
 
-      {/* 9. 右侧滑出式工程设置抽屉（默认收起，不打扰主飞行视野） */}
-      <DrcSettingsDrawer
-        isOpen={drawerOpen}
-        initialTab={drawerTab}
-        onClose={() => setDrawerOpen(false)}
-        canPublish={canPublish}
-        isMqttConnected={isMqttConnected}
-        isDrcActive={isDrcActive}
-        drcSession={drcSession}
-        sendHz={flightLoop.sendHz}
-        controlMode={controlMode}
-        onChangeControlMode={setControlMode}
-        sensitivity={sensitivity}
-        onChangeSensitivity={setSensitivity}
-        drcMaxSpeed={drcMaxSpeed}
-        onChangeDrcMaxSpeed={(v) => {
-          setDrcMaxSpeed(v);
-          void publish(
-            drcTopic,
-            buildDrcSetFlyingMaxSpeedPayload(Number(v)),
-            `设置最大飞行速度 ${v} m/s`,
-          );
-        }}
-        keyboardEnabled={keyboardEnabled}
-        onChangeKeyboardEnabled={setKeyboardEnabled}
-        gamepadName={flightLoop.gamepadName}
-        onGrabFlightAuth={handleGrabFlightAuth}
-        onOpenDrcEnter={openEnterDialog}
-        onDrcExit={() => void handleDrcExit()}
-        payloadOptions={payloadOptions}
-        selectedPayload={selectedPayload}
-        onChangePayload={setSelectedPayload}
-        onGrabPayloadAuth={handleGrabPayloadAuth}
-        streamQuality={streamConfig.videoQuality}
-        onChangeStreamQuality={(quality) => {
-          saveStreamConfig({ ...streamConfig, videoQuality: quality });
-          void publish(
-            servicesTopic,
-            buildLiveSetQualityPayload(streamConfig.videoId || defaultVideoId, quality),
-            `设置清晰度 (${quality})`,
-          );
-        }}
-        onOpenStreamConfig={openLiveDialog}
-        onStartLivePush={handleStartLivePush}
-        onStopLivePush={handleStopLivePush}
-        onSwitchDockFpv={(pos) =>
-          void publish(
-            servicesTopic,
-            buildLiveCameraChangePayload(`${dockSn}/165-0-7/normal-0`, pos),
-            pos === 0 ? "切换机场舱内 FPV" : "切换机场舱外 FPV",
-          )
-        }
-        fusionConfig={fusionConfig}
-        onUpdateFusionConfig={updateFusionConfig}
-        opticalProfile={opticalProfile}
-      />
+      {/* 9. 右侧滑出式工程设置抽屉（关闭时不挂载，零高频渲染开销） */}
+      {drawerOpen && (
+        <DrcSettingsDrawer
+          isOpen={drawerOpen}
+          initialTab={drawerTab}
+          onClose={() => setDrawerOpen(false)}
+          canPublish={canPublish}
+          isMqttConnected={isMqttConnected}
+          isDrcActive={isDrcActive}
+          drcSession={drcSession}
+          sendHz={flightLoop.sendHz}
+          controlMode={controlMode}
+          onChangeControlMode={setControlMode}
+          sensitivity={sensitivity}
+          onChangeSensitivity={setSensitivity}
+          drcMaxSpeed={drcMaxSpeed}
+          onChangeDrcMaxSpeed={(v) => {
+            setDrcMaxSpeed(v);
+            void publish(
+              drcTopic,
+              buildDrcSetFlyingMaxSpeedPayload(Number(v)),
+              `设置最大飞行速度 ${v} m/s`,
+            );
+          }}
+          keyboardEnabled={keyboardEnabled}
+          onChangeKeyboardEnabled={setKeyboardEnabled}
+          gamepadName={flightLoop.gamepadName}
+          onGrabFlightAuth={handleGrabFlightAuth}
+          onOpenDrcEnter={openEnterDialog}
+          onDrcExit={() => void handleDrcExit()}
+          payloadOptions={payloadOptions}
+          selectedPayload={selectedPayload}
+          onChangePayload={setSelectedPayload}
+          onGrabPayloadAuth={handleGrabPayloadAuth}
+          streamQuality={streamConfig.videoQuality}
+          onChangeStreamQuality={(quality) => {
+            saveStreamConfig({ ...streamConfig, videoQuality: quality });
+            void publish(
+              servicesTopic,
+              buildLiveSetQualityPayload(streamConfig.videoId || defaultVideoId, quality),
+              `设置清晰度 (${quality})`,
+            );
+          }}
+          onOpenStreamConfig={openLiveDialog}
+          onStartLivePush={handleStartLivePush}
+          onStopLivePush={handleStopLivePush}
+          onSwitchDockFpv={(pos) =>
+            void publish(
+              servicesTopic,
+              buildLiveCameraChangePayload(`${dockSn}/165-0-7/normal-0`, pos),
+              pos === 0 ? "切换机场舱内 FPV" : "切换机场舱外 FPV",
+            )
+          }
+          fusionConfig={fusionConfig}
+          onUpdateFusionConfig={updateFusionConfig}
+          opticalProfile={opticalProfile}
+        />
+      )}
 
-      {/* 10. 标准弹窗组 */}
-      <DrcEnterDialog
-        isOpen={showEnterDialog}
-        params={enterParams}
-        setParams={setEnterParams}
-        onConfirm={() => void handleConfirmDrcEnter()}
-        onOpenChange={setShowEnterDialog}
-      />
+      {/* 10. 标准弹窗组（仅在打开时挂载，避免 4 套表单弹窗随高频遥测持续重建 Fiber） */}
+      {showEnterDialog && (
+        <DrcEnterDialog
+          isOpen={showEnterDialog}
+          params={enterParams}
+          setParams={setEnterParams}
+          onConfirm={() => void handleConfirmDrcEnter()}
+          onOpenChange={setShowEnterDialog}
+        />
+      )}
 
-      <DrcLiveConfigDialog
-        isOpen={showLiveDialog}
-        config={draftStreamConfig}
-        setConfig={setDraftStreamConfig}
-        canPublish={canPublish && isMqttConnected}
-        onSaveAndPlay={() => {
-          saveStreamConfig(draftStreamConfig);
-          setShowLiveDialog(false);
-        }}
-        onStartPushAndPlay={() => {
-          saveStreamConfig(draftStreamConfig);
-          void publish(
-            servicesTopic,
-            buildLiveStartPushPayload({
-              urlType: draftStreamConfig.pushUrlType,
-              url: draftStreamConfig.pushUrl,
-              videoId: draftStreamConfig.videoId,
-              videoQuality: draftStreamConfig.videoQuality,
-            }),
-            `下发开始推流 (${draftStreamConfig.videoId})`,
-          );
-          setShowLiveDialog(false);
-        }}
-        onOpenChange={setShowLiveDialog}
-      />
+      {showLiveDialog && (
+        <DrcLiveConfigDialog
+          isOpen={showLiveDialog}
+          config={draftStreamConfig}
+          setConfig={setDraftStreamConfig}
+          canPublish={canPublish && isMqttConnected}
+          onSaveAndPlay={() => {
+            saveStreamConfig(draftStreamConfig);
+            setShowLiveDialog(false);
+          }}
+          onStartPushAndPlay={() => {
+            saveStreamConfig(draftStreamConfig);
+            void publish(
+              servicesTopic,
+              buildLiveStartPushPayload({
+                urlType: draftStreamConfig.pushUrlType,
+                url: draftStreamConfig.pushUrl,
+                videoId: draftStreamConfig.videoId,
+                videoQuality: draftStreamConfig.videoQuality,
+              }),
+              `下发开始推流 (${draftStreamConfig.videoId})`,
+            );
+            setShowLiveDialog(false);
+          }}
+          onOpenChange={setShowLiveDialog}
+        />
+      )}
 
-      <DrcTakeoffDialog
-        isOpen={showTakeoffDialog}
-        params={takeoffParams}
-        setParams={setTakeoffParams}
-        preflight={preflightReport}
-        onConfirm={() => {
-          void publish(
-            servicesTopic,
-            buildTakeoffToPointPayload(takeoffParams),
-            `下发一键起飞 (安全高 ${takeoffParams.security_takeoff_height}m)`,
-          );
-          setShowTakeoffDialog(false);
-        }}
-        onOpenChange={setShowTakeoffDialog}
-      />
+      {showTakeoffDialog && (
+        <DrcTakeoffDialog
+          isOpen={showTakeoffDialog}
+          params={takeoffParams}
+          setParams={setTakeoffParams}
+          preflight={preflightReport}
+          onConfirm={() => {
+            void publish(
+              servicesTopic,
+              buildTakeoffToPointPayload(takeoffParams),
+              `下发一键起飞 (安全高 ${takeoffParams.security_takeoff_height}m)`,
+            );
+            setShowTakeoffDialog(false);
+          }}
+          onOpenChange={setShowTakeoffDialog}
+        />
+      )}
 
-      <DrcFlyToDialog
-        isOpen={showFlyToDialog}
-        params={flyToParams}
-        setParams={setFlyToParams}
-        onConfirm={() => {
-          void publish(
-            servicesTopic,
-            buildFlyToPointPayload(flyToParams),
-            `下发指点飞行 (${flyToParams.latitude.toFixed(5)}, ${flyToParams.longitude.toFixed(5)})`,
-          );
-          setShowFlyToDialog(false);
-        }}
-        onOpenChange={setShowFlyToDialog}
-      />
+      {showFlyToDialog && (
+        <DrcFlyToDialog
+          isOpen={showFlyToDialog}
+          params={flyToParams}
+          setParams={setFlyToParams}
+          onConfirm={() => {
+            void publish(
+              servicesTopic,
+              buildFlyToPointPayload(flyToParams),
+              `下发指点飞行 (${flyToParams.latitude.toFixed(5)}, ${flyToParams.longitude.toFixed(5)})`,
+            );
+            setShowFlyToDialog(false);
+          }}
+          onOpenChange={setShowFlyToDialog}
+        />
+      )}
     </VStack>
   );
 };

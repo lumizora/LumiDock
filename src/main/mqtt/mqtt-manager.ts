@@ -15,6 +15,7 @@ import {
   type WorkMode,
 } from "../../shared/ipc";
 import { recordPacket } from "./capture-recorder";
+import { mergePartialTelemetryEvent } from "./coalesce";
 
 /** DJI Cloud API 完整双向订阅主题。 */
 export const SUBSCRIBE_TOPICS = [
@@ -33,10 +34,14 @@ export const SUBSCRIBE_TOPICS = [
   "sys/product/+/status_reply",
 ] as const;
 
-const BATCH_FLUSH_MS = 120;
+const MAIN_FLUSH_MS = 500;
+const MAIN_BACKGROUND_FLUSH_MS = 2000;
 const DRC_FAST_FLUSH_MS = 40;
-const BATCH_MAX_SIZE = 300;
+const DRC_NORMAL_FLUSH_MS = 350;
+const BATCH_MAX_SIZE = 200;
 const LOCAL_ECHO_TTL_MS = 5_000;
+
+export type WindowRole = "main" | "drc";
 
 let client: MqttClient | null = null;
 let currentCloudId: string | null = null;
@@ -44,10 +49,32 @@ let currentState: MqttStatusEvent["state"] = "disconnected";
 let currentWorkMode: WorkMode = "observer";
 let lastError: string | undefined;
 
-let messageBuffer: MqttMessageEvent[] = [];
-/** 120ms 窗口内按 topic 合并高频 OSD/State/DRC 遥测，避免把重复中间帧发给渲染进程。 */
-let coalescedTelemetry = new Map<string, MqttMessageEvent>();
-let flushTimer: ReturnType<typeof setTimeout> | null = null;
+const registeredWindows = new Map<BrowserWindow, WindowRole>();
+
+/** 主窗口独立缓冲（彻底隔离 drc/up 高频流，后台时自动降频防 IPC 积压卡死）。 */
+let mainMessageBuffer: MqttMessageEvent[] = [];
+let mainCoalescedTelemetry = new Map<string, MqttMessageEvent>();
+let mainFlushTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** DRC 飞行子窗口独立缓冲（40ms 低延时直推 drc/up 与控制回执）。 */
+let drcMessageBuffer: MqttMessageEvent[] = [];
+let drcCoalescedTelemetry = new Map<string, MqttMessageEvent>();
+let drcFlushTimer: ReturnType<typeof setTimeout> | null = null;
+
+function setCoalescedEvent(
+  map: Map<string, MqttMessageEvent>,
+  key: string,
+  message: MqttMessageEvent,
+  mergeDataFields: boolean,
+): void {
+  if (!mergeDataFields) {
+    map.set(key, message);
+    return;
+  }
+  const prev = map.get(key);
+  map.set(key, prev ? mergePartialTelemetryEvent(prev, message) : message);
+}
+
 let packetSink: ((event: MqttMessageEvent) => void) | null = null;
 /**
  * 防止客户端订阅 `+/services` 后，部分 Broker 忽略 MQTT 5.0 `nl: true` 导致
@@ -79,6 +106,44 @@ function consumeLocalPublishEcho(cloudId: string, topic: string, payload: string
 
 export function setPacketSink(sink: ((event: MqttMessageEvent) => void) | null): void {
   packetSink = sink;
+}
+
+export function registerWindow(win: BrowserWindow, role: WindowRole): void {
+  registeredWindows.set(win, role);
+  win.on("closed", () => {
+    registeredWindows.delete(win);
+  });
+  if (role === "main") {
+    const flushNow = () => {
+      flushMainBuffer();
+    };
+    win.on("focus", flushNow);
+    win.on("restore", flushNow);
+    win.on("show", flushNow);
+  }
+}
+
+function getLiveWindows(role?: WindowRole): BrowserWindow[] {
+  const result: BrowserWindow[] = [];
+  for (const [win, winRole] of registeredWindows) {
+    if (win.isDestroyed()) {
+      registeredWindows.delete(win);
+      continue;
+    }
+    if (!role || winRole === role) {
+      result.push(win);
+    }
+  }
+  return result;
+}
+
+function isMainWindowBackgrounded(): boolean {
+  const mainWins = getLiveWindows("main");
+  if (mainWins.length === 0) return true;
+  const mainWin = mainWins[0]!;
+  if (mainWin.isMinimized() || !mainWin.isVisible()) return true;
+  const hasActiveDrc = getLiveWindows("drc").some((w) => !w.isMinimized() && w.isVisible());
+  return hasActiveDrc && !mainWin.isFocused();
 }
 
 const RENDERER_EVENT_METHODS = [
@@ -115,58 +180,130 @@ function isDeviceStateTopic(topic: string, payload: string): boolean {
   return false;
 }
 
-function broadcast(channel: string, payload: unknown): void {
-  for (const win of BrowserWindow.getAllWindows()) {
+function sendToWindows(windows: BrowserWindow[], channel: string, payload: unknown): void {
+  for (const win of windows) {
     if (!win.isDestroyed()) {
       win.webContents.send(channel, payload);
     }
   }
 }
 
-function flushMessageBuffer(): void {
-  if (flushTimer) {
-    clearTimeout(flushTimer);
-    flushTimer = null;
+function broadcastStatus(payload: MqttStatusEvent): void {
+  const targets = registeredWindows.size > 0 ? getLiveWindows() : BrowserWindow.getAllWindows();
+  sendToWindows(targets, IPC_EVENTS.mqttStatus, payload);
+}
+
+function flushMainBuffer(): void {
+  if (mainFlushTimer) {
+    clearTimeout(mainFlushTimer);
+    mainFlushTimer = null;
   }
-  if (messageBuffer.length === 0 && coalescedTelemetry.size === 0) return;
-  const batch = [...messageBuffer, ...coalescedTelemetry.values()];
-  messageBuffer = [];
-  coalescedTelemetry = new Map();
-  broadcast(IPC_EVENTS.mqttMessagesBatch, batch);
+  if (mainMessageBuffer.length === 0 && mainCoalescedTelemetry.size === 0) return;
+  const mainWins = getLiveWindows("main");
+  if (mainWins.length === 0) {
+    mainMessageBuffer = [];
+    mainCoalescedTelemetry = new Map();
+    return;
+  }
+  const batch = [...mainMessageBuffer, ...mainCoalescedTelemetry.values()];
+  mainMessageBuffer = [];
+  mainCoalescedTelemetry = new Map();
+  sendToWindows(mainWins, IPC_EVENTS.mqttMessagesBatch, batch);
+}
+
+function flushDrcBuffer(): void {
+  if (drcFlushTimer) {
+    clearTimeout(drcFlushTimer);
+    drcFlushTimer = null;
+  }
+  if (drcMessageBuffer.length === 0 && drcCoalescedTelemetry.size === 0) return;
+  const drcWins = getLiveWindows("drc");
+  if (drcWins.length === 0) {
+    drcMessageBuffer = [];
+    drcCoalescedTelemetry = new Map();
+    return;
+  }
+  const batch = [...drcMessageBuffer, ...drcCoalescedTelemetry.values()];
+  drcMessageBuffer = [];
+  drcCoalescedTelemetry = new Map();
+  sendToWindows(drcWins, IPC_EVENTS.mqttMessagesBatch, batch);
+}
+
+function isMainWindowTopic(topic: string, payload: string): boolean {
+  if (topic.endsWith("/osd") || topic.endsWith("/state") || topic.endsWith("/status")) {
+    return true;
+  }
+  if (topic.endsWith("/events")) {
+    return payload.includes('"hms"');
+  }
+  return false;
 }
 
 function enqueueTelemetryForRenderer(message: MqttMessageEvent): void {
-  // 只有影响设备看板状态树与 HMS 告警的频道才推给渲染进程，抓包数据全留在主进程 SQLite
+  // 只有影响设备看板状态树与 HMS/DRC 告警的频道才推给渲染进程，全量抓包留在主进程 SQLite
   if (!isDeviceStateTopic(message.topic, message.payload)) return;
 
-  if (isCoalescableTelemetryTopic(message.topic)) {
-    // drc/up 复用同一 topic 承载 osd_info_push / hsi_info_push / delay_info_push / heart_beat，
-    // 必须按 method 分桶合并，避免高频 OSD 覆盖心跳回包或避障帧
-    const coalesceKey = message.topic.endsWith("/drc/up")
-      ? `${message.cloudId}:${message.topic}:${extractFastMethodName(message.payload)}`
-      : `${message.cloudId}:${message.topic}`;
-    coalescedTelemetry.set(coalesceKey, message);
-  } else {
-    messageBuffer.push(message);
+  const isDrcUp = message.topic.endsWith("/drc/up");
+  const isPartialOsdOrState = message.topic.endsWith("/osd") || message.topic.endsWith("/state");
+  const isCoalescable = isCoalescableTelemetryTopic(message.topic);
+  const coalesceKey = isDrcUp
+    ? `${message.cloudId}:${message.topic}:${extractFastMethodName(message.payload)}`
+    : `${message.cloudId}:${message.topic}`;
+
+  // 1. DRC 子窗口：仅在存在活跃 DRC 窗口时入队，以 40ms 低延时直推 drc/up 与控制回执
+  if (getLiveWindows("drc").length > 0) {
+    if (isCoalescable) {
+      setCoalescedEvent(drcCoalescedTelemetry, coalesceKey, message, isPartialOsdOrState);
+    } else {
+      drcMessageBuffer.push(message);
+      if (drcMessageBuffer.length > BATCH_MAX_SIZE) {
+        drcMessageBuffer.splice(0, drcMessageBuffer.length - BATCH_MAX_SIZE);
+      }
+    }
+    if (drcMessageBuffer.length + drcCoalescedTelemetry.size >= BATCH_MAX_SIZE) {
+      flushDrcBuffer();
+    } else if (!drcFlushTimer) {
+      drcFlushTimer = setTimeout(flushDrcBuffer, isDrcUp ? DRC_FAST_FLUSH_MS : DRC_NORMAL_FLUSH_MS);
+    }
   }
 
-  if (messageBuffer.length + coalescedTelemetry.size >= BATCH_MAX_SIZE) {
-    flushMessageBuffer();
-    return;
-  }
-  const targetDelay = message.topic.endsWith("/drc/up") ? DRC_FAST_FLUSH_MS : BATCH_FLUSH_MS;
-  if (!flushTimer) {
-    flushTimer = setTimeout(flushMessageBuffer, targetDelay);
+  // 2. 主窗口：仅接收 osd / state / status / hms（彻底过滤 drc/up、services_reply 与 DRC 专属事件）
+  //    osd / state 按字段合并防多子帧互覆，hms 按 topic 覆盖合并，前台 500ms / 后台 2000ms 冲刷
+  if (isMainWindowTopic(message.topic, message.payload) && getLiveWindows("main").length > 0) {
+    const mainCoalesce = isCoalescable || message.topic.endsWith("/events");
+    if (mainCoalesce) {
+      setCoalescedEvent(mainCoalescedTelemetry, coalesceKey, message, isPartialOsdOrState);
+    } else {
+      mainMessageBuffer.push(message);
+      if (mainMessageBuffer.length > 50) {
+        mainMessageBuffer.splice(0, mainMessageBuffer.length - 50);
+      }
+    }
+    const backgrounded = isMainWindowBackgrounded();
+    if (!backgrounded && mainMessageBuffer.length + mainCoalescedTelemetry.size >= BATCH_MAX_SIZE) {
+      flushMainBuffer();
+    } else if (!mainFlushTimer) {
+      mainFlushTimer = setTimeout(
+        flushMainBuffer,
+        backgrounded ? MAIN_BACKGROUND_FLUSH_MS : MAIN_FLUSH_MS,
+      );
+    }
   }
 }
 
 function clearMessageBuffer(): void {
-  if (flushTimer) {
-    clearTimeout(flushTimer);
-    flushTimer = null;
+  if (mainFlushTimer) {
+    clearTimeout(mainFlushTimer);
+    mainFlushTimer = null;
   }
-  messageBuffer = [];
-  coalescedTelemetry = new Map();
+  if (drcFlushTimer) {
+    clearTimeout(drcFlushTimer);
+    drcFlushTimer = null;
+  }
+  mainMessageBuffer = [];
+  mainCoalescedTelemetry = new Map();
+  drcMessageBuffer = [];
+  drcCoalescedTelemetry = new Map();
 }
 
 function buildStatus(): MqttStatusEvent {
@@ -181,7 +318,7 @@ function buildStatus(): MqttStatusEvent {
 function setState(state: MqttStatusEvent["state"], error?: string): void {
   currentState = state;
   lastError = error;
-  broadcast(IPC_EVENTS.mqttStatus, buildStatus());
+  broadcastStatus(buildStatus());
 }
 
 export function setWorkMode(mode: WorkMode): void {

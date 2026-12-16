@@ -37,14 +37,6 @@ export const DockTelemetryCards = ({ dock }: DockTelemetryCardsProps) => {
   const aircraftSn = dock.sub_device?.device_sn ?? aircraft?.sn ?? "--";
   const aircraftWindSpeed =
     aircraft?.wind_speed == null ? "--" : `${(aircraft.wind_speed / 10).toFixed(1)} m/s`;
-  const aircraftSpeedXyz =
-    aircraft?.speed_x == null && aircraft?.speed_y == null && aircraft?.speed_z == null
-      ? "--"
-      : `${formatMetric(aircraft?.speed_x, " m/s", 1)} / ${formatMetric(
-          aircraft?.speed_y,
-          " m/s",
-          1,
-        )} / ${formatMetric(aircraft?.speed_z, " m/s", 1)}`;
   const aircraftGimbal =
     aircraft?.gimbal_pitch == null && aircraft?.gimbal_roll == null && aircraft?.gimbal_yaw == null
       ? "--"
@@ -196,14 +188,6 @@ export const DockTelemetryCards = ({ dock }: DockTelemetryCardsProps) => {
               <Text type="code" weight="semibold" hasTabularNumbers>
                 {formatMetric(aircraft?.height, " m", 1)} /{" "}
                 {formatMetric(aircraft?.horizontal_speed, " m/s", 1)}
-              </Text>
-            </HStack>
-            <HStack justify="between" align="center">
-              <Text type="supporting" color="secondary">
-                DRC 速度 XYZ
-              </Text>
-              <Text type="code" weight="semibold" hasTabularNumbers>
-                {aircraftSpeedXyz}
               </Text>
             </HStack>
             <HStack justify="between" align="center">

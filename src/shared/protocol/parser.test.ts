@@ -180,4 +180,48 @@ describe("telemetry merging & packet meta", () => {
       progressPercent: null,
     });
   });
+
+  it("accepts valid NORMAL laser target and clears stale coordinates on error_state != 0", () => {
+    const initial = createDefaultMonitoredAircraft("AC_M4TD");
+    const validHit = mergeAircraftFromMessage(
+      initial,
+      {
+        data: {
+          "99-0-0": {
+            measure_target_error_state: 0,
+            measure_target_latitude: 35.123456,
+            measure_target_longitude: 118.456789,
+            measure_target_altitude: 42.5,
+            measure_target_distance: 215.3,
+          },
+        },
+      },
+      1000,
+    );
+    expect(validHit.measure_target_error_state).toBe(0);
+    expect(validHit.measure_target_latitude).toBeCloseTo(35.123456);
+    expect(validHit.measure_target_distance).toBeCloseTo(215.3);
+
+    // 激光指向天空或过近时，设备常回传 error_state=1/2/3 与 distance=0 但坐标回落为机身空中位置
+    const failedHit = mergeAircraftFromMessage(
+      validHit,
+      {
+        data: {
+          "99-0-0": {
+            measure_target_error_state: 2,
+            measure_target_latitude: 35.1235,
+            measure_target_longitude: 118.4568,
+            measure_target_altitude: 168.0,
+            measure_target_distance: 0,
+          },
+        },
+      },
+      2000,
+    );
+    expect(failedHit.measure_target_error_state).toBe(2);
+    expect(failedHit.measure_target_latitude).toBeNull();
+    expect(failedHit.measure_target_longitude).toBeNull();
+    expect(failedHit.measure_target_altitude).toBeNull();
+    expect(failedHit.measure_target_distance).toBeNull();
+  });
 });

@@ -14,20 +14,37 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import {
   type ActiveOpticalLens,
+  AdaptivePoseStabilizer,
   type AircraftOpticalProfile,
   computeCameraIntrinsics,
   interpolatePoseAt,
   type TelemetryPoseSample,
 } from "@shared/protocol";
 import * as Cesium from "cesium";
-import { Crosshair, Eye, Globe2, LocateFixed, Navigation, Video } from "lucide-react";
+import {
+  Crosshair,
+  Eye,
+  Globe2,
+  Layers,
+  LocateFixed,
+  Monitor,
+  Navigation,
+  Video,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CesiumVideoProjector, type FrustumFootprintGeometry } from "./cesiumVideoProjection";
+import {
+  createAircraftMarkerCanvas,
+  createDockHomeCanvas,
+  createGroundShadowCanvas,
+  createLaserReticleCanvas,
+} from "./cesiumHudAssets";
+import { CesiumVideoProjector } from "./cesiumVideoProjection";
 import type { CesiumCameraMode, CesiumFusionConfig } from "./fusionConfig";
 
 // 确保 Cesium Workers / Assets / ThirdParty 在 dev (http://) 与 prod (file://) 下均可准确加载
 const CESIUM_BASE = new URL("./cesiumStatic/", window.location.href).href;
 (window as unknown as { CESIUM_BASE_URL?: string }).CESIUM_BASE_URL = CESIUM_BASE;
+const AIRCRAFT_MODEL_URL = new URL("./models/dji-matrice-4td.glb", window.location.href).href;
 
 export interface DrcCesiumStageProps {
   /** 与 DrcVideoStage 共享的 live HTMLVideoElement（切换视图不中断 WebRTC 拉流） */
@@ -48,10 +65,21 @@ export interface DrcCesiumStageProps {
   config: CesiumFusionConfig;
   onUpdateConfig: (patch: Partial<CesiumFusionConfig>) => void;
   onOpenFusionSettings: () => void;
+  /** Shift + 滚轮调节相机焦距回调（普通滚轮仍用于缩放三维地图） */
+  onWheelZoom?: (direction: 1 | -1) => void;
+  /** 螺旋桨运转档位（随飞行器待机 / 起飞准备 / 在空状态联动） */
+  propellerState?: "stopped" | "idle" | "flight";
 }
 
 const MAX_POSE_HISTORY_MS = 4000;
 const MAX_TRAIL_POINTS = 600;
+const LASER_STALE_TIMEOUT_MS = 3_500;
+const PROPELLER_PIVOT_SPECS: ReadonlyArray<{ name: string; dir: 1 | -1 }> = [
+  { name: "Front_left_|_Propeller_pivot", dir: 1 },
+  { name: "Front_right_|_Propeller_pivot", dir: -1 },
+  { name: "Rear_left_|_Propeller_pivot", dir: -1 },
+  { name: "Rear_right_|_Propeller_pivot", dir: 1 },
+];
 
 function isValidCoord(lat: number | null | undefined, lon: number | null | undefined): boolean {
   return (
@@ -74,6 +102,8 @@ export function DrcCesiumStage({
   config,
   onUpdateConfig,
   onOpenFusionSettings,
+  onWheelZoom,
+  propellerState = "stopped",
 }: DrcCesiumStageProps) {
   const containerRef = useRef<HTMLElement>(null);
   const viewerRef = useRef<Cesium.Viewer | null>(null);
@@ -82,12 +112,21 @@ export function DrcCesiumStage({
   const customTilesetRef = useRef<Cesium.Cesium3DTileset | null>(null);
 
   const poseHistoryRef = useRef<TelemetryPoseSample[]>([]);
+  const stabilizerRef = useRef(new AdaptivePoseStabilizer());
   const trailPositionsRef = useRef<Cesium.Cartesian3[]>([]);
+  const trailVersionRef = useRef(0);
   const lastTrailLatLonRef = useRef<{ lat: number; lon: number; h: number } | null>(null);
-  const footprintRef = useRef<FrustumFootprintGeometry | null>(null);
   const dronePosRef = useRef<Cesium.Cartesian3 | null>(null);
-  const laserTargetPosRef = useRef<Cesium.Cartesian3 | null>(null);
+  const laserTargetStateRef = useRef<{
+    lat: number;
+    lon: number;
+    alt: number | null;
+    distance: number;
+    updatedAt: number;
+    coordKey: string;
+  } | null>(null);
   const hasFlownInitiallyRef = useRef(false);
+  const followRangeRef = useRef<number | null>(null);
 
   const videoElementRef = useRef<HTMLVideoElement | null>(videoElement);
   videoElementRef.current = videoElement;
@@ -101,6 +140,10 @@ export function DrcCesiumStage({
   irZoomRef.current = irZoomFactor;
   const dockLocRef = useRef(dockLocation);
   dockLocRef.current = dockLocation;
+  const onWheelZoomRef = useRef(onWheelZoom);
+  onWheelZoomRef.current = onWheelZoom;
+  const propellerStateRef = useRef<"stopped" | "idle" | "flight">(propellerState);
+  propellerStateRef.current = propellerState;
 
   const [tokenDraft, setTokenDraft] = useState(config.ionToken);
   const [viewerError, setViewerError] = useState<string | null>(null);
@@ -110,6 +153,9 @@ export function DrcCesiumStage({
     hfovDeg: number;
     vfovDeg: number;
     lensLabel: string;
+    yawDeg: number | null;
+    pitchDeg: number | null;
+    rollDeg: number | null;
   }>({
     active: false,
     hfovDeg: 70,
@@ -117,6 +163,9 @@ export function DrcCesiumStage({
     lensLabel: opticalProfile.wide.equivFocalMm
       ? `广角 ${opticalProfile.wide.equivFocalMm}mm`
       : "广角",
+    yawDeg: null,
+    pitchDeg: null,
+    rollDeg: null,
   });
 
   useEffect(() => {
@@ -158,23 +207,91 @@ export function DrcCesiumStage({
       if (trailPositionsRef.current.length > MAX_TRAIL_POINTS) {
         trailPositionsRef.current.shift();
       }
+      trailVersionRef.current += 1;
     }
   }, [livePose]);
 
-  // 同步激光测距目标点
+  // 同步激光测距目标点（过滤无效斜距并记录变更时间戳，超 3.5s 未收到新有效测距坐标自动隐去）
   useEffect(() => {
-    if (laserTarget && isValidCoord(laserTarget.lat, laserTarget.lon)) {
-      laserTargetPosRef.current = Cesium.Cartesian3.fromDegrees(
-        laserTarget.lon,
-        laserTarget.lat,
-        (laserTarget.alt ?? dockLocation?.height ?? 0) + config.heightOffsetM,
-      );
+    if (
+      laserTarget &&
+      isValidCoord(laserTarget.lat, laserTarget.lon) &&
+      typeof laserTarget.distance === "number" &&
+      laserTarget.distance > 1
+    ) {
+      const coordKey = `${laserTarget.lat.toFixed(6)},${laserTarget.lon.toFixed(6)},${laserTarget.distance.toFixed(1)}`;
+      const prev = laserTargetStateRef.current;
+      laserTargetStateRef.current = {
+        lat: laserTarget.lat,
+        lon: laserTarget.lon,
+        alt: laserTarget.alt,
+        distance: laserTarget.distance,
+        updatedAt: prev && coordKey === prev.coordKey ? prev.updatedAt : Date.now(),
+        coordKey,
+      };
     } else {
-      laserTargetPosRef.current = null;
+      laserTargetStateRef.current = null;
     }
-  }, [config.heightOffsetM, dockLocation?.height, laserTarget]);
+  }, [laserTarget]);
 
   const trimmedToken = config.ionToken.trim();
+
+  // 三维地图画布滚轮统一调度：
+  // - Shift + 滚轮：拦截 Cesium 并调节无人机相机焦距
+  // - 跟随模式下普通滚轮：平滑调节跟随视距（不与 preRender lookAt 冲突回弹）
+  // - 自由模式下普通滚轮：交由 Cesium 原生缩放
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!trimmedToken || !el) return;
+    let wheelAccum = 0;
+    let accumResetTimer: number | null = null;
+    const NOTCH_THRESHOLD = 80;
+
+    const handleWheelCapture = (event: WheelEvent) => {
+      if (event.shiftKey && onWheelZoomRef.current) {
+        const primaryDelta =
+          Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+        if (Math.abs(primaryDelta) < 1) return;
+        event.preventDefault();
+        event.stopPropagation();
+
+        if (wheelAccum !== 0 && Math.sign(wheelAccum) !== Math.sign(primaryDelta)) {
+          wheelAccum = 0;
+        }
+        wheelAccum += primaryDelta;
+
+        if (accumResetTimer) window.clearTimeout(accumResetTimer);
+        accumResetTimer = window.setTimeout(() => {
+          wheelAccum = 0;
+        }, 240);
+
+        if (Math.abs(wheelAccum) >= NOTCH_THRESHOLD) {
+          const dir: 1 | -1 = wheelAccum < 0 ? 1 : -1;
+          wheelAccum = 0;
+          onWheelZoomRef.current(dir);
+        }
+        return;
+      }
+
+      if (configRef.current.cameraMode === "follow") {
+        if (Math.abs(event.deltaY) < 1) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const factor = event.deltaY > 0 ? 1.14 : 1 / 1.14;
+        const baseRange = followRangeRef.current ?? 220;
+        followRangeRef.current = Math.min(3000, Math.max(25, baseRange * factor));
+      } else if (configRef.current.cameraMode === "fpv") {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+
+    el.addEventListener("wheel", handleWheelCapture, { passive: false, capture: true });
+    return () => {
+      el.removeEventListener("wheel", handleWheelCapture, true);
+      if (accumResetTimer) window.clearTimeout(accumResetTimer);
+    };
+  }, [trimmedToken]);
 
   // 初始化 Cesium Viewer + Ion 影像/地形 + VideoProjector + 实景动态实体
   useEffect(() => {
@@ -206,7 +323,7 @@ export function DrcCesiumStage({
         shadows: false,
         shouldAnimate: true,
         requestRenderMode: false,
-        msaaSamples: 2,
+        msaaSamples: 1,
       });
     } catch (err) {
       setViewerError(err instanceof Error ? err.message : "Cesium 三维引擎初始化失败");
@@ -214,154 +331,255 @@ export function DrcCesiumStage({
     }
 
     viewer.scene.globe.depthTestAgainstTerrain = true;
+    // 关闭地图滚轮缩放惯性缓动，滚轮停止即刻定格，便于精确微调三维视角
+    viewer.scene.screenSpaceCameraController.inertiaZoom = 0;
+    // 收紧瓦片缓存与屏幕误差上限，防止城市区域长时间漫游吃掉 1.5GB+ 内存
+    viewer.scene.globe.tileCacheSize = 60;
+    viewer.scene.globe.maximumScreenSpaceError = 2.5;
     viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#060a10");
     if (viewer.scene.skyAtmosphere) {
       viewer.scene.skyAtmosphere.show = true;
     }
     viewerRef.current = viewer;
 
+    const handleVisibilityChange = () => {
+      if (!viewer.isDestroyed()) {
+        viewer.useDefaultRenderLoop = !document.hidden;
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
     const projector = new CesiumVideoProjector(viewer);
     projector.setConfig({
       enabled: configRef.current.projectionEnabled,
+      mode: configRef.current.projectionMode,
       opacity: configRef.current.opacity,
       showBorder: configRef.current.showFrustum,
       cullBackface: configRef.current.cullBackface,
+      maxRangeM: configRef.current.maxRangeM,
+      minGrazingDeg: configRef.current.minGrazingDeg,
+      frustumDistanceM: configRef.current.frustumDistanceM,
     });
     projectorRef.current = projector;
 
-    // 1. 机场 H 锚点标记
-    viewer.entities.add({
-      id: "lumidock_home_dock",
-      position: new Cesium.CallbackPositionProperty(() => {
-        const loc = dockLocRef.current;
-        if (!loc || !isValidCoord(loc.lat, loc.lon)) return undefined;
-        return Cesium.Cartesian3.fromDegrees(
-          loc.lon,
-          loc.lat,
-          loc.height + configRef.current.heightOffsetM,
-        );
-      }, false),
-      point: {
-        pixelSize: 10,
-        color: Cesium.Color.fromCssColorString("#38bdf8"),
-        outlineColor: Cesium.Color.WHITE,
-        outlineWidth: 2,
-        disableDepthTestDistance: Number.POSITIVE_INFINITY,
-      },
-      label: {
-        text: "H 机场",
-        font: "600 11px sans-serif",
-        fillColor: Cesium.Color.WHITE,
-        outlineColor: Cesium.Color.BLACK,
-        outlineWidth: 3,
-        style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-        pixelOffset: new Cesium.Cartesian2(0, -18),
-        disableDepthTestDistance: Number.POSITIVE_INFINITY,
-      },
+    // 使用零 Entity Visualizer 开销的底层 Billboard / Label / Polyline 集合，
+    // 兼顾航空级视觉质感与零 CallbackProperty 内存膨胀
+    const billboards = viewer.scene.primitives.add(
+      new Cesium.BillboardCollection({ scene: viewer.scene }),
+    ) as Cesium.BillboardCollection;
+    const labels = viewer.scene.primitives.add(
+      new Cesium.LabelCollection({ scene: viewer.scene }),
+    ) as Cesium.LabelCollection;
+    const polylines = viewer.scene.primitives.add(
+      new Cesium.PolylineCollection(),
+    ) as Cesium.PolylineCollection;
+
+    const dockBillboard = billboards.add({
+      show: false,
+      position: Cesium.Cartesian3.ZERO,
+      image: createDockHomeCanvas(),
+      width: 24,
+      height: 24,
+      disableDepthTestDistance: Number.POSITIVE_INFINITY,
     });
 
-    // 2. 飞行器 3D 位置标记
-    viewer.entities.add({
-      id: "lumidock_aircraft",
-      position: new Cesium.CallbackPositionProperty(() => dronePosRef.current ?? undefined, false),
-      point: {
-        pixelSize: 11,
-        color: Cesium.Color.fromCssColorString("#10b981"),
-        outlineColor: Cesium.Color.WHITE,
-        outlineWidth: 2,
-        disableDepthTestDistance: Number.POSITIVE_INFINITY,
-      },
-      label: {
-        text: new Cesium.CallbackProperty(() => profileRef.current.label, false),
-        font: "600 11px sans-serif",
-        fillColor: Cesium.Color.fromCssColorString("#a7f3d0"),
-        outlineColor: Cesium.Color.BLACK,
-        outlineWidth: 3,
-        style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-        pixelOffset: new Cesium.Cartesian2(0, -18),
-        disableDepthTestDistance: Number.POSITIVE_INFINITY,
-      },
+    const groundShadowBillboard = billboards.add({
+      show: false,
+      position: Cesium.Cartesian3.ZERO,
+      image: createGroundShadowCanvas(),
+      width: 16,
+      height: 16,
+      disableDepthTestDistance: Number.POSITIVE_INFINITY,
     });
 
-    // 3. 3D 航迹线
-    viewer.entities.add({
-      id: "lumidock_trail",
-      show: true,
-      polyline: {
-        positions: new Cesium.CallbackProperty(
-          () => (configRef.current.showTrail ? trailPositionsRef.current : []),
-          false,
-        ),
-        width: 2.5,
-        material: Cesium.Color.fromCssColorString("#f59e0b").withAlpha(0.85),
-      },
+    const aircraftBillboard = billboards.add({
+      show: false,
+      position: Cesium.Cartesian3.ZERO,
+      image: createAircraftMarkerCanvas(),
+      width: 34,
+      height: 34,
+      disableDepthTestDistance: Number.POSITIVE_INFINITY,
     });
 
-    // 4. 相机视锥 4 条棱边射线 + 地面足迹闭环线框
-    const frustumRayColor = Cesium.Color.fromCssColorString("#38bdf8").withAlpha(0.75);
-    for (let i = 0; i < 4; i++) {
-      viewer.entities.add({
-        id: `lumidock_frustum_ray_${i}`,
-        polyline: {
-          positions: new Cesium.CallbackProperty(() => {
-            if (!configRef.current.showFrustum || !footprintRef.current) return [];
-            return [footprintRef.current.origin, footprintRef.current.corners[i]!];
-          }, false),
-          width: 1.5,
-          material: frustumRayColor,
-        },
+    // 异步加载 DJI Matrice 4TD 精细三维 GLB 机身模型；加载期间由 aircraftBillboard 兜底
+    const overlayFeatures: unknown[] = [];
+    let aircraftModel: Cesium.Model | null = null;
+    type PropellerBinding = {
+      node: Cesium.ModelNode;
+      dir: 1 | -1;
+      scratchMatrix: Cesium.Matrix4;
+    };
+    let propellerBindings: PropellerBinding[] = [];
+    const bindPropellers = (model: Cesium.Model) => {
+      if (cancelled || model.isDestroyed()) return;
+      const bound: PropellerBinding[] = [];
+      for (const spec of PROPELLER_PIVOT_SPECS) {
+        const node = model.getNode(spec.name);
+        if (node) {
+          bound.push({ node, dir: spec.dir, scratchMatrix: new Cesium.Matrix4() });
+        }
+      }
+      propellerBindings = bound;
+      projector.setExcludedFeatures([...overlayFeatures, model]);
+    };
+
+    void Cesium.Model.fromGltfAsync({
+      url: AIRCRAFT_MODEL_URL,
+      scene: viewer.scene,
+      show: false,
+      scale: 1,
+      minimumPixelSize: 64,
+      maximumScale: 40,
+      upAxis: Cesium.Axis.Y,
+      forwardAxis: Cesium.Axis.Z,
+      shadows: Cesium.ShadowMode.DISABLED,
+      lightColor: new Cesium.Cartesian3(1.5, 1.5, 1.5),
+    })
+      .then((model) => {
+        if (cancelled || viewer.isDestroyed()) {
+          if (!model.isDestroyed()) model.destroy();
+          return;
+        }
+        viewer.scene.primitives.add(model);
+        aircraftModel = model;
+        if (model.ready) {
+          bindPropellers(model);
+        } else {
+          model.readyEvent.addEventListener(() => bindPropellers(model));
+        }
+      })
+      .catch(() => {
+        /* 模型加载失败时保留 2D 航向箭头兜底，不影响主场景渲染 */
       });
-    }
 
-    viewer.entities.add({
-      id: "lumidock_frustum_footprint",
-      polyline: {
-        positions: new Cesium.CallbackProperty(() => {
-          if (!configRef.current.showFrustum || !footprintRef.current) return [];
-          const [c0, c1, c2, c3] = footprintRef.current.corners;
-          return [c0, c1, c2, c3, c0];
-        }, false),
-        width: 2,
-        material: Cesium.Color.fromCssColorString("#22d3ee").withAlpha(0.9),
-      },
+    const laserBillboard = billboards.add({
+      show: false,
+      position: Cesium.Cartesian3.ZERO,
+      image: createLaserReticleCanvas(),
+      width: 26,
+      height: 26,
+      disableDepthTestDistance: Number.POSITIVE_INFINITY,
+    });
+    // 测距距离文本使用描边无底框渲染，避免 Cesium Label 背景板在近距离放大时遮挡字形变成纯色块
+    const laserLabel = labels.add({
+      show: false,
+      position: Cesium.Cartesian3.ZERO,
+      text: "",
+      font: "600 12px system-ui, sans-serif",
+      style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+      fillColor: Cesium.Color.fromCssColorString("#ffe4e6"),
+      outlineColor: Cesium.Color.fromCssColorString("#090d16").withAlpha(0.95),
+      outlineWidth: 3.5,
+      showBackground: false,
+      pixelOffset: new Cesium.Cartesian2(16, 0),
+      horizontalOrigin: Cesium.HorizontalOrigin.LEFT,
+      verticalOrigin: Cesium.VerticalOrigin.CENTER,
+      eyeOffset: new Cesium.Cartesian3(0, 0, -2),
+      disableDepthTestDistance: Number.POSITIVE_INFINITY,
     });
 
-    // 5. 激光测距光束与落点（M4D/M4TD/M5TD）
-    viewer.entities.add({
-      id: "lumidock_laser_ray",
-      polyline: {
-        positions: new Cesium.CallbackProperty(() => {
-          if (!dronePosRef.current || !laserTargetPosRef.current) return [];
-          return [dronePosRef.current, laserTargetPosRef.current];
-        }, false),
-        width: 1.5,
-        material: new Cesium.PolylineDashMaterialProperty({
-          color: Cesium.Color.fromCssColorString("#f43f5e").withAlpha(0.85),
+    // 3D 历史飞行航迹（保持原方案：琥珀黄 2.5px 实线）
+    const trailLine = polylines.add({
+      show: false,
+      positions: [],
+      width: 2.5,
+      material: Cesium.Material.fromType("Color", {
+        color: Cesium.Color.fromCssColorString("#f59e0b").withAlpha(0.85),
+      }),
+    });
+
+    // 机身至正下方地面的橙色虚线垂足引线，与底部橙圈与航迹风格统一
+    const aircraftDropLine = polylines.add({
+      show: false,
+      positions: [],
+      width: 1.2,
+      material: Cesium.Material.fromType("PolylineDash", {
+        color: Cesium.Color.fromCssColorString("#f59e0b").withAlpha(0.78),
+        dashLength: 8,
+      }),
+    });
+
+    // 每条 Polyline 销毁时都会独占调用 material.destroy()，必须各自创建独立 Material 实例
+    const frustumRayColor = Cesium.Color.fromCssColorString("#34d399").withAlpha(0.55);
+    const frustumRays = [0, 1, 2, 3].map(() =>
+      polylines.add({
+        show: false,
+        positions: [],
+        width: 1.2,
+        material: Cesium.Material.fromType("PolylineDash", {
+          color: frustumRayColor,
           dashLength: 10,
         }),
-      },
+      }),
+    );
+
+    // 地面足迹外框：翠绿虚线边 + 4 组航空取景器 L 型绿色角标
+    const frustumBorderLine = polylines.add({
+      show: false,
+      positions: [],
+      width: 1.2,
+      material: Cesium.Material.fromType("PolylineDash", {
+        color: Cesium.Color.fromCssColorString("#34d399").withAlpha(0.48),
+        dashLength: 10,
+      }),
+    });
+    const cornerBracketColor = Cesium.Color.fromCssColorString("#4ade80").withAlpha(0.88);
+    const frustumCornerBrackets = [0, 1, 2, 3].map(() =>
+      polylines.add({
+        show: false,
+        positions: [],
+        width: 2,
+        material: Cesium.Material.fromType("Color", {
+          color: cornerBracketColor,
+        }),
+      }),
+    );
+
+    const laserRayLine = polylines.add({
+      show: false,
+      positions: [],
+      width: 1,
+      material: Cesium.Material.fromType("PolylineDash", {
+        color: Cesium.Color.fromCssColorString("#fb7185").withAlpha(0.42),
+        dashLength: 8,
+      }),
+    });
+    // 若有效激光落点位于高楼/塔台等离地目标上，补一条微弱垂足引线锚定其地面投影，避免侧视悬空感
+    const laserDropLine = polylines.add({
+      show: false,
+      positions: [],
+      width: 1,
+      material: Cesium.Material.fromType("PolylineDash", {
+        color: Cesium.Color.fromCssColorString("#fda4af").withAlpha(0.32),
+        dashLength: 6,
+      }),
     });
 
-    viewer.entities.add({
-      id: "lumidock_laser_target",
-      position: new Cesium.CallbackPositionProperty(
-        () => laserTargetPosRef.current ?? undefined,
-        false,
-      ),
-      point: {
-        pixelSize: 8,
-        color: Cesium.Color.fromCssColorString("#f43f5e"),
-        outlineColor: Cesium.Color.WHITE,
-        outlineWidth: 1.5,
-        disableDepthTestDistance: Number.POSITIVE_INFINITY,
-      },
-    });
+    // 将地图上绘制的所有战术叠加图元注册为融合后处理排除项，防止视频画面遮盖航迹、垂线、圈圈与准星
+    overlayFeatures.push(
+      dockBillboard,
+      groundShadowBillboard,
+      aircraftBillboard,
+      laserBillboard,
+      laserLabel,
+      trailLine,
+      aircraftDropLine,
+      ...frustumRays,
+      frustumBorderLine,
+      ...frustumCornerBrackets,
+      laserRayLine,
+      laserDropLine,
+    );
+    projector.setExcludedFeatures(overlayFeatures);
 
-    // 6. 异步加载 Cesium OSM 3D Buildings
+    // 6. 异步加载 Cesium OSM 3D Buildings（显式限制瓦片内存上限 256MB，杜绝无上限膨胀）
     if (config.enableOsmBuildings) {
       void Cesium.createOsmBuildingsAsync()
         .then((tileset) => {
           if (cancelled || viewer.isDestroyed()) return;
+          tileset.cacheBytes = 256 * 1024 * 1024;
+          tileset.maximumCacheOverflowBytes = 128 * 1024 * 1024;
+          tileset.maximumScreenSpaceError = 24;
           viewer.scene.primitives.add(tileset);
           osmTilesetRef.current = tileset;
         })
@@ -370,13 +588,15 @@ export function DrcCesiumStage({
         });
     }
 
-    // 7. 可选加载用户自有 Cesium Ion 3D Tiles 倾斜摄影模型
+    // 7. 可选加载用户自有 Cesium Ion 3D Tiles 倾斜摄影模型（限制缓存上限 384MB）
     const customAssetId = Number(config.customTilesetAssetId.trim());
     if (Number.isInteger(customAssetId) && customAssetId > 0) {
       setTilesetStatus(`正在加载 Ion 3D Tiles #${customAssetId}…`);
       void Cesium.Cesium3DTileset.fromIonAssetId(customAssetId)
         .then((tileset) => {
           if (cancelled || viewer.isDestroyed()) return;
+          tileset.cacheBytes = 384 * 1024 * 1024;
+          tileset.maximumCacheOverflowBytes = 128 * 1024 * 1024;
           viewer.scene.primitives.add(tileset);
           customTilesetRef.current = tileset;
           setTilesetStatus(`已加载 3D Tiles #${customAssetId}`);
@@ -390,46 +610,135 @@ export function DrcCesiumStage({
         });
     }
 
-    // 8. 每帧 preRender 驱动高精度视频投影与视角联动
+    // 8. 每帧 preRender 驱动高精度视频投影、按需刷新 Primitive 顶点与视角联动
     let lastHudSyncAt = 0;
+    let lastTrailVersion = -1;
+    let lastShowTrail = false;
+    let lastFootprintVersion = -1;
+    let lastShowFrustum = false;
+    let lastDrapeBorderOwned = false;
+    let lastDockKey = "";
+    let lastCameraMode: CesiumCameraMode | null = null;
+    let lastPropFrameMs = performance.now();
+    let propAngleRad = 0;
+    let propSpeedRadPerSec = 0;
+    const scratchDronePos = new Cesium.Cartesian3();
+    const scratchModelHpr = new Cesium.HeadingPitchRoll();
+    const scratchFollowOffset = new Cesium.HeadingPitchRange();
+    const scratchPropRot3 = new Cesium.Matrix3();
+    const scratchPropRot4 = new Cesium.Matrix4();
+    const scratchGroundPos = new Cesium.Cartesian3();
+    const scratchLaserPos = new Cesium.Cartesian3();
+    const scratchLaserGroundPos = new Cesium.Cartesian3();
+    const scratchDockPos = new Cesium.Cartesian3();
+    const scratchCarto = new Cesium.Cartographic();
+    const scratchCornerPrev = [
+      new Cesium.Cartesian3(),
+      new Cesium.Cartesian3(),
+      new Cesium.Cartesian3(),
+      new Cesium.Cartesian3(),
+    ];
+    const scratchCornerNext = [
+      new Cesium.Cartesian3(),
+      new Cesium.Cartesian3(),
+      new Cesium.Cartesian3(),
+      new Cesium.Cartesian3(),
+    ];
+
     const removePreRender = viewer.scene.preRender.addEventListener(() => {
       if (cancelled || viewer.isDestroyed()) return;
       const cfg = configRef.current;
       const proj = projectorRef.current;
       if (!proj) return;
 
+      // 跟随/机载视角下关闭 Cesium 默认鼠标相机操控，防止滚轮/拖拽与锁定视角抢权造成画面回弹
+      if (cfg.cameraMode !== lastCameraMode) {
+        lastCameraMode = cfg.cameraMode;
+        viewer.scene.screenSpaceCameraController.enableInputs = cfg.cameraMode === "free";
+        if (cfg.cameraMode === "follow") {
+          followRangeRef.current = null;
+        }
+      }
+
+      // 同步机场 H 锚点（仅坐标或高度偏移变化时更新）
+      const dockLoc = dockLocRef.current;
+      if (dockLoc && isValidCoord(dockLoc.lat, dockLoc.lon)) {
+        const dockKey = `${dockLoc.lat},${dockLoc.lon},${dockLoc.height + cfg.heightOffsetM}`;
+        if (dockKey !== lastDockKey) {
+          lastDockKey = dockKey;
+          Cesium.Cartesian3.fromDegrees(
+            dockLoc.lon,
+            dockLoc.lat,
+            dockLoc.height + cfg.heightOffsetM,
+            Cesium.Ellipsoid.WGS84,
+            scratchDockPos,
+          );
+          dockBillboard.position = scratchDockPos;
+          dockBillboard.show = true;
+        }
+      } else if (dockBillboard.show) {
+        dockBillboard.show = false;
+      }
+
       proj.setConfig({
         enabled: cfg.projectionEnabled,
+        mode: cfg.projectionMode,
         opacity: cfg.opacity,
         showBorder: cfg.showFrustum,
         cullBackface: cfg.cullBackface,
+        maxRangeM: cfg.maxRangeM,
+        minGrazingDeg: cfg.minGrazingDeg,
+        frustumDistanceM: cfg.frustumDistanceM,
       });
 
-      // 按图传时延偏移在遥测历史队列中插值出与当前视频帧时间对齐的位姿
-      const sampled = interpolatePoseAt(poseHistoryRef.current, Date.now() - cfg.videoDelayMs);
+      // 按图传时延偏移在遥测历史队列中插值出与当前视频帧时间对齐的位姿，
+      // 再通过 1€ 自适应低通滤波器抑制悬停 P/R/Y 编码器与 GPS 微抖
+      const rawSampled = interpolatePoseAt(poseHistoryRef.current, Date.now() - cfg.videoDelayMs);
 
-      if (!sampled) {
+      if (!rawSampled) {
+        stabilizerRef.current.reset();
         dronePosRef.current = null;
-        footprintRef.current = null;
+        aircraftBillboard.show = false;
+        if (aircraftModel && !aircraftModel.isDestroyed()) {
+          aircraftModel.show = false;
+        }
+        groundShadowBillboard.show = false;
+        aircraftDropLine.show = false;
+        laserBillboard.show = false;
+        laserLabel.show = false;
+        laserRayLine.show = false;
+        laserDropLine.show = false;
+        if (lastShowFrustum) {
+          lastShowFrustum = false;
+          for (const ray of frustumRays) ray.show = false;
+          for (const bracket of frustumCornerBrackets) bracket.show = false;
+          frustumBorderLine.show = false;
+        }
         proj.update(null, null);
 
         // 尚无飞行器坐标时，若有机场坐标则先自动定位到机场上空
-        if (!hasFlownInitiallyRef.current && dockLocRef.current) {
-          const d = dockLocRef.current;
-          if (isValidCoord(d.lat, d.lon)) {
-            hasFlownInitiallyRef.current = true;
-            viewer.camera.setView({
-              destination: Cesium.Cartesian3.fromDegrees(d.lon, d.lat - 0.0022, d.height + 240),
-              orientation: {
-                heading: Cesium.Math.toRadians(0),
-                pitch: Cesium.Math.toRadians(-42),
-                roll: 0,
-              },
-            });
-          }
+        if (!hasFlownInitiallyRef.current && dockLoc && isValidCoord(dockLoc.lat, dockLoc.lon)) {
+          hasFlownInitiallyRef.current = true;
+          viewer.camera.setView({
+            destination: Cesium.Cartesian3.fromDegrees(
+              dockLoc.lon,
+              dockLoc.lat - 0.0022,
+              dockLoc.height + 240,
+            ),
+            orientation: {
+              heading: Cesium.Math.toRadians(0),
+              pitch: Cesium.Math.toRadians(-42),
+              roll: 0,
+            },
+          });
         }
         return;
       }
+
+      const sampled = stabilizerRef.current.update(rawSampled, performance.now(), {
+        strength: cfg.stabilizationStrength,
+        lockGimbalRoll: cfg.lockGimbalRoll,
+      });
 
       const videoEl = videoElementRef.current;
       const intrinsics = computeCameraIntrinsics({
@@ -443,12 +752,184 @@ export function DrcCesiumStage({
       });
 
       const calibratedHeight = sampled.height + cfg.heightOffsetM;
-      const droneCartesian = Cesium.Cartesian3.fromDegrees(
+      Cesium.Cartesian3.fromDegrees(
         sampled.longitude,
         sampled.latitude,
         calibratedHeight,
+        Cesium.Ellipsoid.WGS84,
+        scratchDronePos,
       );
-      dronePosRef.current = droneCartesian;
+      dronePosRef.current = scratchDronePos;
+
+      // 无人机三维模型 / 2D 兜底机徽：机载视角 (FPV) 下隐藏机身避免遮挡镜头画面
+      const isFpvMode = cfg.cameraMode === "fpv";
+      const hasReadyModel = Boolean(aircraftModel && !aircraftModel.isDestroyed());
+      if (isFpvMode) {
+        aircraftBillboard.show = false;
+        if (aircraftModel && !aircraftModel.isDestroyed()) {
+          aircraftModel.show = false;
+        }
+      } else if (hasReadyModel && aircraftModel) {
+        aircraftBillboard.show = false;
+        // GLB 机头朝 +Z、机顶朝 +Y，经 Cesium up=Y/forward=Z 映射后本地 +X 指向机头，
+        // ENU 航向角需减 90° 才与真北顺时针 headingDeg 精确对齐
+        scratchModelHpr.heading = Cesium.Math.toRadians(sampled.headingDeg - 90);
+        scratchModelHpr.pitch = 0;
+        scratchModelHpr.roll = 0;
+        Cesium.Transforms.headingPitchRollToFixedFrame(
+          scratchDronePos,
+          scratchModelHpr,
+          Cesium.Ellipsoid.WGS84,
+          undefined,
+          aircraftModel.modelMatrix,
+        );
+        aircraftModel.show = true;
+
+        // 跟随飞行器实时状态平滑启停 4 支对旋螺旋桨（44 rad/s 避开 60Hz/120Hz 频闪倒转）
+        const frameNow = performance.now();
+        const dt = Math.min(0.1, Math.max(0, (frameNow - lastPropFrameMs) / 1000));
+        lastPropFrameMs = frameNow;
+        const propState = propellerStateRef.current;
+        const targetSpeed = propState === "flight" ? 44 : propState === "idle" ? 16 : 0;
+        propSpeedRadPerSec += (targetSpeed - propSpeedRadPerSec) * (1 - Math.exp(-dt * 3.5));
+        if (targetSpeed === 0 && propSpeedRadPerSec < 0.08) {
+          propSpeedRadPerSec = 0;
+        }
+        if (propSpeedRadPerSec > 0 && propellerBindings.length > 0) {
+          propAngleRad = (propAngleRad + propSpeedRadPerSec * dt) % (Math.PI * 2);
+          for (const prop of propellerBindings) {
+            Cesium.Matrix3.fromRotationY(propAngleRad * prop.dir, scratchPropRot3);
+            Cesium.Matrix4.fromRotationTranslation(
+              scratchPropRot3,
+              Cesium.Cartesian3.ZERO,
+              scratchPropRot4,
+            );
+            Cesium.Matrix4.multiply(prop.node.originalMatrix, scratchPropRot4, prop.scratchMatrix);
+            prop.node.matrix = prop.scratchMatrix;
+          }
+        }
+      } else {
+        aircraftBillboard.position = scratchDronePos;
+        aircraftBillboard.rotation =
+          viewer.camera.heading - Cesium.Math.toRadians(sampled.headingDeg);
+        aircraftBillboard.show = true;
+      }
+
+      // 计算机身正下方地面垂足与垂直高度引线
+      scratchCarto.longitude = Cesium.Math.toRadians(sampled.longitude);
+      scratchCarto.latitude = Cesium.Math.toRadians(sampled.latitude);
+      scratchCarto.height = 0;
+      const terrainH = viewer.scene.globe.getHeight(scratchCarto);
+      const groundH =
+        (typeof terrainH === "number" && Number.isFinite(terrainH)
+          ? terrainH
+          : (dockLoc?.height ?? 0)) + cfg.heightOffsetM;
+      const aglHeight = Math.max(0, calibratedHeight - groundH);
+
+      if (aglHeight > 2) {
+        Cesium.Cartesian3.fromDegrees(
+          sampled.longitude,
+          sampled.latitude,
+          groundH,
+          Cesium.Ellipsoid.WGS84,
+          scratchGroundPos,
+        );
+        groundShadowBillboard.position = scratchGroundPos;
+        groundShadowBillboard.show = true;
+        aircraftDropLine.positions = [scratchDronePos, scratchGroundPos];
+        aircraftDropLine.show = true;
+      } else {
+        groundShadowBillboard.show = false;
+        aircraftDropLine.show = false;
+      }
+
+      // 航迹线：仅在新航迹点落盘或开关变化时更新（悬停时 0 更新）
+      if (cfg.showTrail !== lastShowTrail || trailVersionRef.current !== lastTrailVersion) {
+        lastShowTrail = cfg.showTrail;
+        lastTrailVersion = trailVersionRef.current;
+        if (cfg.showTrail && trailPositionsRef.current.length >= 2) {
+          trailLine.positions = trailPositionsRef.current;
+          trailLine.show = true;
+        } else {
+          trailLine.show = false;
+        }
+      }
+
+      // 激光测距中空准星与光束（仅 NORMAL 且有效斜距、3.5 秒内有更新、且距机身 >= 3m 时显示）
+      const laserState = laserTargetStateRef.current;
+      const laserFresh =
+        cfg.showLaserTarget &&
+        laserState !== null &&
+        Date.now() - laserState.updatedAt <= LASER_STALE_TIMEOUT_MS;
+      let laserVisible = false;
+      if (laserFresh && laserState) {
+        scratchCarto.longitude = Cesium.Math.toRadians(laserState.lon);
+        scratchCarto.latitude = Cesium.Math.toRadians(laserState.lat);
+        scratchCarto.height = 0;
+        const rawLaserTerrainH = viewer.scene.globe.getHeight(scratchCarto);
+        const laserTerrainH =
+          typeof rawLaserTerrainH === "number" && Number.isFinite(rawLaserTerrainH)
+            ? rawLaserTerrainH
+            : null;
+        let resolvedLaserAlt: number;
+        if (!cfg.enableTerrain) {
+          // 关闭全球地形时地图表面为 0m 椭球面，直接贴地显示，避免按真实海拔悬空
+          resolvedLaserAlt = (laserTerrainH ?? 0) + 0.5;
+        } else if (laserState.alt != null) {
+          const calibratedLaserAlt = laserState.alt + cfg.heightOffsetM;
+          resolvedLaserAlt =
+            laserTerrainH != null
+              ? Math.max(calibratedLaserAlt, laserTerrainH + 0.3)
+              : calibratedLaserAlt;
+        } else {
+          resolvedLaserAlt = (laserTerrainH ?? dockLoc?.height ?? 0) + cfg.heightOffsetM + 0.3;
+        }
+
+        Cesium.Cartesian3.fromDegrees(
+          laserState.lon,
+          laserState.lat,
+          resolvedLaserAlt,
+          Cesium.Ellipsoid.WGS84,
+          scratchLaserPos,
+        );
+
+        // 防止异常固件在测距失败时仍回传飞行器自身坐标导致准星紧贴机身悬空
+        if (Cesium.Cartesian3.distance(scratchDronePos, scratchLaserPos) >= 3) {
+          laserVisible = true;
+          laserBillboard.position = scratchLaserPos;
+          laserBillboard.show = true;
+          laserRayLine.positions = [scratchDronePos, scratchLaserPos];
+          laserRayLine.show = true;
+
+          const distStr = `${Math.round(laserState.distance)}m`;
+          if (laserLabel.text !== distStr) laserLabel.text = distStr;
+          laserLabel.position = scratchLaserPos;
+          laserLabel.show = true;
+
+          if (laserTerrainH != null && resolvedLaserAlt - laserTerrainH > 2.5) {
+            Cesium.Cartesian3.fromDegrees(
+              laserState.lon,
+              laserState.lat,
+              laserTerrainH,
+              Cesium.Ellipsoid.WGS84,
+              scratchLaserGroundPos,
+            );
+            laserDropLine.positions = [scratchLaserPos, scratchLaserGroundPos];
+            laserDropLine.show = true;
+          } else {
+            laserDropLine.show = false;
+          }
+        }
+      }
+      if (
+        !laserVisible &&
+        (laserBillboard.show || laserRayLine.show || laserLabel.show || laserDropLine.show)
+      ) {
+        laserBillboard.show = false;
+        laserRayLine.show = false;
+        laserLabel.show = false;
+        laserDropLine.show = false;
+      }
 
       const footprint = proj.update(
         {
@@ -460,11 +941,57 @@ export function DrcCesiumStage({
           gimbalRollDeg: sampled.gimbalRollDeg + cfg.rollOffsetDeg,
           hfovDeg: intrinsics.hfovDeg,
           aspectRatio: intrinsics.aspectRatio,
-          farMeters: 3500,
+          farMeters: cfg.maxRangeM,
         },
         videoEl,
       );
-      footprintRef.current = footprint;
+
+      // 视锥 4 条透视虚线 + 地面足迹外框：贴地视频激活时底框由 60fps 着色器唯一绘制，消除双线重影
+      const shouldShowFrustum = Boolean(cfg.showFrustum && footprint);
+      const drapeOwnsBorder = proj.isDrapeVideoActive();
+      if (
+        shouldShowFrustum !== lastShowFrustum ||
+        drapeOwnsBorder !== lastDrapeBorderOwned ||
+        (shouldShowFrustum && footprint && footprint.version !== lastFootprintVersion)
+      ) {
+        lastShowFrustum = shouldShowFrustum;
+        lastDrapeBorderOwned = drapeOwnsBorder;
+        if (shouldShowFrustum && footprint) {
+          lastFootprintVersion = footprint.version;
+          const corners = footprint.corners;
+          const [c0, c1, c2, c3] = corners;
+          frustumRays[0]!.positions = [footprint.origin, c0];
+          frustumRays[1]!.positions = [footprint.origin, c1];
+          frustumRays[2]!.positions = [footprint.origin, c2];
+          frustumRays[3]!.positions = [footprint.origin, c3];
+          for (const ray of frustumRays) ray.show = true;
+
+          if (drapeOwnsBorder) {
+            frustumBorderLine.show = false;
+            for (const bracket of frustumCornerBrackets) bracket.show = false;
+          } else {
+            frustumBorderLine.positions = [c0, c1, c2, c3, c0];
+            frustumBorderLine.show = true;
+
+            // 四角 L 型取景器角标（各占相邻边长的 9%）
+            const cornerRatio = 0.09;
+            for (let i = 0; i < 4; i++) {
+              const curr = corners[i]!;
+              const prev = corners[(i + 3) % 4]!;
+              const next = corners[(i + 1) % 4]!;
+              Cesium.Cartesian3.lerp(curr, prev, cornerRatio, scratchCornerPrev[i]!);
+              Cesium.Cartesian3.lerp(curr, next, cornerRatio, scratchCornerNext[i]!);
+              const bracket = frustumCornerBrackets[i]!;
+              bracket.positions = [scratchCornerPrev[i]!, curr, scratchCornerNext[i]!];
+              bracket.show = true;
+            }
+          }
+        } else {
+          for (const ray of frustumRays) ray.show = false;
+          for (const bracket of frustumCornerBrackets) bracket.show = false;
+          frustumBorderLine.show = false;
+        }
+      }
 
       // 首次获得有效飞行器位姿时自动飞到俯瞰视角
       if (!hasFlownInitiallyRef.current) {
@@ -484,13 +1011,14 @@ export function DrcCesiumStage({
       } else if (cfg.cameraMode === "fpv") {
         proj.syncViewerToDroneCamera();
       } else if (cfg.cameraMode === "follow") {
-        const target = footprint?.centerHit ?? droneCartesian;
-        const offset = new Cesium.HeadingPitchRange(
-          Cesium.Math.toRadians(sampled.gimbalYawDeg),
-          Cesium.Math.toRadians(-42),
-          Math.max(160, calibratedHeight * 1.4),
-        );
-        viewer.camera.lookAt(target, offset);
+        const target = footprint?.centerHit ?? scratchDronePos;
+        if (followRangeRef.current === null) {
+          followRangeRef.current = Math.max(160, calibratedHeight * 1.4);
+        }
+        scratchFollowOffset.heading = Cesium.Math.toRadians(sampled.gimbalYawDeg);
+        scratchFollowOffset.pitch = Cesium.Math.toRadians(-42);
+        scratchFollowOffset.range = followRangeRef.current;
+        viewer.camera.lookAt(target, scratchFollowOffset);
         viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
       }
 
@@ -502,11 +1030,17 @@ export function DrcCesiumStage({
         setProjectionState((prev) => {
           const nextHfov = Math.round(intrinsics.hfovDeg * 10) / 10;
           const nextVfov = Math.round(intrinsics.vfovDeg * 10) / 10;
+          const nextYaw = Math.round((sampled.gimbalYawDeg + cfg.yawOffsetDeg) * 10) / 10;
+          const nextPitch = Math.round((sampled.gimbalPitchDeg + cfg.pitchOffsetDeg) * 10) / 10;
+          const nextRoll = Math.round((sampled.gimbalRollDeg + cfg.rollOffsetDeg) * 10) / 10;
           if (
             prev.active === isVideoReady &&
             prev.hfovDeg === nextHfov &&
             prev.vfovDeg === nextVfov &&
-            prev.lensLabel === intrinsics.activeLensLabel
+            prev.lensLabel === intrinsics.activeLensLabel &&
+            prev.yawDeg === nextYaw &&
+            prev.pitchDeg === nextPitch &&
+            prev.rollDeg === nextRoll
           ) {
             return prev;
           }
@@ -515,6 +1049,9 @@ export function DrcCesiumStage({
             hfovDeg: nextHfov,
             vfovDeg: nextVfov,
             lensLabel: intrinsics.activeLensLabel,
+            yawDeg: nextYaw,
+            pitchDeg: nextPitch,
+            rollDeg: nextRoll,
           };
         });
       }
@@ -522,6 +1059,7 @@ export function DrcCesiumStage({
 
     return () => {
       cancelled = true;
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       removePreRender();
       projector.destroy();
       projectorRef.current = null;
@@ -573,9 +1111,9 @@ export function DrcCesiumStage({
 
   const cameraModes: Array<{ id: CesiumCameraMode; label: string }> = useMemo(
     () => [
-      { id: "free", label: "自由视角" },
-      { id: "follow", label: "跟随目标" },
-      { id: "fpv", label: "机载视角" },
+      { id: "free", label: "自由" },
+      { id: "follow", label: "跟随" },
+      { id: "fpv", label: "机载" },
     ],
     [],
   );
@@ -639,70 +1177,106 @@ export function DrcCesiumStage({
       {/* CesiumJS 全画幅 WebGL 渲染挂载容器 */}
       <VStack ref={containerRef} width="100%" height="100%" className="relative" />
 
-      {/* 顶部左上轻量悬浮条：光学内参实时读数 + 投影状态 */}
+      {/* 顶部自适应悬浮 HUD：光学/姿态读数 + 投影方式与视角切换（分屏窄宽下自动换行，绝不遮挡重叠） */}
       <HStack
+        wrap="wrap"
         align="center"
+        justify="between"
         gap={2}
-        paddingInline={2}
-        paddingBlock={1}
-        className="pointer-events-auto absolute top-14 left-3 z-20 rounded-lg border border-white/15 bg-black/65 backdrop-blur-md"
+        className="pointer-events-none absolute top-14 right-3 left-3 z-20"
       >
-        <Icon
-          icon={projectionState.active && config.projectionEnabled ? Video : Globe2}
-          size="sm"
-          color={projectionState.active && config.projectionEnabled ? "accent" : "secondary"}
-        />
-        <Text type="supporting" weight="medium" className="font-mono text-white/90">
-          {opticalProfile.label} · {projectionState.lensLabel} · FOV{" "}
-          {projectionState.hfovDeg.toFixed(1)}°×
-          {projectionState.vfovDeg.toFixed(1)}°
-        </Text>
-        <Badge
-          label={
-            !config.projectionEnabled
-              ? "投影已关"
-              : projectionState.active
-                ? `融合中 · ${config.videoDelayMs}ms`
-                : "待出画"
-          }
-          variant={projectionState.active && config.projectionEnabled ? "success" : "neutral"}
-        />
-        {tilesetStatus && (
-          <Text type="supporting" color="secondary">
-            {tilesetStatus}
-          </Text>
-        )}
-      </HStack>
-
-      {/* 顶部右上轻量视角切换胶囊 */}
-      <HStack
-        align="center"
-        gap={1}
-        padding={1}
-        className="pointer-events-auto absolute top-14 right-3 z-20 rounded-lg border border-white/15 bg-black/65 backdrop-blur-md"
-      >
-        {cameraModes.map((mode) => (
-          <Button
-            key={mode.id}
+        <HStack
+          align="center"
+          gap={2}
+          paddingInline={2}
+          paddingBlock={1}
+          className="pointer-events-auto rounded-lg border border-white/15 bg-black/65 backdrop-blur-md"
+        >
+          <Icon
+            icon={projectionState.active && config.projectionEnabled ? Video : Globe2}
             size="sm"
-            variant={config.cameraMode === mode.id ? "primary" : "ghost"}
-            icon={
-              <Icon
-                icon={mode.id === "fpv" ? Eye : mode.id === "follow" ? Navigation : Crosshair}
-                size="sm"
-              />
-            }
-            label={mode.label}
-            onClick={() => onUpdateConfig({ cameraMode: mode.id })}
+            color={projectionState.active && config.projectionEnabled ? "accent" : "secondary"}
           />
-        ))}
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={<Icon icon={LocateFixed} size="sm" />}
-          label="定位"
-          onClick={handleLocateTarget}
-        />
+          <Text type="supporting" weight="medium" className="font-mono text-white/90">
+            {opticalProfile.label} · {projectionState.lensLabel} ·{" "}
+            {projectionState.hfovDeg.toFixed(1)}
+            °×{projectionState.vfovDeg.toFixed(1)}°
+            {projectionState.pitchDeg !== null && projectionState.yawDeg !== null
+              ? ` · P ${projectionState.pitchDeg.toFixed(1)}° Y ${projectionState.yawDeg.toFixed(1)}°`
+              : ""}
+          </Text>
+          <Badge
+            label={
+              !config.projectionEnabled
+                ? "投影已关"
+                : projectionState.active
+                  ? config.projectionMode === "frustum"
+                    ? "空中画幅"
+                    : `贴合 · ${config.maxRangeM}m`
+                  : "待出画"
+            }
+            variant={projectionState.active && config.projectionEnabled ? "success" : "neutral"}
+          />
+          {tilesetStatus && (
+            <Text type="supporting" color="secondary">
+              {tilesetStatus}
+            </Text>
+          )}
+        </HStack>
+
+        <HStack align="center" gap={1.5} className="pointer-events-auto">
+          <HStack
+            align="center"
+            gap={0.5}
+            padding={1}
+            className="rounded-lg border border-white/15 bg-black/65 backdrop-blur-md"
+          >
+            <Button
+              size="sm"
+              variant={config.projectionMode === "drape" ? "primary" : "ghost"}
+              icon={<Icon icon={Layers} size="xsm" />}
+              label="地表贴合"
+              onClick={() => onUpdateConfig({ projectionMode: "drape" })}
+            />
+            <Button
+              size="sm"
+              variant={config.projectionMode === "frustum" ? "primary" : "ghost"}
+              icon={<Icon icon={Monitor} size="xsm" />}
+              label="空中画幅"
+              onClick={() => onUpdateConfig({ projectionMode: "frustum" })}
+            />
+          </HStack>
+
+          <HStack
+            align="center"
+            gap={0.5}
+            padding={1}
+            className="rounded-lg border border-white/15 bg-black/65 backdrop-blur-md"
+          >
+            {cameraModes.map((mode) => (
+              <Button
+                key={mode.id}
+                size="sm"
+                variant={config.cameraMode === mode.id ? "primary" : "ghost"}
+                icon={
+                  <Icon
+                    icon={mode.id === "fpv" ? Eye : mode.id === "follow" ? Navigation : Crosshair}
+                    size="xsm"
+                  />
+                }
+                label={mode.label}
+                onClick={() => onUpdateConfig({ cameraMode: mode.id })}
+              />
+            ))}
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={<Icon icon={LocateFixed} size="xsm" />}
+              label="定位"
+              onClick={handleLocateTarget}
+            />
+          </HStack>
+        </HStack>
       </HStack>
 
       {viewerError && (

@@ -217,7 +217,7 @@ export const HmsCenterView = () => {
                   </HStack>
                 }
                 label={
-                  <Text weight="semibold" maxLines={2}>
+                  <Text weight="semibold" maxLines={2} hasTruncateTooltip={false}>
                     {alarm.message}
                   </Text>
                 }

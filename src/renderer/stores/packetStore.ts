@@ -29,9 +29,20 @@ export const usePacketStore = create<PacketStatsState>((set) => ({
   isPaused: false,
 
   updateStats: (stats) => {
-    set((state) => ({
-      statsByCloud: { ...state.statsByCloud, [stats.cloudId]: stats },
-    }));
+    set((state) => {
+      const prev = state.statsByCloud[stats.cloudId];
+      if (
+        prev &&
+        prev.totalCount === stats.totalCount &&
+        prev.rpcCount === stats.rpcCount &&
+        prev.latestId === stats.latestId
+      ) {
+        return state;
+      }
+      return {
+        statsByCloud: { ...state.statsByCloud, [stats.cloudId]: stats },
+      };
+    });
   },
 
   refreshStats: async (cloudId) => {

@@ -228,6 +228,8 @@ export interface MonitoredAircraft extends M4dM4tdProperties {
   measure_target_altitude: number | null;
   /** 激光测距斜距（米） */
   measure_target_distance: number | null;
+  /** 激光测距状态（0=NORMAL, 1=TOO_CLOSE, 2=TOO_FAR, 3=NO_SIGNAL） */
+  measure_target_error_state: number | null;
   storage: DeviceStorage | null;
   lastReport: number;
 }
@@ -308,6 +310,7 @@ export function createDefaultMonitoredAircraft(sn: string): MonitoredAircraft {
     measure_target_longitude: null,
     measure_target_altitude: null,
     measure_target_distance: null,
+    measure_target_error_state: null,
     storage: null,
     lastReport: 0,
   };

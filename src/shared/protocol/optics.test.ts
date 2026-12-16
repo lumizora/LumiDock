@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  AdaptivePoseStabilizer,
   AIRCRAFT_OPTICAL_PROFILES,
   computeCameraIntrinsics,
   interpolatePoseAt,
@@ -117,5 +118,60 @@ describe("aircraft optical intrinsics & pose interpolation", () => {
     expect(Math.abs(mid?.gimbalYawDeg ?? 0)).toBeCloseTo(180, 3);
     expect(mid?.gimbalPitchDeg).toBeCloseTo(-50, 4);
     expect(mid?.zoomFactor).toBeCloseTo(2, 4);
+  });
+
+  it("attenuates hover gimbal P/R/Y jitter while tracking intentional pans and ±180° wrap", () => {
+    const stabilizer = new AdaptivePoseStabilizer();
+    const pitchOutputs: number[] = [];
+
+    // 模拟悬停 2 秒（60Hz），云台俯仰存在 ±0.5° 高频抖动
+    for (let i = 0; i < 120; i++) {
+      const now = 10_000 + i * 16.67;
+      const jitter = Math.sin(i * 1.7) * 0.5;
+      const out = stabilizer.update(
+        {
+          timestamp: now,
+          latitude: 35.123456,
+          longitude: 118.654321,
+          height: 100,
+          headingDeg: 90,
+          gimbalYawDeg: 179.5 + (i % 2 === 0 ? 0.4 : -0.4),
+          gimbalPitchDeg: -45 + jitter,
+          gimbalRollDeg: 0.35 * Math.cos(i),
+          zoomFactor: 1,
+        },
+        now,
+        { strength: 0.7, lockGimbalRoll: true },
+      );
+      expect(out.gimbalRollDeg).toBe(0);
+      if (i >= 30) pitchOutputs.push(out.gimbalPitchDeg);
+    }
+
+    const maxDeviation = Math.max(...pitchOutputs.map((p) => Math.abs(p - -45)));
+    expect(maxDeviation).toBeLessThan(0.18);
+
+    // 紧接着模拟主动快速转动云台俯仰 -45° -> -15°（0.5s 内），应能快速跟上
+    let lastPitch = -45;
+    for (let i = 0; i < 30; i++) {
+      const now = 12_000 + i * 16.67;
+      const targetPitch = -45 + (i / 29) * 30;
+      const out = stabilizer.update(
+        {
+          timestamp: now,
+          latitude: 35.123456,
+          longitude: 118.654321,
+          height: 100,
+          headingDeg: 90,
+          gimbalYawDeg: -179,
+          gimbalPitchDeg: targetPitch,
+          gimbalRollDeg: 0,
+          zoomFactor: 1,
+        },
+        now,
+        { strength: 0.7, lockGimbalRoll: true },
+      );
+      lastPitch = out.gimbalPitchDeg;
+    }
+    expect(lastPitch).toBeGreaterThan(-18);
   });
 });

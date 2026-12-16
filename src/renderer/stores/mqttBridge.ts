@@ -37,19 +37,29 @@ export async function initAppStores(): Promise<void> {
   if (initialized) return;
   initialized = true;
 
-  // 1. 订阅主进程事件（连接状态 + 合并后设备遥测 + SQLite 轻量抓包统计）
+  const isDrcWindow = window.location.hash.startsWith("#/drc-station");
+
+  // 1. 按窗口职责订阅主进程事件：
+  //    - 主窗口仅更新 deviceStore 与 packetStore（绝不运行 drcStore）
+  //    - DRC 飞行子窗口更新 deviceStore 与 drcStore（绝不订阅 packetStats）
   cleanupFns = [
     window.commands.onMqttStatus((status) => {
       useCloudStore.getState().setMqttStatus(status);
     }),
     window.commands.onMqttMessagesBatch((batch) => {
       useDeviceStore.getState().ingestBatch(batch);
-      useDrcStore.getState().ingestBatch(batch);
-    }),
-    window.commands.onPacketStats((stats) => {
-      usePacketStore.getState().updateStats(stats);
+      if (isDrcWindow) {
+        useDrcStore.getState().ingestBatch(batch);
+      }
     }),
   ];
+  if (!isDrcWindow) {
+    cleanupFns.push(
+      window.commands.onPacketStats((stats) => {
+        usePacketStore.getState().updateStats(stats);
+      }),
+    );
+  }
 
   // 2. 加载主进程加密持久化配置
   const persisted = await window.commands.storageLoad();

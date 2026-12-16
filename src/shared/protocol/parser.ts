@@ -359,6 +359,9 @@ export function mergeDockFromMessage(
   const mode = num(data.mode_code);
   if (mode !== undefined) next.mode_code = mode;
 
+  const drcState = num(data.drc_state);
+  if (drcState !== undefined) next.drc_state = drcState;
+
   const cover = num(data.cover_state);
   if (cover !== undefined) next.cover_state = cover;
 
@@ -393,6 +396,17 @@ export function mergeDockFromMessage(
   if (height !== undefined) next.height = height;
 
   next.storage = mergeStorage(next.storage, data.storage);
+
+  const posState = record(data.position_state);
+  if (posState) {
+    next.position_state = {
+      is_calibration: num(posState.is_calibration) ?? next.position_state?.is_calibration ?? null,
+      is_fixed: num(posState.is_fixed) ?? next.position_state?.is_fixed ?? null,
+      quality: num(posState.quality) ?? next.position_state?.quality ?? null,
+      gps_number: validTelemetryNum(posState.gps_number) ?? next.position_state?.gps_number ?? null,
+      rtk_number: validTelemetryNum(posState.rtk_number) ?? next.position_state?.rtk_number ?? null,
+    };
+  }
 
   const subDevice = record(data.sub_device);
   if (subDevice) {
@@ -551,11 +565,26 @@ export function mergeAircraftFromMessage(
     const pZoom = validTelemetryNum(payloadObj.zoom_factor);
     if (pZoom !== undefined && pZoom >= 1) next.zoom_factor = pZoom;
 
-    const mLat = validTelemetryNum(payloadObj.measure_target_latitude);
-    const mLon = validTelemetryNum(payloadObj.measure_target_longitude);
-    const mAlt = validTelemetryNum(payloadObj.measure_target_altitude);
-    const mDist = validTelemetryNum(payloadObj.measure_target_distance);
-    if (
+    const measureSource = record(payloadObj.measure_target) ?? payloadObj;
+    const mErr = num(measureSource.measure_target_error_state);
+    const mLat = validTelemetryNum(measureSource.measure_target_latitude);
+    const mLon = validTelemetryNum(measureSource.measure_target_longitude);
+    const mAlt = validTelemetryNum(measureSource.measure_target_altitude);
+    const mDist = validTelemetryNum(measureSource.measure_target_distance);
+    if (mErr !== undefined) {
+      next.measure_target_error_state = mErr;
+    }
+
+    // DJI 激光测距状态 0=NORMAL，1=TOO_CLOSE / 2=TOO_FAR / 3=NO_SIGNAL 时
+    // 设备常将经纬高回落为飞行器自身空中坐标且 distance=0，必须主动清零避免标靶悬空
+    const hasInvalidLaserState =
+      (mErr !== undefined && mErr !== 0) || (mDist !== undefined && mDist <= 1);
+    if (hasInvalidLaserState) {
+      next.measure_target_latitude = null;
+      next.measure_target_longitude = null;
+      next.measure_target_altitude = null;
+      next.measure_target_distance = null;
+    } else if (
       mLat !== undefined &&
       mLon !== undefined &&
       (Math.abs(mLat) > 0.0001 || Math.abs(mLon) > 0.0001)
@@ -578,6 +607,18 @@ export function mergeAircraftFromMessage(
   }
 
   next.storage = mergeStorage(next.storage, data.storage);
+
+  const acPosState = record(data.position_state);
+  if (acPosState) {
+    next.position_state = {
+      is_fixed: num(acPosState.is_fixed) ?? next.position_state?.is_fixed ?? null,
+      quality: num(acPosState.quality) ?? next.position_state?.quality ?? null,
+      gps_number:
+        validTelemetryNum(acPosState.gps_number) ?? next.position_state?.gps_number ?? null,
+      rtk_number:
+        validTelemetryNum(acPosState.rtk_number) ?? next.position_state?.rtk_number ?? null,
+    };
+  }
 
   return next;
 }

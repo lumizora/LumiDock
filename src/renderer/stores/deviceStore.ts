@@ -86,195 +86,307 @@ export const useDeviceStore = create<DeviceState>((set) => ({
   ingestBatch: (events) => {
     if (events.length === 0) return;
 
-    set(
-      produce<DeviceState>((draft) => {
-        for (const event of events) {
-          const parsedTopic = parseTopic(event.topic);
-          const topicSn = parsedTopic.sn;
-          if (!topicSn) continue;
+    // 热路径采用显式按需浅拷贝（零 Immer Proxy / autoFreeze 分配），仅克隆实际发生变更的云分支
+    set((state) => {
+      let nextGatewaysByCloud = state.gatewaysByCloud;
+      let nextDocksByCloud = state.docksByCloud;
+      let nextAircraftByCloud = state.aircraftByCloud;
+      let nextHmsByCloud = state.hmsByCloud;
 
-          let json: Record<string, unknown>;
-          try {
-            const parsed = JSON.parse(event.payload);
-            if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) continue;
-            json = parsed as Record<string, unknown>;
-          } catch {
-            continue;
+      const clonedGatewaysClouds = new Set<string>();
+      const clonedDocksClouds = new Set<string>();
+      const clonedAircraftClouds = new Set<string>();
+      const clonedHmsClouds = new Set<string>();
+
+      const getMutableGateways = (cloudId: string): Record<string, GatewayNode> => {
+        if (!clonedGatewaysClouds.has(cloudId)) {
+          if (nextGatewaysByCloud === state.gatewaysByCloud) {
+            nextGatewaysByCloud = { ...state.gatewaysByCloud };
           }
+          nextGatewaysByCloud[cloudId] = { ...(nextGatewaysByCloud[cloudId] ?? {}) };
+          clonedGatewaysClouds.add(cloudId);
+        }
+        return nextGatewaysByCloud[cloudId]!;
+      };
 
-          const cloudId = event.cloudId;
-          draft.gatewaysByCloud[cloudId] ??= {};
-          draft.docksByCloud[cloudId] ??= {};
-          draft.aircraftByCloud[cloudId] ??= {};
-          draft.hmsByCloud[cloudId] ??= {};
+      const getMutableDocks = (cloudId: string): Record<string, MonitoredDock> => {
+        if (!clonedDocksClouds.has(cloudId)) {
+          if (nextDocksByCloud === state.docksByCloud) {
+            nextDocksByCloud = { ...state.docksByCloud };
+          }
+          nextDocksByCloud[cloudId] = { ...(nextDocksByCloud[cloudId] ?? {}) };
+          clonedDocksClouds.add(cloudId);
+        }
+        return nextDocksByCloud[cloudId]!;
+      };
 
-          const gateways = draft.gatewaysByCloud[cloudId]!;
-          const docks = draft.docksByCloud[cloudId]!;
-          const aircrafts = draft.aircraftByCloud[cloudId]!;
-          const hmsMap = draft.hmsByCloud[cloudId]!;
+      const getMutableAircrafts = (cloudId: string): Record<string, MonitoredAircraft> => {
+        if (!clonedAircraftClouds.has(cloudId)) {
+          if (nextAircraftByCloud === state.aircraftByCloud) {
+            nextAircraftByCloud = { ...state.aircraftByCloud };
+          }
+          nextAircraftByCloud[cloudId] = { ...(nextAircraftByCloud[cloudId] ?? {}) };
+          clonedAircraftClouds.add(cloudId);
+        }
+        return nextAircraftByCloud[cloudId]!;
+      };
 
-          // 0. HMS 健康告警事件（thing/product/{device_sn}/events, method=hms）
-          if (parsedTopic.channel === "events" && json.method === "hms") {
-            const parsedHms = parseHmsEventMessage(topicSn, json, event.timestamp);
-            if (!parsedHms) continue;
-            const activeIds = new Set(parsedHms.items.map((item) => item.id));
-            // 同一设备本次未继续上报的活跃告警标记为已消除
-            for (const existing of Object.values(hmsMap)) {
+      const getMutableHms = (cloudId: string): Record<string, HmsAlarmRecord> => {
+        if (!clonedHmsClouds.has(cloudId)) {
+          if (nextHmsByCloud === state.hmsByCloud) {
+            nextHmsByCloud = { ...state.hmsByCloud };
+          }
+          nextHmsByCloud[cloudId] = { ...(nextHmsByCloud[cloudId] ?? {}) };
+          clonedHmsClouds.add(cloudId);
+        }
+        return nextHmsByCloud[cloudId]!;
+      };
+
+      let mutated = false;
+
+      for (const event of events) {
+        const parsedTopic = parseTopic(event.topic);
+        const topicSn = parsedTopic.sn;
+        if (!topicSn) continue;
+
+        let json: Record<string, unknown>;
+        try {
+          const parsed = JSON.parse(event.payload);
+          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) continue;
+          json = parsed as Record<string, unknown>;
+        } catch {
+          continue;
+        }
+
+        const cloudId = event.cloudId;
+
+        // 0. HMS 健康告警事件（thing/product/{device_sn}/events, method=hms）
+        if (parsedTopic.channel === "events" && json.method === "hms") {
+          const parsedHms = parseHmsEventMessage(topicSn, json, event.timestamp);
+          if (!parsedHms) continue;
+
+          const currentHms = nextHmsByCloud[cloudId];
+          const activeIds = new Set(parsedHms.items.map((item) => item.id));
+          let hasToDeactivate = false;
+          if (currentHms) {
+            for (const existing of Object.values(currentHms)) {
               if (
                 existing.deviceSn === parsedHms.deviceSn &&
                 existing.active &&
                 !activeIds.has(existing.id)
               ) {
-                existing.active = false;
+                hasToDeactivate = true;
+                break;
               }
             }
-            for (const nextItem of parsedHms.items) {
-              const prev = hmsMap[nextItem.id];
-              hmsMap[nextItem.id] = prev
-                ? {
-                    ...nextItem,
-                    firstSeen: prev.firstSeen,
-                    lastSeen: event.timestamp,
-                    active: true,
-                  }
-                : nextItem;
+          }
+          if (!hasToDeactivate && parsedHms.items.length === 0) {
+            continue;
+          }
+
+          const hmsMap = getMutableHms(cloudId);
+          mutated = true;
+
+          if (hasToDeactivate) {
+            for (const [id, existing] of Object.entries(hmsMap)) {
+              if (
+                existing.deviceSn === parsedHms.deviceSn &&
+                existing.active &&
+                !activeIds.has(existing.id)
+              ) {
+                hmsMap[id] = { ...existing, active: false };
+              }
             }
-            // 仅限制已消除历史告警上限（200 条），避免长时间挂机内存膨胀
+          }
+          for (const nextItem of parsedHms.items) {
+            const prev = hmsMap[nextItem.id];
+            hmsMap[nextItem.id] = prev
+              ? {
+                  ...nextItem,
+                  firstSeen: prev.firstSeen,
+                  lastSeen: event.timestamp,
+                  active: true,
+                }
+              : nextItem;
+          }
+          // 仅限制已消除历史告警上限（200 条），避免长时间挂机内存膨胀
+          let inactiveCount = 0;
+          for (const item of Object.values(hmsMap)) {
+            if (!item.active) inactiveCount += 1;
+          }
+          if (inactiveCount > 200) {
             const inactive = Object.values(hmsMap)
               .filter((a) => !a.active)
               .sort((a, b) => a.lastSeen - b.lastSeen);
-            if (inactive.length > 200) {
-              for (const stale of inactive.slice(0, inactive.length - 200)) {
-                delete hmsMap[stale.id];
-              }
+            for (const stale of inactive.slice(0, inactive.length - 200)) {
+              delete hmsMap[stale.id];
             }
-            continue;
           }
+          continue;
+        }
 
-          // 1. 拓扑更新（sys/product/{gateway_sn}/status）
-          if (parsedTopic.channel === "status" && json.method === "update_topo") {
-            const gw = parseTopoUpdate(topicSn, json, event.timestamp);
-            if (!gw) continue;
-            gateways[topicSn] = gw;
+        // 1. 拓扑更新（sys/product/{gateway_sn}/status）
+        if (parsedTopic.channel === "status" && json.method === "update_topo") {
+          const gw = parseTopoUpdate(topicSn, json, event.timestamp);
+          if (!gw) continue;
 
-            const subs = Object.values(gw.subDevices);
-            const aircraftSub = subs.find((s) => s.domain === "0");
-            const relaySub = subs.find((s) => s.domain === "6");
+          const gateways = getMutableGateways(cloudId);
+          gateways[topicSn] = gw;
+          mutated = true;
 
-            if (gw.isExternalGroundStation) {
-              // O4 地面站 (8-135-0) 下挂 Dock 4 (9-131-0)
-              for (const sub of subs) {
-                if (sub.domain !== "9" || sub.type !== 131) continue;
-                const existing = docks[sub.sn] ?? createDefaultMonitoredDock(sub.sn);
-                existing.gatewaySn = gw.sn;
-                existing.generation = "dock4";
-                existing.model = DOCK_PROFILES.dock4.name;
-                existing.name = draft.dockNames[sub.sn] || existing.name;
-                existing.relaySn = relaySub?.sn ?? existing.relaySn;
-                existing.lastReport = event.timestamp;
-                if (aircraftSub) {
-                  existing.sub_device = {
-                    device_sn: aircraftSub.sn,
-                    device_model_key: aircraftSub.modelKey ?? "0-130-0",
-                    device_online_status: 1,
-                    device_paired: 1,
-                  };
-                  existing.aircraft =
-                    aircrafts[aircraftSub.sn] ??
-                    existing.aircraft ??
-                    createDefaultMonitoredAircraft(aircraftSub.sn);
-                }
-                docks[sub.sn] = existing;
-              }
-            } else if (gw.generation === "dock2" || gw.generation === "dock3") {
-              // Dock 2 / Dock 3 自身即网关
-              const existing = docks[gw.sn] ?? createDefaultMonitoredDock(gw.sn);
-              existing.gatewaySn = gw.sn;
-              existing.generation = gw.generation;
-              existing.model = DOCK_PROFILES[gw.generation].name;
-              existing.name = draft.dockNames[gw.sn] || existing.name;
-              existing.lastReport = event.timestamp;
+          const subs = Object.values(gw.subDevices);
+          const aircraftSub = subs.find((s) => s.domain === "0");
+          const relaySub = subs.find((s) => s.domain === "6");
+          const aircrafts = nextAircraftByCloud[cloudId] ?? {};
+
+          if (gw.isExternalGroundStation) {
+            // O4 地面站 (8-135-0) 下挂 Dock 4 (9-131-0)
+            const docks = getMutableDocks(cloudId);
+            for (const sub of subs) {
+              if (sub.domain !== "9" || sub.type !== 131) continue;
+              const base = docks[sub.sn] ?? createDefaultMonitoredDock(sub.sn);
+              const nextDock: MonitoredDock = {
+                ...base,
+                gatewaySn: gw.sn,
+                generation: "dock4",
+                model: DOCK_PROFILES.dock4.name,
+                name: state.dockNames[sub.sn] || base.name,
+                relaySn: relaySub?.sn ?? base.relaySn,
+                lastReport: event.timestamp,
+              };
               if (aircraftSub) {
-                existing.sub_device = {
+                nextDock.sub_device = {
                   device_sn: aircraftSub.sn,
-                  device_model_key: aircraftSub.modelKey,
+                  device_model_key: aircraftSub.modelKey ?? "0-130-0",
                   device_online_status: 1,
                   device_paired: 1,
                 };
-                existing.aircraft =
+                nextDock.aircraft =
                   aircrafts[aircraftSub.sn] ??
-                  existing.aircraft ??
+                  base.aircraft ??
                   createDefaultMonitoredAircraft(aircraftSub.sn);
               }
-              docks[gw.sn] = existing;
+              docks[sub.sn] = nextDock;
             }
-            continue;
-          }
-
-          // 2. DRC 高频 OSD（thing/product/{gateway_sn}/drc/up）
-          if (isDrcOsdInfoPush(event.topic, json)) {
-            const targetDock = Object.values(docks).find(
-              (d) => d.sn === topicSn || d.gatewaySn === topicSn,
-            );
-            const acSn = targetDock?.sub_device?.device_sn ?? targetDock?.aircraft?.sn;
-            if (targetDock && acSn) {
-              const baseAc =
-                aircrafts[acSn] ?? targetDock.aircraft ?? createDefaultMonitoredAircraft(acSn);
-              const nextAc = mergeAircraftDrcOsdFromMessage(baseAc, json, event.timestamp);
-              aircrafts[acSn] = nextAc;
-              targetDock.aircraft = nextAc;
+          } else if (gw.generation === "dock2" || gw.generation === "dock3") {
+            // Dock 2 / Dock 3 自身即网关
+            const docks = getMutableDocks(cloudId);
+            const base = docks[gw.sn] ?? createDefaultMonitoredDock(gw.sn);
+            const nextDock: MonitoredDock = {
+              ...base,
+              gatewaySn: gw.sn,
+              generation: gw.generation,
+              model: DOCK_PROFILES[gw.generation].name,
+              name: state.dockNames[gw.sn] || base.name,
+              lastReport: event.timestamp,
+            };
+            if (aircraftSub) {
+              nextDock.sub_device = {
+                device_sn: aircraftSub.sn,
+                device_model_key: aircraftSub.modelKey,
+                device_online_status: 1,
+                device_paired: 1,
+              };
+              nextDock.aircraft =
+                aircrafts[aircraftSub.sn] ??
+                base.aircraft ??
+                createDefaultMonitoredAircraft(aircraftSub.sn);
             }
-            continue;
+            docks[gw.sn] = nextDock;
           }
+          continue;
+        }
 
-          // 3. 普通状态/OSD 遥测（state / osd）
-          if (parsedTopic.channel !== "osd" && parsedTopic.channel !== "state") {
-            continue;
+        // 2. DRC 高频 OSD（thing/product/{gateway_sn}/drc/up）
+        if (isDrcOsdInfoPush(event.topic, json)) {
+          const readDocks = nextDocksByCloud[cloudId];
+          if (!readDocks) continue;
+          const targetDock = Object.values(readDocks).find(
+            (d) => d.sn === topicSn || d.gatewaySn === topicSn,
+          );
+          const acSn = targetDock?.sub_device?.device_sn ?? targetDock?.aircraft?.sn;
+          if (targetDock && acSn) {
+            const aircrafts = getMutableAircrafts(cloudId);
+            const docks = getMutableDocks(cloudId);
+            const baseAc =
+              aircrafts[acSn] ?? targetDock.aircraft ?? createDefaultMonitoredAircraft(acSn);
+            const nextAc = mergeAircraftDrcOsdFromMessage(baseAc, json, event.timestamp);
+            aircrafts[acSn] = nextAc;
+            docks[targetDock.sn] = { ...targetDock, aircraft: nextAc };
+            mutated = true;
           }
+          continue;
+        }
 
-          const kind = djiDeviceKindFromMessage(json);
-          if (kind === "dock") {
-            const existing = docks[topicSn] ?? createDefaultMonitoredDock(topicSn);
-            const merged = mergeDockFromMessage(existing, json, event.timestamp);
-            const withMeta = resolveDockWithMetadata(
-              merged,
-              draft.dockNames,
-              draft.dockGenerations,
-            );
-            const subSn = withMeta.sub_device?.device_sn;
-            if (subSn && aircrafts[subSn]) {
-              withMeta.aircraft = aircrafts[subSn]!;
-            }
-            docks[topicSn] = withMeta;
-          } else if (kind === "aircraft") {
-            const baseAc = aircrafts[topicSn] ?? createDefaultMonitoredAircraft(topicSn);
-            const mergedAc = mergeAircraftFromMessage(baseAc, json, event.timestamp);
-            aircrafts[topicSn] = mergedAc;
+        // 3. 普通状态/OSD 遥测（state / osd）
+        if (parsedTopic.channel !== "osd" && parsedTopic.channel !== "state") {
+          continue;
+        }
 
-            // 将最新飞行器遥测挂载回关联的机场
+        let kind = djiDeviceKindFromMessage(json);
+        if (kind === "unknown") {
+          // 局部 state 增量帧（如仅含 { mode_code: 2 }）不含独有字段，按已知设备表兜底路由
+          if (nextDocksByCloud[cloudId]?.[topicSn]) {
+            kind = "dock";
+          } else if (nextAircraftByCloud[cloudId]?.[topicSn]) {
+            kind = "aircraft";
+          }
+        }
+        if (kind === "dock") {
+          const docks = getMutableDocks(cloudId);
+          const aircrafts = nextAircraftByCloud[cloudId];
+          const existing = docks[topicSn] ?? createDefaultMonitoredDock(topicSn);
+          const merged = mergeDockFromMessage(existing, json, event.timestamp);
+          const withMeta = resolveDockWithMetadata(merged, state.dockNames, state.dockGenerations);
+          const subSn = withMeta.sub_device?.device_sn;
+          if (subSn && aircrafts?.[subSn]) {
+            withMeta.aircraft = aircrafts[subSn]!;
+          }
+          docks[topicSn] = withMeta;
+          mutated = true;
+        } else if (kind === "aircraft") {
+          const aircrafts = getMutableAircrafts(cloudId);
+          const baseAc = aircrafts[topicSn] ?? createDefaultMonitoredAircraft(topicSn);
+          const mergedAc = mergeAircraftFromMessage(baseAc, json, event.timestamp);
+          aircrafts[topicSn] = mergedAc;
+          mutated = true;
+
+          // 将最新飞行器遥测挂载回关联的机场
+          const readDocks = nextDocksByCloud[cloudId];
+          if (readDocks) {
             const linkGateway = bestLinkGatewayFromMessage(json);
-            for (const dock of Object.values(docks)) {
+            for (const dock of Object.values(readDocks)) {
               const matchesSub = dock.sub_device?.device_sn === topicSn;
               const matchesGateway =
                 linkGateway != null &&
                 (dock.sn === linkGateway || dock.gatewaySn === linkGateway) &&
                 (!dock.sub_device?.device_sn || dock.sub_device.device_sn === topicSn);
               if (matchesSub || matchesGateway) {
-                dock.aircraft = mergedAc;
-                if (!dock.sub_device) {
-                  dock.sub_device = {
+                const docks = getMutableDocks(cloudId);
+                docks[dock.sn] = {
+                  ...dock,
+                  aircraft: mergedAc,
+                  sub_device: dock.sub_device ?? {
                     device_sn: topicSn,
                     device_model_key: null,
                     device_online_status: 1,
                     device_paired: 1,
-                  };
-                }
+                  },
+                };
               }
             }
           }
         }
-      }),
-    );
+      }
+
+      if (!mutated) return state;
+      return {
+        gatewaysByCloud: nextGatewaysByCloud,
+        docksByCloud: nextDocksByCloud,
+        aircraftByCloud: nextAircraftByCloud,
+        hmsByCloud: nextHmsByCloud,
+      };
+    });
   },
 
   renameDock: (sn, name) => {
