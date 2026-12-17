@@ -40,12 +40,9 @@ export interface ParsedTopic {
 /** 指令危险等级（用于真机安全护栏分级确认）。 */
 export type CommandDangerLevel = "safe" | "caution" | "danger";
 
-/** 子设备域类型（对齐 DJI 产品支持枚举）。 */
-export type SubDeviceDomain = "0" | "3" | "6" | "7" | "8" | "9" | string;
-
 export interface SubDeviceNode {
   sn: string;
-  domain: SubDeviceDomain;
+  domain: string;
   type: number | null;
   subType: number | null;
   modelKey: string | null;
@@ -65,7 +62,7 @@ export interface SubDeviceNode {
  */
 export interface GatewayNode {
   sn: string;
-  domain: SubDeviceDomain;
+  domain: string;
   type: number | null;
   subType: number | null;
   modelKey: string | null;

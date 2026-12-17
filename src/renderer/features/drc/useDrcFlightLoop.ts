@@ -25,7 +25,7 @@ import {
   isStickNeutral,
   mergeNormalizedAxes,
 } from "@shared/protocol";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export interface UseDrcFlightLoopOptions {
   drcTopic: string;
@@ -142,26 +142,28 @@ export function useDrcFlightLoop(options: UseDrcFlightLoopOptions): UseDrcFlight
   const lastStickPublishAtRef = useRef(0);
 
   const publishRef = useRef(onPublish);
-  publishRef.current = onPublish;
   const brakeRef = useRef(onEmergencyBrake);
-  brakeRef.current = onEmergencyBrake;
   const cutoffRef = useRef(onSafetyCutoff);
-  cutoffRef.current = onSafetyCutoff;
 
   const isDrcActiveRef = useRef(isDrcActive);
-  isDrcActiveRef.current = isDrcActive;
   const canPublishRef = useRef(canPublish);
-  canPublishRef.current = canPublish;
   const isMqttConnectedRef = useRef(isMqttConnected);
-  isMqttConnectedRef.current = isMqttConnected;
   const controlModeRef = useRef(controlMode);
-  controlModeRef.current = controlMode;
   const sensitivityRef = useRef(sensitivity);
-  sensitivityRef.current = sensitivity;
   const keyboardEnabledRef = useRef(keyboardEnabled);
-  keyboardEnabledRef.current = keyboardEnabled;
   const drcTopicRef = useRef(drcTopic);
-  drcTopicRef.current = drcTopic;
+  useLayoutEffect(() => {
+    publishRef.current = onPublish;
+    brakeRef.current = onEmergencyBrake;
+    cutoffRef.current = onSafetyCutoff;
+    isDrcActiveRef.current = isDrcActive;
+    canPublishRef.current = canPublish;
+    isMqttConnectedRef.current = isMqttConnected;
+    controlModeRef.current = controlMode;
+    sensitivityRef.current = sensitivity;
+    keyboardEnabledRef.current = keyboardEnabled;
+    drcTopicRef.current = drcTopic;
+  });
 
   /**
    * 立即融合所有输入源并在有变化或非中立时发送一帧杆量控制。
@@ -281,6 +283,7 @@ export function useDrcFlightLoop(options: UseDrcFlightLoopOptions): UseDrcFlight
   // 2. MQTT 断连、退出 DRC 或切回只读锁时立即截断
   useEffect(() => {
     if (!isMqttConnected || !canPublish || !isDrcActive) {
+      // oxlint-disable-next-line react/set-state-in-effect -- 失去控制权时必须立即清空输入并同步摇杆状态
       triggerImmediateCutoff(
         !isMqttConnected
           ? "MQTT 连接断开，已停止杆量下发"

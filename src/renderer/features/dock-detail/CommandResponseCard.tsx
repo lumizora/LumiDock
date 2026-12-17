@@ -226,19 +226,9 @@ export const CommandResponseCard = ({
   const [expandedStepId, setExpandedStepId] = useState<number | null>(null);
   const [nowTs, setNowTs] = useState(() => Date.now());
 
-  // 切换查看另一条历史指令时收起展开的 JSON
-  useEffect(() => {
-    void activeSent?.tid;
-    setExpandedStepId(null);
-  }, [activeSent?.tid]);
-
   // 按 tid OR bid 完整追踪整条生命周期（services → services_reply → 所有后续异步 events）
   useEffect(() => {
-    void latestId;
-    if (!activeSent) {
-      setSteps([]);
-      return;
-    }
+    if (!activeSent) return;
     let cancelled = false;
     const fetchSteps = () => {
       void window.commands
@@ -410,7 +400,6 @@ export const CommandResponseCard = ({
   const isInFlight = lifecycle.phase === "pending" || lifecycle.phase === "running";
   useEffect(() => {
     if (!isInFlight) return;
-    setNowTs(Date.now());
     const id = setInterval(() => setNowTs(Date.now()), 500);
     return () => clearInterval(id);
   }, [isInFlight]);

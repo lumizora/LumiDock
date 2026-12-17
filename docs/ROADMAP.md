@@ -74,8 +74,8 @@
 - [x] **状态与数据模型重构**：引入 `zustand` + `immer`，落地 `Gateway -> SubDevice[]` 树形模型与三态工作模式（Observer / Active / Auto-Responder）
 - [x] **协议 Codegen 与单测基座**：编写 `docs/` → 协议元数据生成脚本，引入 `zod` 与 **Vitest** 核心协议单元测试
 - [x] **主进程通信与持久化升级**：MQTT 50ms 批量 IPC 转发、补齐双向订阅主题（`requests` / `status_reply` / `drc/down` 等）、环形缓冲上限、`electron-store` + `safeStorage` 加密存储
-- [x] **工程治理**：清理未使用依赖（`openai`），引入 `@biomejs/biome` 质量门禁
-- **验收标准（DoD）**：`pnpm typecheck`、`pnpm build`、`pnpm test`、`biome check`、`astryx doctor --built .` 全部 0 报错；Dock 2/3/4 核心解析与路由逻辑单测覆盖率 ≥ 90%。
+- [x] **工程治理**：清理未使用依赖（`openai`），通过 `pnpm check` 运行 Oxfmt、Oxlint（tsgolint 类型感知）与 Vitest 等质量检查
+- **验收标准（DoD）**：`pnpm check` 通过，Dock 2/3/4 核心解析与路由逻辑单测覆盖率 ≥ 90%。
 
 ### Phase 1（P0）：协议实验室、拓扑树与离线回放
 - [x] **全局 MQTT 抓包实验室**：集成 `@tanstack/react-virtual` 虚拟滚动，支持按频道、设备 SN、`method`、`tid/bid`、方向过滤与全文检索

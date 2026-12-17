@@ -233,7 +233,7 @@ export const HmsCenterView = () => {
                       size="sm"
                       icon={<Icon icon={ArrowUpRight} size="xsm" />}
                       onClick={() =>
-                        navigate(`/inspector?sn=${encodeURIComponent(alarm.deviceSn)}`)
+                        void navigate(`/inspector?sn=${encodeURIComponent(alarm.deviceSn)}`)
                       }
                     />
                   </HStack>

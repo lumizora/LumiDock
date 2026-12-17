@@ -20,6 +20,7 @@ import type { StorageProvider, StorageResponderConfig } from "@shared/dji";
 import {
   type MediaFileRecord,
   type MediaStorageConfig,
+  type MonitoredDock,
   resolveMediaFileUrl,
 } from "@shared/protocol";
 import {
@@ -38,7 +39,9 @@ import {
   Settings2,
   Trash2,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useStore } from "zustand";
+import { createMediaPages, PAGE_SIZE } from "@/features/media/mediaPages";
 import {
   describeAuxiliaryMediaFile,
   formatMediaReceivedTime,
@@ -51,8 +54,6 @@ import { useDeviceStore } from "@/stores/deviceStore";
 type KindFilter = "all" | "photo" | "video";
 type StorageDialogTab = "view" | "responder";
 
-const PAGE_SIZE = 60;
-const MAX_CACHED_PAGES = 30;
 const MEDIA_REFRESH_THROTTLE_MS = 1000;
 
 const DEFAULT_STORAGE_RESPONDER: StorageResponderConfig = {
@@ -490,6 +491,8 @@ function DataFileDetailDialog(props: MediaDialogCommonProps) {
   );
 }
 
+const EMPTY_DOCKS: Record<string, MonitoredDock> = {};
+
 export const MediaLibraryView = () => {
   const clouds = useCloudStore((s) => s.clouds);
   const activeCloudId = useCloudStore((s) => s.activeCloudId);
@@ -500,32 +503,46 @@ export const MediaLibraryView = () => {
     () => clouds.find((c) => c.id === activeCloudId) ?? null,
     [activeCloudId, clouds],
   );
-  const docksBySn = useDeviceStore((s) =>
-    activeCloudId ? (s.docksByCloud[activeCloudId] ?? {}) : {},
-  );
+  const docksBySn =
+    useDeviceStore((s) => (activeCloudId ? s.docksByCloud[activeCloudId] : undefined)) ??
+    EMPTY_DOCKS;
 
   const [kindFilter, setKindFilter] = useState<KindFilter>("all");
   const [gatewayFilter, setGatewayFilter] = useState<string>("__all__");
   const [search, setSearch] = useState("");
 
-  // 稀疏分页缓存（每页 60 条轻量元数据，随虚拟滚动窗口自动预取，无按钮无卡顿）
-  const pagesRef = useRef<Map<number, MediaFileRecord[]>>(new Map());
-  const inFlightPagesRef = useRef<Set<number>>(new Set());
-  const queryEpochRef = useRef(0);
-  const totalRef = useRef(0);
+  const media = useMemo(
+    () =>
+      createMediaPages((offset) =>
+        window.commands.mediaList({
+          cloudId: activeCloudId ?? "",
+          gatewaySn: gatewayFilter === "__all__" ? undefined : gatewayFilter,
+          kind: kindFilter,
+          search: search.trim() || undefined,
+          limit: PAGE_SIZE,
+          offset,
+        }),
+      ),
+    [activeCloudId, gatewayFilter, kindFilter, search],
+  );
+  const {
+    pages,
+    total,
+    initialLoading,
+    storageConfigs,
+    pendingNewCount,
+    error: pageError,
+  } = useStore(media.store);
   const isNearTopRef = useRef(true);
   const refreshTimerRef = useRef<number | null>(null);
 
-  const [initialLoading, setInitialLoading] = useState(false);
-  const [total, setTotal] = useState(0);
-  const [pageVersion, setPageVersion] = useState(0);
-  const [storageConfigs, setStorageConfigs] = useState<MediaStorageConfig[]>([]);
-  const [pendingNewCount, setPendingNewCount] = useState(0);
   const [scrollToTopToken, setScrollToTopToken] = useState(0);
 
   const [selected, setSelected] = useState<MediaFileRecord | null>(null);
   const selectedRef = useRef<MediaFileRecord | null>(null);
-  selectedRef.current = selected;
+  useLayoutEffect(() => {
+    selectedRef.current = selected;
+  });
 
   const [previewImgError, setPreviewImgError] = useState(false);
   const [previewVideoError, setPreviewVideoError] = useState(false);
@@ -546,72 +563,16 @@ export const MediaLibraryView = () => {
   const [notice, setNotice] = useState<{ variant: "success" | "error"; text: string } | null>(null);
   const [downloading, setDownloading] = useState(false);
 
-  const fetchPage = useCallback(
-    async (pageIdx: number, epoch: number, showInitialSpinner = false) => {
-      if (!activeCloudId) return;
-      if (inFlightPagesRef.current.has(pageIdx)) return;
-      inFlightPagesRef.current.add(pageIdx);
-      if (showInitialSpinner) setInitialLoading(true);
-      try {
-        const res = await window.commands.mediaList({
-          cloudId: activeCloudId,
-          gatewaySn: gatewayFilter === "__all__" ? undefined : gatewayFilter,
-          kind: kindFilter,
-          search: search.trim() || undefined,
-          limit: PAGE_SIZE,
-          offset: pageIdx * PAGE_SIZE,
-        });
-        if (epoch !== queryEpochRef.current) return;
+  const reloadFromTop = (scrollTop = false) => {
+    if (scrollTop) setScrollToTopToken((t) => t + 1);
+    void media.reload();
+  };
 
-        // LRU 淘汰超出 30 页（1,800 条）的远端缓存页，保持内存恒定
-        const cache = pagesRef.current;
-        if (cache.has(pageIdx)) cache.delete(pageIdx);
-        cache.set(pageIdx, res.items);
-        if (cache.size > MAX_CACHED_PAGES) {
-          const oldest = cache.keys().next().value;
-          if (oldest !== undefined) cache.delete(oldest);
-        }
-
-        totalRef.current = res.total;
-        setTotal(res.total);
-        setStorageConfigs(res.storageConfigs);
-        setPageVersion((v) => v + 1);
-      } finally {
-        inFlightPagesRef.current.delete(pageIdx);
-        if (showInitialSpinner && epoch === queryEpochRef.current) {
-          setInitialLoading(false);
-        }
-      }
-    },
-    [activeCloudId, gatewayFilter, kindFilter, search],
-  );
-
-  const reloadFromTop = useCallback(
-    (options?: { silent?: boolean; scrollTop?: boolean }) => {
-      queryEpochRef.current += 1;
-      const epoch = queryEpochRef.current;
-      pagesRef.current.clear();
-      inFlightPagesRef.current.clear();
-      setPendingNewCount(0);
-      if (options?.scrollTop) {
-        setScrollToTopToken((t) => t + 1);
-      }
-      if (!activeCloudId) {
-        totalRef.current = 0;
-        setTotal(0);
-        setStorageConfigs([]);
-        setPageVersion((v) => v + 1);
-        return;
-      }
-      void fetchPage(0, epoch, !options?.silent);
-    },
-    [activeCloudId, fetchPage],
-  );
-
-  // 切换云平台或筛选条件时重置稀疏缓存并加载第 0 页
   useEffect(() => {
-    reloadFromTop({ silent: false });
-  }, [reloadFromTop]);
+    if (!activeCloudId) return;
+    void media.reload();
+    return media.cancel;
+  }, [activeCloudId, media]);
 
   // 高频上传防抖：在顶部浏览时按 1s 静默更新第 0 页；正在往下滚动或看大图时不打断视口，仅在右下角浮出轻量新上传胶囊
   useEffect(() => {
@@ -619,22 +580,17 @@ export const MediaLibraryView = () => {
     const unsubscribe = window.commands.onMediaUpdated((ev) => {
       if (ev.cloudId !== activeCloudId) return;
       if (selectedRef.current !== null || !isNearTopRef.current) {
-        setPendingNewCount((c) => c + 1);
+        media.markUpload();
         return;
       }
       if (refreshTimerRef.current !== null) return;
       refreshTimerRef.current = window.setTimeout(() => {
         refreshTimerRef.current = null;
         if (selectedRef.current !== null || !isNearTopRef.current) {
-          setPendingNewCount((c) => c + 1);
+          media.markUpload();
           return;
         }
-        // 在顶部时仅静默刷新第 0 页（并清掉后续旧偏移页，保留当前第 0 页无缝过渡无闪烁）
-        const epoch = queryEpochRef.current;
-        for (const key of Array.from(pagesRef.current.keys())) {
-          if (key > 0) pagesRef.current.delete(key);
-        }
-        void fetchPage(0, epoch, false);
+        void media.reload();
       }, MEDIA_REFRESH_THROTTLE_MS);
     });
     return () => {
@@ -644,32 +600,7 @@ export const MediaLibraryView = () => {
         refreshTimerRef.current = null;
       }
     };
-  }, [activeCloudId, fetchPage]);
-
-  // 虚拟网格滚动到任意区间时按需预取对应分页（SQLite 本地查询 < 0.5ms）
-  const handleVisibleRangeChange = useCallback(
-    (startIdx: number, endIdx: number) => {
-      const epoch = queryEpochRef.current;
-      const firstPage = Math.floor(startIdx / PAGE_SIZE);
-      const lastPage = Math.floor(endIdx / PAGE_SIZE);
-      for (let p = firstPage; p <= lastPage; p++) {
-        if (!pagesRef.current.has(p) && !inFlightPagesRef.current.has(p)) {
-          void fetchPage(p, epoch, false);
-        }
-      }
-      // 接近当前页末尾（剩余 <= 16 项）时静默预取下一页
-      const nextPage = lastPage + 1;
-      if (
-        nextPage * PAGE_SIZE < totalRef.current &&
-        endIdx >= nextPage * PAGE_SIZE - 16 &&
-        !pagesRef.current.has(nextPage) &&
-        !inFlightPagesRef.current.has(nextPage)
-      ) {
-        void fetchPage(nextPage, epoch, false);
-      }
-    },
-    [fetchPage],
-  );
+  }, [activeCloudId, media]);
 
   const handleNearTopChange = useCallback((nearTop: boolean) => {
     isNearTopRef.current = nearTop;
@@ -677,11 +608,10 @@ export const MediaLibraryView = () => {
 
   const getItem = useCallback(
     (index: number): MediaFileRecord | undefined => {
-      void pageVersion; // 依赖版本号让虚拟网格在分页落盘时刷新对应槽位
       const pageIdx = Math.floor(index / PAGE_SIZE);
-      return pagesRef.current.get(pageIdx)?.[index % PAGE_SIZE];
+      return pages.get(pageIdx)?.[index % PAGE_SIZE];
     },
-    [pageVersion],
+    [pages],
   );
 
   const handleSelectItem = useCallback((record: MediaFileRecord) => {
@@ -808,10 +738,10 @@ export const MediaLibraryView = () => {
 
     const hasAnyResponderContent = Boolean(
       normalizedResponder.enabled ||
-        normalizedResponder.endpoint ||
-        normalizedResponder.bucket ||
-        normalizedResponder.accessKeyId ||
-        normalizedResponder.accessKeySecret,
+      normalizedResponder.endpoint ||
+      normalizedResponder.bucket ||
+      normalizedResponder.accessKeyId ||
+      normalizedResponder.accessKeySecret,
     );
 
     setCloudStorageSettings(activeCloud.id, {
@@ -875,14 +805,13 @@ export const MediaLibraryView = () => {
 
   const dockNameOf = useCallback((sn: string): string => docksBySn[sn]?.name ?? sn, [docksBySn]);
 
+  const firstPage = pages.get(0);
   const gatewayOptions = useMemo(() => {
-    void pageVersion;
     const sns = new Set<string>();
     for (const sn of Object.keys(docksBySn)) sns.add(sn);
     for (const cfg of storageConfigs) sns.add(cfg.gatewaySn);
-    const page0 = pagesRef.current.get(0);
-    if (page0) {
-      for (const item of page0) sns.add(item.gatewaySn);
+    if (firstPage) {
+      for (const item of firstPage) sns.add(item.gatewaySn);
     }
 
     return [
@@ -892,17 +821,14 @@ export const MediaLibraryView = () => {
         label: docksBySn[sn]?.name ? `${docksBySn[sn].name} (${sn})` : sn,
       })),
     ];
-  }, [docksBySn, pageVersion, storageConfigs]);
+  }, [docksBySn, firstPage, storageConfigs]);
 
   const selectedUrl = useMemo(
     () => (selected ? resolveUrl(selected) : null),
     [resolveUrl, selected],
   );
 
-  const firstSampleRecord = useMemo(() => {
-    void pageVersion;
-    return pagesRef.current.get(0)?.[0] ?? null;
-  }, [pageVersion]);
+  const firstSampleRecord = firstPage?.[0] ?? null;
 
   const handleCopy = async (key: string, text: string) => {
     try {
@@ -939,7 +865,7 @@ export const MediaLibraryView = () => {
     if (res.ok) {
       setSelected(null);
       setNotice({ variant: "success", text: `已移除记录：${record.name}` });
-      reloadFromTop({ silent: true });
+      reloadFromTop();
     } else {
       setNotice({ variant: "error", text: `删除失败：${res.error ?? "未知错误"}` });
     }
@@ -955,7 +881,7 @@ export const MediaLibraryView = () => {
         variant: "success",
         text: "已清空当前云平台的本地媒体记录（不影响 MinIO 原文件）",
       });
-      reloadFromTop({ silent: true, scrollTop: true });
+      reloadFromTop(true);
     } else {
       setNotice({ variant: "error", text: `清空失败：${res.error ?? "未知错误"}` });
     }
@@ -969,7 +895,7 @@ export const MediaLibraryView = () => {
       return `已自动识别 MinIO：${latestStorage.endpoint.replace(/\/+$/, "")}/${latestStorage.bucket}`;
     }
     return "尚未捕获对象存储地址，将在机场首次上传媒体时自动识别，也可手动配置 MinIO 公网地址";
-  }, [activeCloud?.mediaBaseUrl, latestStorage]);
+  }, [activeCloud, latestStorage]);
 
   if (!activeCloud) {
     return (
@@ -1018,7 +944,7 @@ export const MediaLibraryView = () => {
             variant="secondary"
             icon={<Icon icon={RefreshCw} size="xsm" />}
             label="刷新"
-            onClick={() => reloadFromTop({ silent: false, scrollTop: true })}
+            onClick={() => reloadFromTop(true)}
           />
           {total > 0 && (
             <Button
@@ -1032,6 +958,7 @@ export const MediaLibraryView = () => {
         </HStack>
       </HStack>
 
+      {pageError && <Banner status="error" title={`媒体加载失败：${pageError}`} />}
       {notice && (
         <Banner status={notice.variant === "success" ? "success" : "error"} title={notice.text} />
       )}
@@ -1106,7 +1033,7 @@ export const MediaLibraryView = () => {
           resolveUrl={resolveUrl}
           dockNameOf={dockNameOf}
           onSelect={handleSelectItem}
-          onVisibleRangeChange={handleVisibleRangeChange}
+          onVisibleRangeChange={media.showRange}
           onNearTopChange={handleNearTopChange}
           scrollToTopToken={scrollToTopToken}
         />
@@ -1120,7 +1047,7 @@ export const MediaLibraryView = () => {
             variant="primary"
             icon={<Icon icon={ArrowUp} size="xsm" />}
             label={`${pendingNewCount} 个新上传`}
-            onClick={() => reloadFromTop({ silent: true, scrollTop: true })}
+            onClick={() => reloadFromTop(true)}
           />
         </HStack>
       )}

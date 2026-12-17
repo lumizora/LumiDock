@@ -1,10 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 import type { StorageResponderConfig } from "../../shared/dji";
 import {
   maybeRespondStorageConfigRequest,
   requestMinioStsCredentials,
   testStorageResponderConfig,
 } from "./storage-responder";
+
+type Publish = Parameters<typeof maybeRespondStorageConfigRequest>[1]["publish"];
 
 const BASE_CONFIG: StorageResponderConfig = {
   enabled: true,
@@ -22,7 +24,7 @@ const BASE_CONFIG: StorageResponderConfig = {
 
 describe("storage_config_get auto-responder & MinIO STS", () => {
   it("auto-replies to module=0 storage_config_get only in auto-responder mode", async () => {
-    const publish = vi.fn().mockResolvedValue(undefined);
+    const publish = vi.fn<Publish>().mockResolvedValue(undefined);
     const reqEvent = {
       cloudId: "c1",
       topic: "thing/product/8UUXNBS00A0UA0/requests",
@@ -60,7 +62,9 @@ describe("storage_config_get auto-responder & MinIO STS", () => {
     });
     expect(handled).toBe(true);
     expect(publish).toHaveBeenCalledTimes(1);
-    const [replyTopic, replyPayload] = publish.mock.calls[0] as [string, string];
+    const reply = publish.mock.lastCall;
+    assert(reply);
+    const [replyTopic, replyPayload] = reply;
     expect(replyTopic).toBe("thing/product/8UUXNBS00A0UA0/requests_reply");
 
     const parsed = JSON.parse(replyPayload);
@@ -81,7 +85,7 @@ describe("storage_config_get auto-responder & MinIO STS", () => {
   });
 
   it("ignores Dock 4 module=2 flight record requests so sns_to_encrypted is not broken", async () => {
-    const publish = vi.fn().mockResolvedValue(undefined);
+    const publish = vi.fn<Publish>().mockResolvedValue(undefined);
     const handled = await maybeRespondStorageConfigRequest(
       {
         cloudId: "c1",
@@ -111,12 +115,12 @@ describe("storage_config_get auto-responder & MinIO STS", () => {
           </AssumeRoleResult>
         </AssumeRoleResponse>`;
     const mockFetch = vi
-      .fn()
-      .mockImplementation(() => Promise.resolve(new Response(stsXml, { status: 200 })));
+      .fn<typeof fetch>()
+      .mockImplementation(async () => new Response(stsXml, { status: 200 }));
 
     const creds = await requestMinioStsCredentials(
       { ...BASE_CONFIG, useMinioSts: true },
-      mockFetch as unknown as typeof fetch,
+      mockFetch,
     );
     expect(creds).toEqual({
       accessKeyId: "TEMP_AK",
@@ -126,14 +130,13 @@ describe("storage_config_get auto-responder & MinIO STS", () => {
       stsUsed: true,
     });
 
-    const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
-    const authHeader = (init.headers as Record<string, string>).Authorization;
+    const authHeader = new Headers(mockFetch.mock.lastCall?.[1]?.headers).get("authorization");
     expect(authHeader).toContain("AWS4-HMAC-SHA256 Credential=minio-ak/");
     expect(authHeader).toContain("/us-east-1/sts/aws4_request");
 
     const testRes = await testStorageResponderConfig(
       { ...BASE_CONFIG, useMinioSts: true },
-      mockFetch as unknown as typeof fetch,
+      mockFetch,
     );
     expect(testRes.ok).toBe(true);
     expect(testRes.stsUsed).toBe(true);

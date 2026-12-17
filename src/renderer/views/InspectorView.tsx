@@ -76,6 +76,7 @@ export const InspectorView = () => {
 
       {tab === "stream" ? (
         <PacketStreamPanel
+          key={effectiveCloudId}
           cloudId={effectiveCloudId}
           latestId={stats.latestId}
           totalInDb={stats.totalCount}
@@ -84,7 +85,11 @@ export const InspectorView = () => {
           onClear={() => void clearCloud(effectiveCloudId)}
         />
       ) : (
-        <TransactionChainPanel cloudId={effectiveCloudId} rpcCount={stats.rpcCount} />
+        <TransactionChainPanel
+          key={effectiveCloudId}
+          cloudId={effectiveCloudId}
+          rpcCount={stats.rpcCount}
+        />
       )}
     </VStack>
   );

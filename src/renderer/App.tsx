@@ -9,10 +9,9 @@ import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from "r
 import { AddCloudDialog } from "@/components/AddCloudDialog";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { TitleBar } from "@/components/TitleBar";
-import { useCloudStore } from "@/stores/cloudStore";
+import { clearCloudRecords, useCloudStore } from "@/stores/cloudStore";
 import { useDeviceStore } from "@/stores/deviceStore";
 import { initAppStores } from "@/stores/mqttBridge";
-import { usePacketStore } from "@/stores/packetStore";
 import { useUiStore } from "@/stores/uiStore";
 import { lumiTheme } from "@/theme";
 import { AirportGridView } from "@/views/AirportGridView";
@@ -64,7 +63,6 @@ const MonitorShell = () => {
   const setWorkMode = useCloudStore((s) => s.setWorkMode);
 
   const clearDeviceCloud = useDeviceStore((s) => s.clearCloud);
-  const clearPacketCloud = usePacketStore((s) => s.clearCloud);
 
   const colorMode = useUiStore((s) => s.themeMode);
   const toggleColorMode = useUiStore((s) => s.toggleThemeMode);
@@ -72,6 +70,17 @@ const MonitorShell = () => {
   const [cloudDialogOpen, setCloudDialogOpen] = useState(false);
   const [editingCloud, setEditingCloud] = useState<CloudConfig | null>(null);
   const [deletingCloud, setDeletingCloud] = useState<CloudConfig | null>(null);
+  const [cleanupFailure, setCleanupFailure] = useState<Pick<CloudConfig, "id" | "name"> | null>(
+    null,
+  );
+
+  const cleanup = ({ id, name }: Pick<CloudConfig, "id" | "name">) => {
+    setCleanupFailure(null);
+    void clearCloudRecords(id).catch((error: unknown) => {
+      console.error("清理已删除 Cloud 的本地数据失败", error);
+      setCleanupFailure({ id, name });
+    });
+  };
 
   const activeCloud = useMemo(
     () => clouds.find((c) => c.id === activeCloudId) ?? null,
@@ -100,18 +109,18 @@ const MonitorShell = () => {
             status={status}
             workMode={workMode}
             colorMode={colorMode}
-            onNavigate={(path) => navigate(path)}
+            onNavigate={(path) => void navigate(path)}
             onChangeWorkMode={(mode) => {
               void setWorkMode(mode);
             }}
             onToggleColorMode={toggleColorMode}
             onSwitchCloud={(id) => {
               selectCloud(id);
-              navigate("/");
+              void navigate("/");
             }}
             onAddCloud={openAddCloud}
             onReconnect={reconnect}
-            onGoHome={() => navigate("/")}
+            onGoHome={() => void navigate("/")}
           />
         }
         content={
@@ -146,24 +155,26 @@ const MonitorShell = () => {
         }
       />
 
-      <AddCloudDialog
-        isOpen={cloudDialogOpen}
-        editingCloud={editingCloud}
-        onOpenChange={(open) => {
-          setCloudDialogOpen(open);
-          if (!open) setEditingCloud(null);
-        }}
-        onSave={(cloud, editingId) => {
-          if (editingId) {
-            updateCloud(editingId, cloud);
-          } else {
-            addCloud(cloud);
-            navigate("/");
-          }
-          setCloudDialogOpen(false);
-          setEditingCloud(null);
-        }}
-      />
+      {cloudDialogOpen && (
+        <AddCloudDialog
+          isOpen
+          editingCloud={editingCloud}
+          onOpenChange={(open) => {
+            setCloudDialogOpen(open);
+            if (!open) setEditingCloud(null);
+          }}
+          onSave={(cloud, editingId) => {
+            if (editingId) {
+              updateCloud(editingId, cloud);
+            } else {
+              addCloud(cloud);
+              void navigate("/");
+            }
+            setCloudDialogOpen(false);
+            setEditingCloud(null);
+          }}
+        />
+      )}
 
       <AlertDialog
         isOpen={deletingCloud != null}
@@ -180,13 +191,25 @@ const MonitorShell = () => {
             const wasActive = deletingCloud.id === activeCloudId;
             deleteCloud(deletingCloud.id);
             clearDeviceCloud(deletingCloud.id);
-            clearPacketCloud(deletingCloud.id);
-            void window.commands.mediaClear(deletingCloud.id);
-            if (wasActive) navigate("/");
+            cleanup(deletingCloud);
+            if (wasActive) void navigate("/");
           }
           setDeletingCloud(null);
         }}
       />
+      {cleanupFailure && (
+        <AlertDialog
+          isOpen
+          onOpenChange={(open) => {
+            if (!open) setCleanupFailure(null);
+          }}
+          title="本地记录清理失败"
+          description={`已移除「${cleanupFailure.name}」的配置，部分报文或媒体记录可能仍保存在本机。`}
+          actionLabel="重新清理"
+          cancelLabel="关闭"
+          onAction={() => cleanup(cleanupFailure)}
+        />
+      )}
     </Theme>
   );
 };

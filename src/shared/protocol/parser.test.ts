@@ -103,6 +103,21 @@ describe("parseTopoUpdate", () => {
     expect(gw?.generation).toBe("dock3");
     expect(gw?.subDevices["1581F8HGX001"]?.modelKey).toBe("0-100-1");
   });
+
+  it("normalizes numeric domains without deriving model keys from malformed domains", () => {
+    const gw = parseTopoUpdate("O4GW001", {
+      method: "update_topo",
+      data: {
+        domain: 8,
+        type: 135,
+        sub_type: 0,
+        sub_devices: [{ sn: "DOCK4SN", domain: {}, type: 131, sub_type: 0 }],
+      },
+    });
+
+    expect(gw?.modelKey).toBe("8-135-0");
+    expect(gw?.subDevices.DOCK4SN?.modelKey).toBeNull();
+  });
 });
 
 describe("telemetry merging & packet meta", () => {

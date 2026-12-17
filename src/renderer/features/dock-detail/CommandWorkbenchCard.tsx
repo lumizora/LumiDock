@@ -26,7 +26,7 @@ import {
   isAsyncCommand,
 } from "@shared/protocol";
 import { Lock, RefreshCw, Send, ShieldAlert } from "lucide-react";
-import { lazy, memo, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, memo, Suspense, useMemo, useState } from "react";
 
 const JsonCodeEditor = lazy(() => import("@/components/JsonCodeEditor"));
 
@@ -103,9 +103,9 @@ export const CommandWorkbenchCard = memo(
     const [selectedMethod, setSelectedMethod] = useState<string>(
       commands[0]?.method ?? "cover_open",
     );
-    const [fieldValues, setFieldValues] = useState<Record<string, string | number | boolean>>({});
+
     const [customJsonMode, setCustomJsonMode] = useState(false);
-    const [payload, setPayload] = useState<string>("");
+
     const [errorText, setErrorText] = useState<string | null>(null);
     const [dangerDialogOpen, setDangerDialogOpen] = useState(false);
     const [confirmSnInput, setConfirmSnInput] = useState("");
@@ -126,36 +126,39 @@ export const CommandWorkbenchCard = memo(
       [commands, selectedMethod],
     );
 
-    useEffect(() => {
-      if (!activeCommand) {
-        setFieldValues({});
-        setPayload("");
-        return;
-      }
-      const nextVals = initialFieldValues(activeCommand, {
-        dockSn,
-        relaySn,
-      });
-      const nextPayload = buildCommandPayload(activeCommand, nextVals, {
-        dockSn,
-        gatewaySn,
-        relaySn,
-      });
-      setFieldValues(nextVals);
-      setPayload(nextPayload);
-    }, [activeCommand, dockSn, gatewaySn, relaySn]);
+    const draftKey = JSON.stringify([
+      dockGeneration,
+      dockSn,
+      gatewaySn,
+      relaySn,
+      activeCommand?.method,
+    ]);
+    const [draft, setDraft] = useState(() => makeDraft());
+    function makeDraft() {
+      const context = { dockSn, gatewaySn, relaySn };
+      const fields = activeCommand ? initialFieldValues(activeCommand, context) : {};
+      return {
+        key: draftKey,
+        fields,
+        payload: activeCommand ? buildCommandPayload(activeCommand, fields, context) : "",
+      };
+    }
+    if (draft.key !== draftKey) {
+      setDraft(makeDraft());
+      setDangerDialogOpen(false);
+      setConfirmSnInput("");
+    }
+    const { fields: fieldValues, payload } = draft;
+    const setPayload = (value: string) => setDraft((prev) => ({ ...prev, payload: value }));
 
     const updateFieldValue = (key: string, value: string | number | boolean) => {
       if (!activeCommand) return;
       const nextVals = { ...fieldValues, [key]: value };
-      setFieldValues(nextVals);
-      setPayload(
-        buildCommandPayload(activeCommand, nextVals, {
-          dockSn,
-          gatewaySn,
-          relaySn,
-        }),
-      );
+      setDraft({
+        key: draftKey,
+        fields: nextVals,
+        payload: buildCommandPayload(activeCommand, nextVals, { dockSn, gatewaySn, relaySn }),
+      });
     };
 
     const regeneratePayloadTid = () => {

@@ -182,7 +182,7 @@ export const AirportGridView = ({ cloud, onEditCloud, onDeleteCloud }: AirportGr
 
   const handleOpenDock = useCallback(
     (sn: string) => {
-      navigate(`/dock/${encodeURIComponent(sn)}`);
+      void navigate(`/dock/${encodeURIComponent(sn)}`);
     },
     [navigate],
   );

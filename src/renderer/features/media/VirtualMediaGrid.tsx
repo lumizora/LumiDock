@@ -8,7 +8,7 @@ import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import type { MediaFileRecord } from "@shared/protocol";
 import { Clock, FileImage, FileText, Film, Image as ImageIcon } from "lucide-react";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 const MIN_CARD_WIDTH = 256;
 const GRID_GAP = 16;
@@ -319,9 +319,11 @@ export const VirtualMediaGrid = ({
   });
 
   const onVisibleRangeChangeRef = useRef(onVisibleRangeChange);
-  onVisibleRangeChangeRef.current = onVisibleRangeChange;
   const onNearTopChangeRef = useRef(onNearTopChange);
-  onNearTopChangeRef.current = onNearTopChange;
+  useLayoutEffect(() => {
+    onVisibleRangeChangeRef.current = onVisibleRangeChange;
+    onNearTopChangeRef.current = onNearTopChange;
+  });
 
   const recalc = useCallback(() => {
     const gridEl = containerRef.current;

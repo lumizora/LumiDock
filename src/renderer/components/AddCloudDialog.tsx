@@ -7,7 +7,7 @@ import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import type { CloudConfig } from "@shared/dji";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 interface AddCloudDialogProps {
   isOpen: boolean;
@@ -24,32 +24,14 @@ export const AddCloudDialog = ({
   onOpenChange,
   onSave,
 }: AddCloudDialogProps) => {
-  const [name, setName] = useState("");
-  const [brokerUrl, setBrokerUrl] = useState(DEFAULT_BROKER);
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [mediaBaseUrl, setMediaBaseUrl] = useState("");
+  const [name, setName] = useState(editingCloud?.name ?? "");
+  const [brokerUrl, setBrokerUrl] = useState(editingCloud?.brokerUrl ?? DEFAULT_BROKER);
+  const [username, setUsername] = useState(editingCloud?.username ?? "");
+  const [password, setPassword] = useState(editingCloud?.password ?? "");
+  const [mediaBaseUrl, setMediaBaseUrl] = useState(editingCloud?.mediaBaseUrl ?? "");
   const [error, setError] = useState<string | null>(null);
 
   const isEditing = editingCloud != null;
-
-  useEffect(() => {
-    if (!isOpen) return;
-    if (editingCloud) {
-      setName(editingCloud.name);
-      setBrokerUrl(editingCloud.brokerUrl);
-      setUsername(editingCloud.username ?? "");
-      setPassword(editingCloud.password ?? "");
-      setMediaBaseUrl(editingCloud.mediaBaseUrl ?? "");
-    } else {
-      setName("");
-      setBrokerUrl(DEFAULT_BROKER);
-      setUsername("");
-      setPassword("");
-      setMediaBaseUrl("");
-    }
-    setError(null);
-  }, [isOpen, editingCloud]);
 
   const handleOpenChange = (next: boolean) => {
     if (!next) setError(null);

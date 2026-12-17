@@ -1143,7 +1143,10 @@ export function parsePayloadForProfile(
     }
     if (output.progress != null && typeof output.progress === "object") {
       const progress = output.progress as Record<string, unknown>;
-      const percent = progress.percent != null ? `${progress.percent}%` : "--";
+      const percent =
+        typeof progress.percent === "number" || typeof progress.percent === "string"
+          ? `${progress.percent}%`
+          : "--";
       const step = typeof progress.step_key === "string" ? ` · ${progress.step_key}` : "";
       rows.push({ key: "data.output.progress", label: "执行进度", value: `${percent}${step}` });
     }

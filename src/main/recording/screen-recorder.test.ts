@@ -51,6 +51,8 @@ describe("ScreenRecordingManager", () => {
     await mgr.stopAllForOwner(202);
 
     expect(fs.existsSync(filePath)).toBe(true);
-    await expect(mgr.writeChunk(sessionId, new Uint8Array([1]))).rejects.toThrow();
+    await expect(mgr.writeChunk(sessionId, new Uint8Array([1]))).rejects.toThrow(
+      "录屏会话不存在或已结束",
+    );
   });
 });

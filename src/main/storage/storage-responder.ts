@@ -225,9 +225,9 @@ export function isStorageResponderReady(config: StorageResponderConfig | undefin
   if (!config?.enabled) return false;
   return Boolean(
     config.endpoint.trim() &&
-      config.bucket.trim() &&
-      config.accessKeyId.trim() &&
-      config.accessKeySecret,
+    config.bucket.trim() &&
+    config.accessKeyId.trim() &&
+    config.accessKeySecret,
   );
 }
 

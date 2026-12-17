@@ -62,4 +62,4 @@ To remove this block, run `astryx init --remove-agents`, which removes it from t
 
 ### 4. 开发环境与交付门禁
 - 本项目在 Windows PowerShell 5.1 下开发：命令串联使用 `;` 而非 `&&`；安装依赖统一加速：`pnpm add <pkg> --registry=https://registry.npmmirror.com`。
-- 交付前必须通过 `pnpm check`（依次执行 `biome check`、`tsc -b`、`vitest run`、`electron-vite build`、`astryx doctor --built .`）。
+- 交付前必须通过 `pnpm check`（并行执行 `oxfmt --check`、Oxlint 类型感知规则、`tsc -b`、`vitest run`，通过后依次执行 `electron-vite build`、`astryx doctor --built .`）。日常格式化用 `pnpm format`，可自动修复的规则用 `pnpm lint:fix`。

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 const RECORD_AUDIO_STORAGE_KEY = "lumidock.drc.recordAudio";
 const CHUNK_TIMESLICE_MS = 1000;
@@ -99,10 +99,11 @@ export function useCockpitRecorder(options: UseCockpitRecorderOptions = {}) {
   const [savedNotice, setSavedNotice] = useState<SavedRecordingInfo | null>(null);
 
   const onLogRef = useRef(options.onLog);
-  onLogRef.current = options.onLog;
+  useLayoutEffect(() => {
+    onLogRef.current = options.onLog;
+  });
 
   const phaseRef = useRef<CockpitRecorderPhase>("idle");
-  phaseRef.current = phase;
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);

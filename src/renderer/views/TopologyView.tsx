@@ -248,7 +248,9 @@ export const TopologyView = () => {
                           variant="ghost"
                           size="sm"
                           icon={<Icon icon={ArrowRight} size="xsm" />}
-                          onClick={() => navigate(`/dock/${encodeURIComponent(gwDirectDock.sn)}`)}
+                          onClick={() =>
+                            void navigate(`/dock/${encodeURIComponent(gwDirectDock.sn)}`)
+                          }
                         />
                       )}
                       <Text type="supporting" color="secondary" hasTabularNumbers>
@@ -307,7 +309,7 @@ export const TopologyView = () => {
                                     size="sm"
                                     icon={<Icon icon={ArrowRight} size="xsm" />}
                                     onClick={() =>
-                                      navigate(`/dock/${encodeURIComponent(linkedDock.sn)}`)
+                                      void navigate(`/dock/${encodeURIComponent(linkedDock.sn)}`)
                                     }
                                   />
                                 </HStack>

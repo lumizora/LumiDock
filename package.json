@@ -11,14 +11,15 @@
     "package": "electron-vite build && electron-builder --dir",
     "dist": "electron-vite build && electron-builder",
     "typecheck": "tsc -b",
-    "lint": "biome check .",
-    "lint:fix": "biome check --write .",
-    "format": "biome format --write .",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "format": "oxfmt --write",
+    "format:check": "oxfmt --check",
     "theme:build": "astryx theme build src/renderer/theme/lumi-theme.ts",
     "protocol:codegen": "node scripts/codegen-protocol.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm exec astryx doctor --built ."
+    "check": "pnpm run \"/^(format:check|lint|typecheck|test)$/\" && pnpm build && pnpm exec astryx doctor --built ."
   },
   "dependencies": {
     "cesium": "^1.148.1",
@@ -29,7 +30,6 @@
   "devDependencies": {
     "@astryxdesign/cli": "^0.7.22",
     "@astryxdesign/core": "^0.7.22",
-    "@biomejs/biome": "^2.6.10",
     "@codemirror/lang-json": "^6.0.2",
     "@stylexjs/stylex": "^0.19.2",
     "@tailwindcss/vite": "^4.3.1",
@@ -44,6 +44,9 @@
     "electron-vite": "^6.0.0",
     "immer": "^11.2.14",
     "lucide-react": "^1.21.0",
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
+    "oxlint-tsgolint": "7.0.2009",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-router-dom": "^7.18.0",

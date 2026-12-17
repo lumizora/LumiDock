@@ -74,7 +74,16 @@ import {
   Video,
   X,
 } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   DrcEnterDialog,
@@ -106,6 +115,7 @@ import {
   useCockpitRecorder,
 } from "@/features/drc/useCockpitRecorder";
 import { useDrcFlightLoop } from "@/features/drc/useDrcFlightLoop";
+import { useBeforeDeadline } from "@/hooks/useBeforeDeadline";
 
 const DrcCesiumStage = lazy(() =>
   import("@/features/drc/DrcCesiumStage").then((m) => ({ default: m.DrcCesiumStage })),
@@ -204,17 +214,12 @@ export const DrcStationView = () => {
   const isDrcActive = drcSession?.drcMode === "active" || dock?.drc_state === 2;
 
   const payloadOptions = useMemo(() => extractCandidatePayloads(dock, aircraft), [aircraft, dock]);
-  const [selectedPayload, setSelectedPayload] = useState<string>(
+  const [selectedPayload, setSelectedPayload] = useState(
     () => payloadOptions[0]?.value ?? "99-0-0",
   );
-  useEffect(() => {
-    if (
-      payloadOptions.length > 0 &&
-      !payloadOptions.some((item) => item.value === selectedPayload)
-    ) {
-      setSelectedPayload(payloadOptions[0]!.value);
-    }
-  }, [payloadOptions, selectedPayload]);
+  if (payloadOptions[0] && !payloadOptions.some((item) => item.value === selectedPayload)) {
+    setSelectedPayload(payloadOptions[0].value);
+  }
 
   const defaultVideoId = useMemo(
     () => buildSuggestedVideoId(effectiveAircraftSn || dockSn, selectedPayload, "normal-0"),
@@ -241,7 +246,9 @@ export const DrcStationView = () => {
   const lastZoomDispatchAtRef = useRef<number>(0);
   const pendingZoomRef = useRef<{ zoom: number; cameraType: "zoom" | "ir" } | null>(null);
   const zoomFactorRef = useRef<number>(1);
-  zoomFactorRef.current = zoomFactor;
+  useLayoutEffect(() => {
+    zoomFactorRef.current = zoomFactor;
+  });
 
   const [isRecording, setIsRecording] = useState(false);
   const [rthRequested, setRthRequested] = useState(false);
@@ -290,12 +297,13 @@ export const DrcStationView = () => {
     hsi_frequency: 1,
   }));
 
+  const { height: dockHeight, latitude: dockLatitude, longitude: dockLongitude } = dock ?? {};
   const buildDefaultTakeoffParams = useCallback((): DrcTakeoffParams => {
     const baseHeight =
-      typeof dock?.height === "number" && dock.height > 0 ? Math.round(dock.height + 60) : 100;
+      typeof dockHeight === "number" && dockHeight > 0 ? Math.round(dockHeight + 60) : 100;
     return {
-      target_latitude: dock?.latitude ?? 0,
-      target_longitude: dock?.longitude ?? 0,
+      target_latitude: dockLatitude ?? 0,
+      target_longitude: dockLongitude ?? 0,
       target_height: baseHeight,
       security_takeoff_height: 50,
       rth_mode: 1,
@@ -307,7 +315,7 @@ export const DrcStationView = () => {
       max_speed: 10,
       flight_safety_advance_check: true,
     };
-  }, [dock?.height, dock?.latitude, dock?.longitude]);
+  }, [dockHeight, dockLatitude, dockLongitude]);
 
   const [takeoffParams, setTakeoffParams] = useState<DrcTakeoffParams>(() =>
     buildDefaultTakeoffParams(),
@@ -630,11 +638,7 @@ export const DrcStationView = () => {
       ? (AIRCRAFT_MODE_MAP[aircraft.mode_code] ?? null)
       : null;
 
-  useEffect(() => {
-    if (!flightPhase.isAirborne && rthRequested) {
-      setRthRequested(false);
-    }
-  }, [flightPhase.isAirborne, rthRequested]);
+  if (!isAirborne && rthRequested) setRthRequested(false);
 
   // 起飞指令成功（services_reply result=0 / takeoff_to_point_progress）、推流成功或检测到刚起飞离舱时，
   // 若当前画面未在播放且已配置拉流地址，自动开启 90 秒周期重连窗口，待飞机开机推流后立即出画
@@ -658,12 +662,6 @@ export const DrcStationView = () => {
     }
   }, [isAirborne, lastStreamWakeAt, streamConfig.playUrl, streamState]);
 
-  useEffect(() => {
-    if (streamState === "playing" && autoRetryUntil !== null) {
-      setAutoRetryUntil(null);
-    }
-  }, [autoRetryUntil, streamState]);
-
   // 自动匹配当前机场/飞行器光学规格（Dock 2 M3D/M3TD · Dock 3 M4D/M4TD · Dock 4 M5TD）
   const opticalProfile = useMemo(
     () => resolveOpticalProfile(dock, aircraft, selectedPayload),
@@ -671,14 +669,14 @@ export const DrcStationView = () => {
   );
 
   const dockLocation = useMemo(() => {
-    if (typeof dock?.latitude !== "number" || typeof dock?.longitude !== "number") return null;
-    if (Math.abs(dock.latitude) < 0.0001 && Math.abs(dock.longitude) < 0.0001) return null;
+    if (typeof dockLatitude !== "number" || typeof dockLongitude !== "number") return null;
+    if (Math.abs(dockLatitude) < 0.0001 && Math.abs(dockLongitude) < 0.0001) return null;
     return {
-      lat: dock.latitude,
-      lon: dock.longitude,
-      height: typeof dock.height === "number" ? dock.height : 0,
+      lat: dockLatitude,
+      lon: dockLongitude,
+      height: typeof dockHeight === "number" ? dockHeight : 0,
     };
-  }, [dock?.height, dock?.latitude, dock?.longitude]);
+  }, [dockHeight, dockLatitude, dockLongitude]);
 
   const effectiveZoomFactor = aircraft?.zoom_factor ?? zoomFactor;
   const effectiveIrZoomFactor =
@@ -686,12 +684,13 @@ export const DrcStationView = () => {
 
   // 单一遥测源优先：DRC 10Hz osd_info_push 活跃时严格只以其时间戳驱动位姿队列，
   // 防止 2Hz 常规 aircraft/osd 电池等无关字段交替打断导致“台阶式”抖动。
+  const poseIsRecent = useBeforeDeadline(drcOsd ? drcOsd.updatedAt + 2000 : null);
   const hasFreshDrcPose = Boolean(
     drcOsd &&
-      drcOsd.latitude !== null &&
-      drcOsd.longitude !== null &&
-      (Math.abs(drcOsd.latitude) > 0.0001 || Math.abs(drcOsd.longitude) > 0.0001) &&
-      Date.now() - drcOsd.updatedAt < 2000,
+    drcOsd.latitude !== null &&
+    drcOsd.longitude !== null &&
+    (Math.abs(drcOsd.latitude) > 0.0001 || Math.abs(drcOsd.longitude) > 0.0001) &&
+    poseIsRecent,
   );
 
   const livePose: TelemetryPoseSample | null = useMemo(() => {
@@ -715,12 +714,12 @@ export const DrcStationView = () => {
       };
     }
 
-    if (lat === null || lon === null) return null;
+    if (lat === null || lon === null || !aircraft?.lastReport) return null;
     if (Math.abs(lat) < 0.0001 && Math.abs(lon) < 0.0001) return null;
     const height =
       aslHeight ?? (dockLocation ? dockLocation.height + (relHeight ?? 0) : (relHeight ?? 0));
     return {
-      timestamp: aircraft?.lastReport || Date.now(),
+      timestamp: aircraft.lastReport,
       latitude: lat,
       longitude: lon,
       height,
@@ -731,10 +730,7 @@ export const DrcStationView = () => {
       zoomFactor: effectiveZoomFactor,
     };
   }, [
-    aircraft?.gimbal_pitch,
-    aircraft?.gimbal_roll,
-    aircraft?.gimbal_yaw,
-    aircraft?.lastReport,
+    aircraft,
     aslHeight,
     dockLocation,
     drcOsd,
@@ -762,13 +758,7 @@ export const DrcStationView = () => {
       alt: aircraft.measure_target_altitude ?? null,
       distance: aircraft.measure_target_distance,
     };
-  }, [
-    aircraft?.measure_target_altitude,
-    aircraft?.measure_target_distance,
-    aircraft?.measure_target_error_state,
-    aircraft?.measure_target_latitude,
-    aircraft?.measure_target_longitude,
-  ]);
+  }, [aircraft]);
 
   const handleVideoDimensions = useCallback(
     (w: number, h: number) => {
@@ -786,6 +776,7 @@ export const DrcStationView = () => {
 
   const handleStreamStateChange = useCallback((nextState: StreamConnectionState) => {
     setStreamState(nextState);
+    if (nextState === "playing") setAutoRetryUntil(null);
   }, []);
 
   const handleClearTrail = useCallback(() => {

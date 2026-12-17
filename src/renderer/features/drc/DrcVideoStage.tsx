@@ -4,7 +4,8 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { RefreshCw, Settings2, VideoOff } from "lucide-react";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useBeforeDeadline } from "@/hooks/useBeforeDeadline";
 
 export type StreamProtocolMode = "zlm-webrtc" | "whep" | "direct";
 
@@ -95,15 +96,10 @@ export const DrcVideoStage = memo(function DrcVideoStage({
 }: DrcVideoStageProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const onStateChangeRef = useRef(onStateChange);
-  onStateChangeRef.current = onStateChange;
   const onScreenDragRef = useRef(onScreenDrag);
-  onScreenDragRef.current = onScreenDrag;
   const onWheelZoomRef = useRef(onWheelZoom);
-  onWheelZoomRef.current = onWheelZoom;
   const onVideoDimensionsRef = useRef(onVideoDimensions);
-  onVideoDimensionsRef.current = onVideoDimensions;
   const onVideoElementChangeRef = useRef(onVideoElementChange);
-  onVideoElementChangeRef.current = onVideoElementChange;
   const lastDimsKeyRef = useRef("");
 
   useEffect(() => {
@@ -113,9 +109,16 @@ export const DrcVideoStage = memo(function DrcVideoStage({
     };
   }, []);
   const aimEnabledRef = useRef(aimEnabled);
-  aimEnabledRef.current = aimEnabled;
   const zoomFactorRef = useRef(zoomFactor ?? 1);
-  zoomFactorRef.current = zoomFactor ?? 1;
+  useLayoutEffect(() => {
+    onStateChangeRef.current = onStateChange;
+    onScreenDragRef.current = onScreenDrag;
+    onWheelZoomRef.current = onWheelZoom;
+    onVideoDimensionsRef.current = onVideoDimensions;
+    onVideoElementChangeRef.current = onVideoElementChange;
+    aimEnabledRef.current = aimEnabled;
+    zoomFactorRef.current = zoomFactor ?? 1;
+  });
 
   const [state, setState] = useState<StreamConnectionState>("idle");
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -152,26 +155,16 @@ export const DrcVideoStage = memo(function DrcVideoStage({
   const [retryCount, setRetryCount] = useState(0);
 
   const isAutoRetrying =
-    state === "error" &&
-    Boolean(playUrl.trim()) &&
-    typeof autoRetryUntil === "number" &&
-    Date.now() < autoRetryUntil;
+    useBeforeDeadline(autoRetryUntil) && state === "error" && Boolean(playUrl.trim());
 
   // 起飞指令成功或推流唤醒后，若流尚未就绪（如 stream not found），每 3 秒自动重连直到画面就绪或超期
   useEffect(() => {
-    if (
-      state !== "error" ||
-      !playUrl.trim() ||
-      typeof autoRetryUntil !== "number" ||
-      Date.now() >= autoRetryUntil
-    ) {
-      return;
-    }
+    if (!isAutoRetrying) return;
     const timer = window.setTimeout(() => {
       setRetryCount((c) => c + 1);
     }, 3000);
     return () => window.clearTimeout(timer);
-  }, [autoRetryUntil, playUrl, retryCount, state]);
+  }, [isAutoRetrying, retryCount, autoRetryUntil, playUrl]);
 
   const stopScreenDrag = useCallback(() => {
     if (dragTimerRef.current) {
@@ -252,8 +245,6 @@ export const DrcVideoStage = memo(function DrcVideoStage({
   );
 
   useEffect(() => {
-    void reconnectToken;
-    void retryCount;
     const video = videoRef.current;
     const trimmed = playUrl.trim();
     if (!video || !trimmed) {
@@ -267,6 +258,7 @@ export const DrcVideoStage = memo(function DrcVideoStage({
 
     const normalizedUrl = normalizeSignalingUrl(trimmed);
     if (!normalizedUrl) {
+      // oxlint-disable-next-line react/set-state-in-effect -- 地址校验失败时同步通知播放器和驾驶舱
       reportState(
         "error",
         null,

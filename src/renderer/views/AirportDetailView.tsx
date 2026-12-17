@@ -19,7 +19,7 @@ import {
   modeBadge,
 } from "@shared/protocol";
 import { ArrowLeft, ClipboardCheck, RadioTower, ShieldAlert, Warehouse } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { CommandResponseCard } from "@/features/dock-detail/CommandResponseCard";
 import {
@@ -44,10 +44,12 @@ function formatTime(ts: number): string {
 
 export const AirportDetailView = () => {
   const { sn = "" } = useParams<{ sn: string }>();
-  const navigate = useNavigate();
+  const cloudId = useCloudStore((s) => s.activeCloudId) ?? OFFLINE_REPLAY_CLOUD_ID;
+  return <AirportDetail key={JSON.stringify([cloudId, sn])} sn={sn} effectiveCloudId={cloudId} />;
+};
 
-  const activeCloudId = useCloudStore((s) => s.activeCloudId);
-  const effectiveCloudId = activeCloudId ?? OFFLINE_REPLAY_CLOUD_ID;
+function AirportDetail({ sn, effectiveCloudId }: { sn: string; effectiveCloudId: string }) {
+  const navigate = useNavigate();
   const status = useCloudStore((s) => s.mqttStatus);
   const workMode = useCloudStore((s) => s.workMode);
   const setWorkMode = useCloudStore((s) => s.setWorkMode);
@@ -86,21 +88,6 @@ export const AirportDetailView = () => {
     [activeDockHms, dock],
   );
 
-  useEffect(() => {
-    void sn;
-    setEditingName(false);
-    setSentHistory([]);
-    setActiveSentTid(null);
-  }, [sn]);
-
-  const dockName = dock?.name;
-  useEffect(() => {
-    // 仅在非编辑态同步最新名称，避免每秒 OSD 刷新打断正在输入的名称
-    if (!editingName && dockName) {
-      setNameInput(dockName);
-    }
-  }, [dockName, editingName]);
-
   const handleCommandSent = useCallback((record: SentCommandRecord) => {
     setSentHistory((prev) => [record, ...prev].slice(0, 20));
     setActiveSentTid(record.tid);
@@ -124,7 +111,7 @@ export const AirportDetailView = () => {
               variant="primary"
               size="sm"
               icon={<Icon icon={ArrowLeft} size="xsm" />}
-              onClick={() => navigate("/")}
+              onClick={() => void navigate("/")}
             />
           }
         />
@@ -173,7 +160,7 @@ export const AirportDetailView = () => {
               variant="ghost"
               size="sm"
               icon={<Icon icon={ArrowLeft} size="xsm" />}
-              onClick={() => navigate("/")}
+              onClick={() => void navigate("/")}
             />
             <Icon icon={Warehouse} size="sm" color="accent" />
             {editingName ? (
@@ -250,7 +237,7 @@ export const AirportDetailView = () => {
                     color={activeDockHms.some((a) => a.level === 2) ? "error" : "warning"}
                   />
                 }
-                onClick={() => navigate(`/hms?sn=${encodeURIComponent(dock.sn)}`)}
+                onClick={() => void navigate(`/hms?sn=${encodeURIComponent(dock.sn)}`)}
               />
             )}
             {preFlightReport && (
@@ -311,13 +298,14 @@ export const AirportDetailView = () => {
           onUnlockActiveMode={handleUnlockActiveMode}
         />
         <CommandResponseCard
+          key={activeSentTid}
           cloudId={effectiveCloudId}
           dockSn={dock.sn}
           latestId={stats.latestId}
           sentHistory={sentHistory}
           activeSentTid={activeSentTid}
           onSelectSentTid={setActiveSentTid}
-          onOpenInInspector={() => navigate(`/inspector?sn=${encodeURIComponent(dock.sn)}`)}
+          onOpenInInspector={() => void navigate(`/inspector?sn=${encodeURIComponent(dock.sn)}`)}
         />
       </Grid>
 
@@ -329,9 +317,9 @@ export const AirportDetailView = () => {
           dockSn={dock.sn}
           generationLabel={profile ? `${profile.name} (${profile.modelKey})` : "未识别机型"}
           report={preFlightReport}
-          onOpenHmsCenter={() => navigate(`/hms?sn=${encodeURIComponent(dock.sn)}`)}
+          onOpenHmsCenter={() => void navigate(`/hms?sn=${encodeURIComponent(dock.sn)}`)}
         />
       )}
     </VStack>
   );
-};
+}

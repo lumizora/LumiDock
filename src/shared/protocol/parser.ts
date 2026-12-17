@@ -217,7 +217,7 @@ export function parseTopoUpdate(
   const data = record(json.data);
   if (!data) return null;
 
-  const domain = String(data.domain ?? "");
+  const domain = text(data.domain) ?? num(data.domain)?.toString() ?? "";
   const type = num(data.type) ?? null;
   const subType = num(data.sub_type) ?? null;
   const modelKey =
@@ -230,7 +230,7 @@ export function parseTopoUpdate(
     if (!sub) continue;
     const subSn = text(sub.sn);
     if (!subSn) continue;
-    const sDomain = String(sub.domain ?? "");
+    const sDomain = text(sub.domain) ?? num(sub.domain)?.toString() ?? "";
     const sType = num(sub.type) ?? null;
     const sSubType = num(sub.sub_type) ?? null;
     const sModelKey =

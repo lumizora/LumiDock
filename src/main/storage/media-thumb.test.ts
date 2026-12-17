@@ -2,7 +2,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { extractEmbeddedExifThumbnail, MediaThumbnailService } from "./media-thumb";
+import {
+  extractEmbeddedExifThumbnail,
+  MediaThumbnailService,
+  type ResizeToJpegFn,
+} from "./media-thumb";
 
 function buildMockDjiJpegWithExifThumb(thumbPayloadBytes: number): Buffer {
   const innerThumb = Buffer.alloc(thumbPayloadBytes + 6, 0x42);
@@ -55,16 +59,15 @@ describe("MediaThumbnailService & EXIF thumbnail extraction", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lumidock-thumb-"));
     tempDirs.push(dir);
     const jpeg = buildMockDjiJpegWithExifThumb(1500);
-    const resizeFn = vi.fn(() => null);
-    const mockFetch = vi.fn().mockImplementation(() =>
-      Promise.resolve(
+    const resizeFn = vi.fn<ResizeToJpegFn>(() => null);
+    const mockFetch = vi.fn<typeof fetch>().mockImplementation(
+      async () =>
         new Response(new Uint8Array(jpeg), {
           status: 206,
         }),
-      ),
     );
 
-    const svc = new MediaThumbnailService(dir, resizeFn, mockFetch as unknown as typeof fetch);
+    const svc = new MediaThumbnailService(dir, resizeFn, mockFetch);
     const url = "http://192.168.111.230:9002/cloud-bucket/DJI_0001_V.jpeg";
 
     const first = await svc.getThumbnailBuffer(url);

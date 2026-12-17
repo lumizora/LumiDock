@@ -1,6 +1,17 @@
 import type { CloudConfig, StorageResponderConfig } from "@shared/dji";
 import type { MqttStatusEvent, OperationResult, WorkMode } from "@shared/ipc";
 import { create } from "zustand";
+import { usePacketStore } from "./packetStore";
+
+export async function clearCloudRecords(cloudId: string) {
+  const [packets, media] = await Promise.allSettled([
+    usePacketStore.getState().clearCloud(cloudId),
+    window.commands.mediaClear(cloudId),
+  ]);
+  if (packets.status === "rejected") throw packets.reason;
+  if (media.status === "rejected") throw media.reason;
+  if (!media.value.ok) throw new Error(media.value.error ?? "媒体记录清理失败");
+}
 
 interface CloudState {
   clouds: CloudConfig[];

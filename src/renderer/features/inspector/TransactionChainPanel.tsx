@@ -82,16 +82,6 @@ export const TransactionChainPanel = ({ cloudId, rpcCount }: TransactionChainPan
   );
 
   useEffect(() => {
-    void cloudId;
-    setSelectedTx(null);
-    setSteps([]);
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = 0;
-    }
-  }, [cloudId]);
-
-  useEffect(() => {
-    void rpcCount;
     const seq = ++reqSeqRef.current;
     void window.commands
       .packetsQueryTransactions({
@@ -184,7 +174,7 @@ export const TransactionChainPanel = ({ cloudId, rpcCount }: TransactionChainPan
                         : undefined;
                     return (
                       <TransactionRowSlot
-                        // biome-ignore lint/suspicious/noArrayIndexKey: 虚拟滚动固定槽位复用，零 DOM 挂载/卸载
+                        // oxlint-disable-next-line react/no-array-index-key -- 虚拟滚动复用固定 DOM 槽位
                         key={slotIdx}
                         rowIndex={rowIndex}
                         tx={tx}

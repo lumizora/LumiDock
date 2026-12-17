@@ -31,7 +31,7 @@ import {
   Navigation,
   Video,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   createAircraftMarkerCanvas,
   createDockHomeCanvas,
@@ -129,21 +129,23 @@ export function DrcCesiumStage({
   const followRangeRef = useRef<number | null>(null);
 
   const videoElementRef = useRef<HTMLVideoElement | null>(videoElement);
-  videoElementRef.current = videoElement;
   const configRef = useRef(config);
-  configRef.current = config;
   const profileRef = useRef(opticalProfile);
-  profileRef.current = opticalProfile;
   const activeLensRef = useRef(activeLens);
-  activeLensRef.current = activeLens;
   const irZoomRef = useRef(irZoomFactor);
-  irZoomRef.current = irZoomFactor;
   const dockLocRef = useRef(dockLocation);
-  dockLocRef.current = dockLocation;
   const onWheelZoomRef = useRef(onWheelZoom);
-  onWheelZoomRef.current = onWheelZoom;
   const propellerStateRef = useRef<"stopped" | "idle" | "flight">(propellerState);
-  propellerStateRef.current = propellerState;
+  useLayoutEffect(() => {
+    videoElementRef.current = videoElement;
+    configRef.current = config;
+    profileRef.current = opticalProfile;
+    activeLensRef.current = activeLens;
+    irZoomRef.current = irZoomFactor;
+    dockLocRef.current = dockLocation;
+    onWheelZoomRef.current = onWheelZoom;
+    propellerStateRef.current = propellerState;
+  });
 
   const [tokenDraft, setTokenDraft] = useState(config.ionToken);
   const [viewerError, setViewerError] = useState<string | null>(null);
@@ -168,9 +170,11 @@ export function DrcCesiumStage({
     rollDeg: null,
   });
 
-  useEffect(() => {
+  const [previousToken, setPreviousToken] = useState(config.ionToken);
+  if (previousToken !== config.ionToken) {
+    setPreviousToken(config.ionToken);
     setTokenDraft(config.ionToken);
-  }, [config.ionToken]);
+  }
 
   // 维护最近 4 秒的遥测位姿环形队列（用于时延补偿插值）以及 3D 航迹点集
   useEffect(() => {
@@ -326,6 +330,7 @@ export function DrcCesiumStage({
         msaaSamples: 1,
       });
     } catch (err) {
+      // oxlint-disable-next-line react/set-state-in-effect -- Viewer 同步初始化失败，需要展示引擎错误
       setViewerError(err instanceof Error ? err.message : "Cesium 三维引擎初始化失败");
       return;
     }

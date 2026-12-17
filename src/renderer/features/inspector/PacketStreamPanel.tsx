@@ -338,17 +338,6 @@ export const PacketStreamPanel = ({
     scrollRef,
   });
 
-  // 切换数据源（在线 Cloud ↔ 离线回放）时重置选中项与滚动位置
-  useEffect(() => {
-    void cloudId;
-    setSelectedId(null);
-    setDetail({ packet: null, prevComparable: null });
-    lastTailIdRef.current = 0;
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = 0;
-    }
-  }, [cloudId]);
-
   // 非 autoTail 模式下按滚动位置计算分页起点（order: "asc" 尾部追加，刷新时不改 scrollTop，阅读旧帧绝不跳动）；
   // autoTail 模式下由 SQLite 用 tail:true 一步定位末尾，并随新帧自动滚动到底部。
   const pagedOffset = autoTail
@@ -356,8 +345,6 @@ export const PacketStreamPanel = ({
     : Math.max(0, Math.floor(firstVisibleIdx / 20) * 20 - WINDOW_OVERSCAN);
 
   useEffect(() => {
-    void latestId;
-    void totalInDb;
     const seq = ++reqSeqRef.current;
     let cancelled = false;
 
@@ -549,7 +536,7 @@ export const PacketStreamPanel = ({
 
                     return (
                       <PacketRowSlot
-                        // biome-ignore lint/suspicious/noArrayIndexKey: 虚拟滚动固定槽位复用，零 DOM 挂载/卸载
+                        // oxlint-disable-next-line react/no-array-index-key -- 虚拟滚动复用固定 DOM 槽位
                         key={slotIdx}
                         rowIndex={rowIndex}
                         packet={pkt}
