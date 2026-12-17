@@ -155,6 +155,7 @@ const RENDERER_EVENT_METHODS = [
   '"fly_to_point_progress"',
   '"obstacle_avoidance_notify"',
   '"camera_photo_take_progress"',
+  '"file_upload_callback"',
 ];
 
 function extractFastMethodName(payload: string): string {

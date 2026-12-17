@@ -6,6 +6,7 @@
  */
 import type { CloudConfig } from "./dji";
 import type { DockGeneration, ThemeMode, WorkMode } from "./ipc-schemas";
+import type { MediaListQuery, MediaListResult } from "./protocol/media";
 import type {
   PacketCloudStats,
   PacketDetailResult,
@@ -137,6 +138,13 @@ export interface IpcApi {
   }>;
   recordingReveal(filePath: string): Promise<OperationResult>;
 
+  /** 航拍媒体库查询、删除、清空、浏览器打开与本地另存。 */
+  mediaList(query: MediaListQuery): Promise<MediaListResult>;
+  mediaDelete(id: number): Promise<OperationResult>;
+  mediaClear(cloudId: string): Promise<OperationResult>;
+  mediaOpenUrl(url: string): Promise<OperationResult>;
+  mediaDownload(url: string, fileName: string): Promise<CaptureFileResult>;
+
   /** 窗口控制（无边框窗口的自定义标题栏用）。 */
   windowMinimize(): Promise<void>;
   windowMaximize(): Promise<void>;
@@ -152,6 +160,7 @@ export interface RendererEvents {
   onMqttMessagesBatch(callback: (events: MqttMessageEvent[]) => void): () => void;
   /** 主进程 SQLite 抓包引擎轻量统计通知（~60 字节，不含任何 payload 正文）。 */
   onPacketStats(callback: (stats: PacketCloudStats) => void): () => void;
+  onMediaUpdated(callback: (event: { cloudId: string; total: number }) => void): () => void;
   onMaximizeChange(callback: (maximized: boolean) => void): () => void;
 }
 
@@ -163,5 +172,6 @@ export const IPC_EVENTS = {
   mqttStatus: "mqtt:status",
   mqttMessagesBatch: "mqtt:messagesBatch",
   packetStats: "packets:stats",
+  mediaUpdated: "media:updated",
   maximizeChange: "window:maximizeChange",
 } as const;

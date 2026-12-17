@@ -8,6 +8,8 @@ export interface CloudConfig {
   brokerUrl: string;
   username?: string;
   password?: string;
+  /** 可选：MinIO/对象存储公网访问前缀（如 https://minio.example.com:9000/bucket），留空时自动从机场上传回执识别 */
+  mediaBaseUrl?: string;
 }
 
 type Nullable<T> = T | null;

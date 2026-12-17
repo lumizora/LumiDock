@@ -9,6 +9,7 @@ import {
   type ThemeMode,
   type WorkMode,
 } from "../shared/ipc";
+import type { MediaListQuery } from "../shared/protocol/media";
 import type {
   PacketCloudStats,
   PacketWindowQuery,
@@ -77,6 +78,13 @@ export const commands: RendererCommands = {
   recordingStop: (sessionId: string) => ipcRenderer.invoke("recording:stop", sessionId),
   recordingReveal: (filePath: string) => ipcRenderer.invoke("recording:reveal", filePath),
 
+  mediaList: (query: MediaListQuery) => ipcRenderer.invoke("media:list", query),
+  mediaDelete: (id: number) => ipcRenderer.invoke("media:delete", id),
+  mediaClear: (cloudId: string) => ipcRenderer.invoke("media:clear", cloudId),
+  mediaOpenUrl: (url: string) => ipcRenderer.invoke("media:openUrl", url),
+  mediaDownload: (url: string, fileName: string) =>
+    ipcRenderer.invoke("media:download", url, fileName),
+
   windowMinimize: () => ipcRenderer.invoke("window:minimize"),
   windowMaximize: () => ipcRenderer.invoke("window:maximize"),
   windowClose: () => ipcRenderer.invoke("window:close"),
@@ -89,6 +97,8 @@ export const commands: RendererCommands = {
     subscribe(IPC_EVENTS.mqttMessagesBatch, callback),
   onPacketStats: (callback: (stats: PacketCloudStats) => void) =>
     subscribe(IPC_EVENTS.packetStats, callback),
+  onMediaUpdated: (callback: (event: { cloudId: string; total: number }) => void) =>
+    subscribe(IPC_EVENTS.mediaUpdated, callback),
   onMaximizeChange: (callback: (maximized: boolean) => void) =>
     subscribe(IPC_EVENTS.maximizeChange, callback),
 };

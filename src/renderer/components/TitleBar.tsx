@@ -148,15 +148,18 @@ export const TitleBar = ({
                 ? "/topology"
                 : currentPath.startsWith("/hms")
                   ? "/hms"
-                  : currentPath.startsWith("/inspector")
-                    ? "/inspector"
-                    : "/"
+                  : currentPath.startsWith("/media")
+                    ? "/media"
+                    : currentPath.startsWith("/inspector")
+                      ? "/inspector"
+                      : "/"
             }
             onChange={onNavigate}
           >
             <SegmentedControlItem value="/" label="舰队" />
             <SegmentedControlItem value="/topology" label="拓扑树" />
             <SegmentedControlItem value="/hms" label="HMS 告警" />
+            <SegmentedControlItem value="/media" label="媒体库" />
             <SegmentedControlItem value="/inspector" label="协议实验室" />
           </SegmentedControl>
         </HStack>

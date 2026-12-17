@@ -30,6 +30,10 @@ const HmsCenterView = lazy(async () => ({
   default: (await import("@/views/HmsCenterView")).HmsCenterView,
 }));
 
+const MediaLibraryView = lazy(async () => ({
+  default: (await import("@/views/MediaLibraryView")).MediaLibraryView,
+}));
+
 const InspectorView = lazy(async () => ({
   default: (await import("@/views/InspectorView")).InspectorView,
 }));
@@ -131,6 +135,7 @@ const MonitorShell = () => {
                   />
                   <Route path="/topology" element={<TopologyView />} />
                   <Route path="/hms" element={<HmsCenterView />} />
+                  <Route path="/media" element={<MediaLibraryView />} />
                   <Route path="/inspector" element={<InspectorView />} />
                   <Route path="/dock/:sn" element={<AirportDetailView />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
@@ -176,6 +181,7 @@ const MonitorShell = () => {
             deleteCloud(deletingCloud.id);
             clearDeviceCloud(deletingCloud.id);
             clearPacketCloud(deletingCloud.id);
+            void window.commands.mediaClear(deletingCloud.id);
             if (wasActive) navigate("/");
           }
           setDeletingCloud(null);

@@ -86,6 +86,7 @@ export function saveCloudsState(clouds: CloudConfig[], activeCloudId: string | n
     brokerUrl: cloud.brokerUrl,
     username: cloud.username,
     password: encryptSecret(cloud.password),
+    mediaBaseUrl: cloud.mediaBaseUrl,
   }));
   store.set("clouds", encrypted);
   store.set("activeCloudId", activeCloudId);

@@ -4,6 +4,7 @@ export * from "./generated-error-codes";
 export * from "./generated-hms";
 export * from "./hms";
 export * from "./inspector";
+export * from "./media";
 export * from "./optics";
 export * from "./parser";
 export * from "./preflight";

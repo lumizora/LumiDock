@@ -1,5 +1,8 @@
+import { createWriteStream } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { app, BrowserWindow, dialog, ipcMain, Menu, screen, session, shell } from "electron";
 import {
   type CaptureFileResult,
@@ -10,6 +13,11 @@ import {
 } from "../shared/ipc";
 import {
   cloudConfigSchema,
+  mediaClearArgsSchema,
+  mediaDeleteArgsSchema,
+  mediaDownloadArgsSchema,
+  mediaListQuerySchema,
+  mediaOpenUrlArgsSchema,
   mqttPublishArgsSchema,
   openDrcStationArgsSchema,
   recordingRevealPathSchema,
@@ -30,6 +38,7 @@ import * as captureRecorder from "./mqtt/capture-recorder";
 import * as mqttManager from "./mqtt/mqtt-manager";
 import { ScreenRecordingManager } from "./recording/screen-recorder";
 import * as appStore from "./storage/app-store";
+import { MediaDatabase } from "./storage/media-db";
 import { PacketDatabase } from "./storage/packet-db";
 
 const RENDERER_URL = process.env.ELECTRON_RENDERER_URL;
@@ -38,6 +47,7 @@ const isDev = !app.isPackaged && Boolean(RENDERER_URL);
 let mainWindow: BrowserWindow | null = null;
 const drcWindows = new Set<BrowserWindow>();
 let packetDb: PacketDatabase | null = null;
+let mediaDb: MediaDatabase | null = null;
 let screenRecorder: ScreenRecordingManager | null = null;
 let pendingMainStats: PacketCloudStats | null = null;
 let lastMainStatsSent: PacketCloudStats | null = null;
@@ -614,6 +624,65 @@ const registerIpc = () => {
       shell.showItemInFolder(filePath);
     }),
   );
+
+  // --- 航拍媒体库（MinIO / 对象存储自动记录、预览与下载） ---
+  ipcMain.handle("media:list", (_event, rawQuery: unknown) => {
+    const query = mediaListQuerySchema.parse(rawQuery);
+    return mediaDb?.list(query) ?? { items: [], total: 0, storageConfigs: [] };
+  });
+  ipcMain.handle("media:delete", (_event, rawId: unknown) =>
+    toResult(() => {
+      const { id } = mediaDeleteArgsSchema.parse({ id: rawId });
+      mediaDb?.deleteById(id);
+    }),
+  );
+  ipcMain.handle("media:clear", (_event, rawCloudId: unknown) =>
+    toResult(() => {
+      const { cloudId } = mediaClearArgsSchema.parse({ cloudId: rawCloudId });
+      mediaDb?.clearCloud(cloudId);
+    }),
+  );
+  ipcMain.handle("media:openUrl", (_event, rawUrl: unknown) =>
+    toResult(async () => {
+      const { url } = mediaOpenUrlArgsSchema.parse({ url: rawUrl });
+      await shell.openExternal(url);
+    }),
+  );
+  ipcMain.handle(
+    "media:download",
+    async (event, rawUrl: unknown, rawFileName: unknown): Promise<CaptureFileResult> => {
+      try {
+        const { url, fileName } = mediaDownloadArgsSchema.parse({
+          url: rawUrl,
+          fileName: rawFileName,
+        });
+        const safeName = fileName.replace(/[<>:"/\\|?*]/g, "_").trim() || "media-file";
+        const parentWin = windowOf(event) ?? mainWindow;
+        const saveOptions = {
+          title: "保存航拍媒体文件",
+          defaultPath: path.join(app.getPath("downloads"), safeName),
+        };
+        const chosen = parentWin
+          ? await dialog.showSaveDialog(parentWin, saveOptions)
+          : await dialog.showSaveDialog(saveOptions);
+        if (chosen.canceled || !chosen.filePath) {
+          return { ok: false, error: "已取消保存" };
+        }
+
+        const resp = await fetch(url);
+        if (!resp.ok || !resp.body) {
+          throw new Error(`HTTP ${resp.status} ${resp.statusText}`);
+        }
+        const nodeStream = Readable.fromWeb(
+          resp.body as unknown as import("node:stream/web").ReadableStream,
+        );
+        await pipeline(nodeStream, createWriteStream(chosen.filePath));
+        return { ok: true, filePath: chosen.filePath };
+      } catch (error) {
+        return { ok: false, error: error instanceof Error ? error.message : String(error) };
+      }
+    },
+  );
 };
 
 /**
@@ -642,9 +711,17 @@ const installDisplayMediaHandler = () => {
 if (gotLock) {
   void app.whenReady().then(async () => {
     const dbPath = path.join(app.getPath("userData"), "lumidock-packets.db");
+    const mediaDbPath = path.join(app.getPath("userData"), "lumidock-media.db");
     packetDb = new PacketDatabase(dbPath, broadcastPacketStats);
+    mediaDb = new MediaDatabase(mediaDbPath);
     screenRecorder = new ScreenRecordingManager(path.join(app.getPath("videos"), "LumiDock"));
-    mqttManager.setPacketSink((msg) => packetDb?.enqueue(msg));
+    mqttManager.setPacketSink((msg) => {
+      packetDb?.enqueue(msg);
+      const mediaChange = mediaDb?.ingestMqttEvent(msg);
+      if (mediaChange && mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send(IPC_EVENTS.mediaUpdated, mediaChange);
+      }
+    });
     mqttManager.setWorkMode(appStore.getWorkMode());
     installContentSecurityPolicy();
     installDisplayMediaHandler();
@@ -662,6 +739,8 @@ if (gotLock) {
     mqttManager.setPacketSink(null);
     packetDb?.close();
     packetDb = null;
+    mediaDb?.close();
+    mediaDb = null;
     void screenRecorder?.stopAll();
     void captureRecorder.stopCapture();
     void mqttManager.disconnect();

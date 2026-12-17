@@ -28,6 +28,7 @@ export const AddCloudDialog = ({
   const [brokerUrl, setBrokerUrl] = useState(DEFAULT_BROKER);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [mediaBaseUrl, setMediaBaseUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const isEditing = editingCloud != null;
@@ -39,11 +40,13 @@ export const AddCloudDialog = ({
       setBrokerUrl(editingCloud.brokerUrl);
       setUsername(editingCloud.username ?? "");
       setPassword(editingCloud.password ?? "");
+      setMediaBaseUrl(editingCloud.mediaBaseUrl ?? "");
     } else {
       setName("");
       setBrokerUrl(DEFAULT_BROKER);
       setUsername("");
       setPassword("");
+      setMediaBaseUrl("");
     }
     setError(null);
   }, [isOpen, editingCloud]);
@@ -64,12 +67,18 @@ export const AddCloudDialog = ({
       setError("Broker 地址需以 mqtt:// mqtts:// ws:// 或 wss:// 开头");
       return;
     }
+    const trimmedMediaBase = mediaBaseUrl.trim();
+    if (trimmedMediaBase && !/^https?:\/\//i.test(trimmedMediaBase)) {
+      setError("MinIO 公网访问地址需以 http:// 或 https:// 开头");
+      return;
+    }
     onSave(
       {
         name: trimmedName,
         brokerUrl: trimmedBroker,
         username: username.trim() || undefined,
         password: password.trim() || undefined,
+        mediaBaseUrl: trimmedMediaBase || undefined,
       },
       editingCloud?.id,
     );
@@ -136,6 +145,19 @@ export const AddCloudDialog = ({
                   width="100%"
                 />
               </Grid>
+
+              <TextInput
+                label="MinIO 媒体公网地址"
+                description="留空时自动从机场上传回执识别；若上传走内网而查看需走公网域名，可在此填写覆盖前缀（如 https://minio.example.com/bucket）"
+                value={mediaBaseUrl}
+                onChange={(val) => {
+                  setMediaBaseUrl(val);
+                  setError(null);
+                }}
+                placeholder="可选，例如: https://minio.example.com:9000/dji-media"
+                isOptional
+                width="100%"
+              />
 
               {error && <Banner status="error" title={error} />}
 

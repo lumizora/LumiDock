@@ -17,6 +17,7 @@ interface CloudState {
   setMqttStatus: (status: MqttStatusEvent) => void;
   addCloud: (input: Omit<CloudConfig, "id">) => CloudConfig;
   updateCloud: (id: string, input: Omit<CloudConfig, "id">) => void;
+  setCloudMediaBaseUrl: (id: string, mediaBaseUrl: string | undefined) => void;
   deleteCloud: (id: string) => void;
   selectCloud: (id: string) => void;
   reconnect: () => void;
@@ -54,6 +55,7 @@ export const useCloudStore = create<CloudState>((set, get) => ({
       brokerUrl: input.brokerUrl.trim(),
       username: input.username?.trim() || undefined,
       password: input.password || undefined,
+      mediaBaseUrl: input.mediaBaseUrl?.trim() || undefined,
     };
     const nextClouds = [...get().clouds, created];
     set({ clouds: nextClouds, activeCloudId: created.id });
@@ -63,20 +65,37 @@ export const useCloudStore = create<CloudState>((set, get) => ({
   },
 
   updateCloud: (id, input) => {
+    const prev = get().clouds.find((c) => c.id === id);
     const updated: CloudConfig = {
       id,
       name: input.name.trim(),
       brokerUrl: input.brokerUrl.trim(),
       username: input.username?.trim() || undefined,
       password: input.password || undefined,
+      mediaBaseUrl: input.mediaBaseUrl?.trim() || undefined,
     };
     const nextClouds = get().clouds.map((c) => (c.id === id ? updated : c));
     const activeId = get().activeCloudId;
     set({ clouds: nextClouds });
     void window.commands.storageSaveClouds(nextClouds, activeId);
-    if (activeId === id) {
+    const mqttChanged =
+      !prev ||
+      prev.brokerUrl !== updated.brokerUrl ||
+      prev.username !== updated.username ||
+      prev.password !== updated.password;
+    if (activeId === id && mqttChanged) {
       void window.commands.mqttConnect(updated);
     }
+  },
+
+  setCloudMediaBaseUrl: (id, mediaBaseUrl) => {
+    const normalized = mediaBaseUrl?.trim() || undefined;
+    const nextClouds = get().clouds.map((c) =>
+      c.id === id ? { ...c, mediaBaseUrl: normalized } : c,
+    );
+    const activeId = get().activeCloudId;
+    set({ clouds: nextClouds });
+    void window.commands.storageSaveClouds(nextClouds, activeId);
   },
 
   deleteCloud: (id) => {

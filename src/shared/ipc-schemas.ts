@@ -28,6 +28,14 @@ export const cloudConfigSchema = z.object({
     ),
   username: z.string().max(256).optional(),
   password: z.string().max(512).optional(),
+  mediaBaseUrl: z
+    .string()
+    .max(512)
+    .refine(
+      (url) => url.trim() === "" || /^https?:\/\/.+/i.test(url.trim()),
+      "媒体访问地址必须以 http:// 或 https:// 开头",
+    )
+    .optional(),
 });
 
 export const mqttPublishArgsSchema = z.object({
@@ -66,3 +74,37 @@ export const recordingStartArgsSchema = z.object({
 
 export const recordingSessionIdSchema = z.string().min(1).max(128);
 export const recordingRevealPathSchema = z.string().min(1).max(1024);
+
+export const mediaListQuerySchema = z.object({
+  cloudId: z.string().min(1).max(128),
+  gatewaySn: z.string().max(128).optional(),
+  kind: z.enum(["all", "photo", "video", "other"]).optional(),
+  search: z.string().max(256).optional(),
+  limit: z.number().int().min(1).max(500).optional(),
+  offset: z.number().int().min(0).optional(),
+});
+
+export const mediaDeleteArgsSchema = z.object({
+  id: z.number().int().positive(),
+});
+
+export const mediaClearArgsSchema = z.object({
+  cloudId: z.string().min(1).max(128),
+});
+
+export const mediaOpenUrlArgsSchema = z.object({
+  url: z
+    .string()
+    .min(1)
+    .max(2048)
+    .refine((u) => /^https?:\/\//i.test(u), "仅支持打开 http:// 或 https:// 链接"),
+});
+
+export const mediaDownloadArgsSchema = z.object({
+  url: z
+    .string()
+    .min(1)
+    .max(2048)
+    .refine((u) => /^https?:\/\//i.test(u), "仅支持下载 http:// 或 https:// 链接"),
+  fileName: z.string().min(1).max(256),
+});

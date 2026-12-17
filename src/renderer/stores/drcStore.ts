@@ -9,6 +9,7 @@ import {
   parseDrcDelayPush,
   parseDrcHsiPush,
   parseDrcOsdPush,
+  parseFileUploadCallback,
   parseTopic,
 } from "@shared/protocol";
 import { produce } from "immer";
@@ -471,6 +472,18 @@ export const useDrcStore = create<DrcStoreState>((set) => ({
               `拍照进度：${status}`,
               event.timestamp,
             );
+          } else if (method === "file_upload_callback") {
+            const uploaded = parseFileUploadCallback(json, gatewaySn, event.timestamp);
+            if (uploaded) {
+              const kindText =
+                uploaded.kind === "video" ? "录像" : uploaded.kind === "photo" ? "照片" : "文件";
+              session.logs = appendLogList(
+                session.logs,
+                "success",
+                `已上传航拍${kindText}：${uploaded.name}（可在主窗口媒体库查看）`,
+                event.timestamp,
+              );
+            }
           }
         }
       }
