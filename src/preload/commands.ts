@@ -70,6 +70,13 @@ export const commands: RendererCommands = {
   hmsExportReport: (markdownContent: string) =>
     ipcRenderer.invoke("hms:exportReport", markdownContent),
 
+  recordingStart: (params: { dockName: string; extension: "mp4" | "webm" }) =>
+    ipcRenderer.invoke("recording:start", params),
+  recordingWriteChunk: (sessionId: string, chunk: Uint8Array) =>
+    ipcRenderer.invoke("recording:writeChunk", sessionId, chunk),
+  recordingStop: (sessionId: string) => ipcRenderer.invoke("recording:stop", sessionId),
+  recordingReveal: (filePath: string) => ipcRenderer.invoke("recording:reveal", filePath),
+
   windowMinimize: () => ipcRenderer.invoke("window:minimize"),
   windowMaximize: () => ipcRenderer.invoke("window:maximize"),
   windowClose: () => ipcRenderer.invoke("window:close"),

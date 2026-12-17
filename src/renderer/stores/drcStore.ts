@@ -180,6 +180,7 @@ interface DrcStoreState {
   setDrcModePhase: (gatewaySn: string, phase: DrcModePhase) => void;
   pushLocalLog: (gatewaySn: string, level: DrcLogEntry["level"], text: string) => void;
   clearTrail: (gatewaySn: string) => void;
+  clearLogs: (gatewaySn: string) => void;
   resetSession: (gatewaySn: string) => void;
 }
 
@@ -502,6 +503,15 @@ export const useDrcStore = create<DrcStoreState>((set) => ({
       produce<DrcStoreState>((draft) => {
         const session = draft.sessionsByGateway[gatewaySn];
         if (session) session.trail = [];
+      }),
+    );
+  },
+
+  clearLogs: (gatewaySn) => {
+    set(
+      produce<DrcStoreState>((draft) => {
+        const session = draft.sessionsByGateway[gatewaySn];
+        if (session) session.logs = [];
       }),
     );
   },

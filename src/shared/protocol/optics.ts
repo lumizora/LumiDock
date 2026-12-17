@@ -374,6 +374,7 @@ function oneEuroAlpha(dtSec: number, cutoffHz: number): number {
 class OneEuroAxis {
   private hasValue = false;
   private xHat = 0;
+  private xPrev = 0;
   private dxHat = 0;
   private readonly isAngle: boolean;
 
@@ -384,6 +385,7 @@ class OneEuroAxis {
   public reset(): void {
     this.hasValue = false;
     this.xHat = 0;
+    this.xPrev = 0;
     this.dxHat = 0;
   }
 
@@ -392,24 +394,40 @@ class OneEuroAxis {
     dtSec: number,
     minCutoffHz: number,
     beta: number,
-    dCutoffHz = 1.0,
+    deadband = 0,
+    dCutoffHz = 0.85,
   ): number {
     const x = this.isAngle ? wrapAngle180(raw) : raw;
     if (!this.hasValue || dtSec <= 0 || dtSec > 1.5) {
       this.hasValue = true;
       this.xHat = x;
+      this.xPrev = x;
       this.dxHat = 0;
       return x;
     }
 
-    const delta = this.isAngle ? wrapAngle180(x - this.xHat) : x - this.xHat;
-    const dx = delta / dtSec;
+    // 标准 1€ Filter 必须对原始输入求导 (x - xPrev) / dt；
+    // 若误用 (x - xHat) / dt，60fps 下 1/dt=60 会把滞后误差放大 60 倍并击穿防抖截止频率。
+    const rawDelta = this.isAngle ? wrapAngle180(x - this.xPrev) : x - this.xPrev;
+    this.xPrev = x;
+    const dx = rawDelta / dtSec;
     const aD = oneEuroAlpha(dtSec, dCutoffHz);
     this.dxHat = aD * dx + (1 - aD) * this.dxHat;
 
-    const cutoff = minCutoffHz + beta * Math.abs(this.dxHat);
-    const aX = oneEuroAlpha(dtSec, cutoff);
-    const next = this.xHat + aX * delta;
+    const err = this.isAngle ? wrapAngle180(x - this.xHat) : x - this.xHat;
+    const absErr = Math.abs(err);
+
+    let effectiveCutoff = minCutoffHz + beta * Math.abs(this.dxHat);
+    if (deadband > 0 && absErr < deadband) {
+      // 微抖死区软门控：在 IMU/编码器 ±0.2°~0.4° 量化台阶噪点区间内将截止频率压至极低水平，
+      // 既彻底抑制悬停/平飞微晃，又保留极缓收敛避免永久静态偏差。
+      const ratio = absErr / deadband;
+      const gate = ratio * ratio * ratio;
+      effectiveCutoff = Math.max(0.025, effectiveCutoff * (0.04 + 0.96 * gate));
+    }
+
+    const aX = oneEuroAlpha(dtSec, effectiveCutoff);
+    const next = this.xHat + aX * err;
     this.xHat = this.isAngle ? wrapAngle180(next) : next;
     return this.xHat;
   }
@@ -470,36 +488,75 @@ export class AdaptivePoseStabilizer {
       this.lastTickMs === null ? 0 : clamp((nowMs - this.lastTickMs) / 1000, 1 / 240, 0.5);
     this.lastTickMs = nowMs;
 
-    // 强度越大，静止时截止频率越低（更稳）；高速运动时仍通过 beta 动态放宽
-    const angleMinCutoff = 2.4 - strength * 2.15; // 0 -> 2.4Hz, 0.65 -> 1.0Hz, 1.0 -> 0.25Hz
+    // 强度越大，静止截止频率越低且微抖软死区越宽；高速飞行或主动转云台时通过 beta 动态放宽
+    const angleMinCutoff = 2.2 - strength * 2.05; // 0 -> 2.2Hz, 0.65 -> 0.87Hz, 1.0 -> 0.15Hz
     const angleBeta = 0.22 - strength * 0.17; // 0 -> 0.22, 0.65 -> 0.11, 1.0 -> 0.05
-    const posMinCutoff = 3.2 - strength * 2.7; // 0 -> 3.2Hz, 0.65 -> 1.45Hz, 1.0 -> 0.5Hz
-    const posBeta = 0.28 - strength * 0.2;
+    const angleDeadband = 0.42 * strength * strength; // 0.65 -> 0.18°, 1.0 -> 0.42°
+    const posMinCutoff = 3.0 - strength * 2.72; // 0 -> 3.0Hz, 0.65 -> 1.23Hz, 1.0 -> 0.28Hz
+    const posBeta = 0.28 - strength * 0.16; // 保留足够高的速度跟手系数，避免 10m/s 巡航滞后
+    const posDeadbandM = 0.45 * strength * strength; // 0.65 -> 0.19m, 1.0 -> 0.45m
 
     // 将经纬度微弧度放大到“近似米”量级参与速度自适应，避免 1e-5 度级导数太小无法触发 beta
     const LAT_TO_M = 111_320;
     const lonToM = Math.max(10_000, LAT_TO_M * Math.cos(sample.latitude * DEG2RAD));
 
-    const latM = this.latFilter.filter(sample.latitude * LAT_TO_M, dtSec, posMinCutoff, posBeta);
-    const lonM = this.lonFilter.filter(sample.longitude * lonToM, dtSec, posMinCutoff, posBeta);
+    const latM = this.latFilter.filter(
+      sample.latitude * LAT_TO_M,
+      dtSec,
+      posMinCutoff,
+      posBeta,
+      posDeadbandM,
+    );
+    const lonM = this.lonFilter.filter(
+      sample.longitude * lonToM,
+      dtSec,
+      posMinCutoff,
+      posBeta,
+      posDeadbandM,
+    );
 
     return {
       timestamp: sample.timestamp,
       latitude: latM / LAT_TO_M,
       longitude: lonM / lonToM,
-      height: this.heightFilter.filter(sample.height, dtSec, posMinCutoff, posBeta),
-      headingDeg: this.headingFilter.filter(sample.headingDeg, dtSec, angleMinCutoff, angleBeta),
-      gimbalYawDeg: this.yawFilter.filter(sample.gimbalYawDeg, dtSec, angleMinCutoff, angleBeta),
+      height: this.heightFilter.filter(
+        sample.height,
+        dtSec,
+        posMinCutoff,
+        posBeta,
+        posDeadbandM * 0.75,
+      ),
+      headingDeg: this.headingFilter.filter(
+        sample.headingDeg,
+        dtSec,
+        angleMinCutoff,
+        angleBeta,
+        angleDeadband,
+      ),
+      gimbalYawDeg: this.yawFilter.filter(
+        sample.gimbalYawDeg,
+        dtSec,
+        angleMinCutoff,
+        angleBeta,
+        angleDeadband,
+      ),
       gimbalPitchDeg: this.pitchFilter.filter(
         sample.gimbalPitchDeg,
         dtSec,
         angleMinCutoff,
         angleBeta,
+        angleDeadband,
       ),
       gimbalRollDeg: options.lockGimbalRoll
         ? 0
-        : this.rollFilter.filter(rollInput, dtSec, angleMinCutoff * 0.7, angleBeta * 0.5),
-      zoomFactor: this.zoomFilter.filter(sample.zoomFactor, dtSec, 2.5, 0.2),
+        : this.rollFilter.filter(
+            rollInput,
+            dtSec,
+            angleMinCutoff * 0.7,
+            angleBeta * 0.5,
+            angleDeadband,
+          ),
+      zoomFactor: this.zoomFilter.filter(sample.zoomFactor, dtSec, 2.5, 0.2, 0),
     };
   }
 }

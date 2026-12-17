@@ -12,6 +12,9 @@ import {
   cloudConfigSchema,
   mqttPublishArgsSchema,
   openDrcStationArgsSchema,
+  recordingRevealPathSchema,
+  recordingSessionIdSchema,
+  recordingStartArgsSchema,
   saveCloudsArgsSchema,
   setDockGenerationArgsSchema,
   setDockNameArgsSchema,
@@ -25,6 +28,7 @@ import type {
 } from "../shared/protocol/types";
 import * as captureRecorder from "./mqtt/capture-recorder";
 import * as mqttManager from "./mqtt/mqtt-manager";
+import { ScreenRecordingManager } from "./recording/screen-recorder";
 import * as appStore from "./storage/app-store";
 import { PacketDatabase } from "./storage/packet-db";
 
@@ -34,6 +38,7 @@ const isDev = !app.isPackaged && Boolean(RENDERER_URL);
 let mainWindow: BrowserWindow | null = null;
 const drcWindows = new Set<BrowserWindow>();
 let packetDb: PacketDatabase | null = null;
+let screenRecorder: ScreenRecordingManager | null = null;
 let pendingMainStats: PacketCloudStats | null = null;
 let lastMainStatsSent: PacketCloudStats | null = null;
 let lastMainStatsSentAt = 0;
@@ -251,10 +256,12 @@ const createDrcStationWindow = async (params: {
     },
   });
 
+  const ownerId = win.webContents.id;
   drcWindows.add(win);
   mqttManager.registerWindow(win, "drc");
   win.on("closed", () => {
     drcWindows.delete(win);
+    void screenRecorder?.stopAllForOwner(ownerId);
   });
 
   hardenWindow(win);
@@ -514,24 +521,22 @@ const registerIpc = () => {
     if (!win) return;
     const w = typeof rawW === "number" && Number.isFinite(rawW) ? rawW : 0;
     const h = typeof rawH === "number" && Number.isFinite(rawH) ? rawH : 0;
-    if (w <= 0 || h <= 0) {
-      win.setAspectRatio(0);
-      return;
-    }
+    if (w <= 0 || h <= 0) return;
+    if (win.isMaximized() || win.isFullScreen()) return;
 
     const ratio = Math.max(0.5, Math.min(3, w / h));
-    // 锁定拖拽缩放比例，后续手动拉边角也保持零黑边
-    win.setAspectRatio(ratio);
-
-    if (win.isMaximized() || win.isFullScreen()) return;
+    const [curW = 0, curH = 0] = win.getContentSize();
+    if (curW > 0 && curH > 0 && Math.abs(curW / curH - ratio) <= 0.015) {
+      return;
+    }
 
     const bounds = win.getBounds();
     const workArea = screen.getDisplayMatching(bounds).workArea;
     const maxW = Math.max(960, workArea.width - 32);
     const maxH = Math.max(640, workArea.height - 32);
 
-    // 以当前窗口高度为基准对齐视频宽高比，并约束在工作区与最小尺寸范围内
-    let targetH = Math.max(640, Math.min(bounds.height, maxH));
+    // 以当前内容高度为基准对齐视频宽高比，并约束在工作区与最小尺寸范围内
+    let targetH = Math.max(640, Math.min(curH || bounds.height, maxH));
     let targetW = Math.round(targetH * ratio);
 
     if (targetW > maxW) {
@@ -547,19 +552,90 @@ const registerIpc = () => {
       targetW = Math.round(targetH * ratio);
     }
 
-    // 围绕原窗口中心平滑缩放，避免窗口跑出屏幕边界
-    const centerX = bounds.x + bounds.width / 2;
-    const centerY = bounds.y + bounds.height / 2;
-    const x = Math.max(
-      workArea.x,
-      Math.min(workArea.x + workArea.width - targetW, Math.round(centerX - targetW / 2)),
-    );
-    const y = Math.max(
-      workArea.y,
-      Math.min(workArea.y + workArea.height - targetH, Math.round(centerY - targetH / 2)),
-    );
+    if (Math.abs(targetW - curW) <= 4 && Math.abs(targetH - curH) <= 4) {
+      return;
+    }
 
-    win.setBounds({ x, y, width: targetW, height: targetH }, true);
+    // 仅在尺寸确需变化时单次 setContentSize（不再反复调用 setAspectRatio 触发 Windows 无边框右缘回弹跳动）
+    win.setContentSize(targetW, targetH);
+    const nextBounds = win.getBounds();
+    const maxAllowedX = workArea.x + workArea.width - nextBounds.width;
+    const maxAllowedY = workArea.y + workArea.height - nextBounds.height;
+    if (nextBounds.x > maxAllowedX || nextBounds.y > maxAllowedY) {
+      win.setPosition(
+        Math.max(workArea.x, Math.min(maxAllowedX, nextBounds.x)),
+        Math.max(workArea.y, Math.min(maxAllowedY, nextBounds.y)),
+      );
+    }
+  });
+
+  // --- 飞行座舱整窗录屏流式落盘 ---
+  ipcMain.handle("recording:start", (event, rawParams: unknown) => {
+    try {
+      if (!screenRecorder) return { ok: false, error: "录屏服务尚未就绪" };
+      const parsed = recordingStartArgsSchema.parse(rawParams);
+      const { sessionId, filePath } = screenRecorder.start(
+        event.sender.id,
+        parsed.dockName,
+        parsed.extension,
+      );
+      return { ok: true, sessionId, filePath };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  });
+  ipcMain.handle("recording:writeChunk", (_event, rawSessionId: unknown, rawChunk: unknown) =>
+    toResult(async () => {
+      if (!screenRecorder) throw new Error("录屏服务尚未就绪");
+      const sessionId = recordingSessionIdSchema.parse(rawSessionId);
+      if (!(rawChunk instanceof Uint8Array)) {
+        throw new Error("无效的录屏二进制分片");
+      }
+      await screenRecorder.writeChunk(sessionId, rawChunk);
+    }),
+  );
+  ipcMain.handle("recording:stop", async (_event, rawSessionId: unknown) => {
+    try {
+      if (!screenRecorder) return { ok: false, error: "录屏服务尚未就绪" };
+      const sessionId = recordingSessionIdSchema.parse(rawSessionId);
+      const result = await screenRecorder.stop(sessionId);
+      return { ok: true, filePath: result.filePath, bytesWritten: result.bytesWritten };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  });
+  ipcMain.handle("recording:reveal", (_event, rawFilePath: unknown) =>
+    toResult(() => {
+      if (!screenRecorder) throw new Error("录屏服务尚未就绪");
+      const filePath = recordingRevealPathSchema.parse(rawFilePath);
+      if (!screenRecorder.isPathWithinBaseDir(filePath)) {
+        throw new Error("仅允许打开 LumiDock 录像目录中的文件");
+      }
+      shell.showItemInFolder(filePath);
+    }),
+  );
+};
+
+/**
+ * 为飞行座舱一键整窗录屏提供零弹窗媒体源授权：
+ * 直接绑定发起请求的 WebFrameMain（支持窗口遮挡仍稳定录制），音频按用户开关按需接入系统回环音频。
+ */
+const installDisplayMediaHandler = () => {
+  session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
+    const frame = request.frame;
+    if (!frame) {
+      callback({});
+      return;
+    }
+    if (request.audioRequested) {
+      if (process.platform === "win32") {
+        callback({ video: frame, audio: "loopback" });
+      } else {
+        callback({ video: frame, audio: frame, enableLocalEcho: true });
+      }
+      return;
+    }
+    callback({ video: frame });
   });
 };
 
@@ -567,9 +643,11 @@ if (gotLock) {
   void app.whenReady().then(async () => {
     const dbPath = path.join(app.getPath("userData"), "lumidock-packets.db");
     packetDb = new PacketDatabase(dbPath, broadcastPacketStats);
+    screenRecorder = new ScreenRecordingManager(path.join(app.getPath("videos"), "LumiDock"));
     mqttManager.setPacketSink((msg) => packetDb?.enqueue(msg));
     mqttManager.setWorkMode(appStore.getWorkMode());
     installContentSecurityPolicy();
+    installDisplayMediaHandler();
     registerIpc();
     await createWindow();
 
@@ -584,6 +662,7 @@ if (gotLock) {
     mqttManager.setPacketSink(null);
     packetDb?.close();
     packetDb = null;
+    void screenRecorder?.stopAll();
     void captureRecorder.stopCapture();
     void mqttManager.disconnect();
     if (process.platform !== "darwin") app.quit();

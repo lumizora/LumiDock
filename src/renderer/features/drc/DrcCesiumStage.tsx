@@ -331,6 +331,8 @@ export function DrcCesiumStage({
     }
 
     viewer.scene.globe.depthTestAgainstTerrain = true;
+    // 开启轻量级后处理 FXAA（在所有自定义 PostProcessStage 之后执行），平滑 OSM 建筑轮廓与视频融合接缝锯齿
+    viewer.scene.postProcessStages.fxaa.enabled = true;
     // 关闭地图滚轮缩放惯性缓动，滚轮停止即刻定格，便于精确微调三维视角
     viewer.scene.screenSpaceCameraController.inertiaZoom = 0;
     // 收紧瓦片缓存与屏幕误差上限，防止城市区域长时间漫游吃掉 1.5GB+ 内存
@@ -572,9 +574,12 @@ export function DrcCesiumStage({
     );
     projector.setExcludedFeatures(overlayFeatures);
 
-    // 6. 异步加载 Cesium OSM 3D Buildings（显式限制瓦片内存上限 256MB，杜绝无上限膨胀）
+    // 6. 异步加载 Cesium OSM 3D Buildings（关闭默认 1px 硬黑轮廓线框 + 限制 256MB 缓存，消除叠加时的断续黑边锯齿）
     if (config.enableOsmBuildings) {
-      void Cesium.createOsmBuildingsAsync()
+      void Cesium.createOsmBuildingsAsync({
+        enableShowOutline: false,
+        showOutline: false,
+      })
         .then((tileset) => {
           if (cancelled || viewer.isDestroyed()) return;
           tileset.cacheBytes = 256 * 1024 * 1024;
@@ -622,6 +627,11 @@ export function DrcCesiumStage({
     let lastPropFrameMs = performance.now();
     let propAngleRad = 0;
     let propSpeedRadPerSec = 0;
+    let hasFollowState = false;
+    let lastFollowFrameMs = performance.now();
+    let smoothedFollowHeadingDeg = 0;
+    const smoothedFollowTarget = new Cesium.Cartesian3();
+    const scratchDesiredFollowTarget = new Cesium.Cartesian3();
     const scratchDronePos = new Cesium.Cartesian3();
     const scratchModelHpr = new Cesium.HeadingPitchRoll();
     const scratchFollowOffset = new Cesium.HeadingPitchRange();
@@ -653,10 +663,15 @@ export function DrcCesiumStage({
 
       // 跟随/机载视角下关闭 Cesium 默认鼠标相机操控，防止滚轮/拖拽与锁定视角抢权造成画面回弹
       if (cfg.cameraMode !== lastCameraMode) {
+        const prevCameraMode = lastCameraMode;
         lastCameraMode = cfg.cameraMode;
         viewer.scene.screenSpaceCameraController.enableInputs = cfg.cameraMode === "free";
+        if (prevCameraMode === "fpv" && cfg.cameraMode !== "fpv") {
+          proj.restoreViewerFov();
+        }
         if (cfg.cameraMode === "follow") {
           followRangeRef.current = null;
+          hasFollowState = false;
         }
       }
 
@@ -697,6 +712,7 @@ export function DrcCesiumStage({
 
       if (!rawSampled) {
         stabilizerRef.current.reset();
+        hasFollowState = false;
         dronePosRef.current = null;
         aircraftBillboard.show = false;
         if (aircraftModel && !aircraftModel.isDestroyed()) {
@@ -1011,14 +1027,65 @@ export function DrcCesiumStage({
       } else if (cfg.cameraMode === "fpv") {
         proj.syncViewerToDroneCamera();
       } else if (cfg.cameraMode === "follow") {
-        const target = footprint?.centerHit ?? scratchDronePos;
+        // 跟随视角抗抖动锚点：
+        // 1) 水平前视（P ≈ 0°）时 centerHit 易在地平线远处跳点或反复落空，因此按俯角与距离平滑约束偏移权重，
+        //    彻底杜绝视角瞬移；
+        // 2) 对跟随目标点与航向做独立阻尼滤波（含 0.35° 航向微抖死区），避免 3D 地图相机随云台编码器同步左右微晃。
+        const effectivePitchDeg = sampled.gimbalPitchDeg + cfg.pitchOffsetDeg;
+        const targetHeadingDeg = sampled.gimbalYawDeg + cfg.yawOffsetDeg;
+        Cesium.Cartesian3.clone(scratchDronePos, scratchDesiredFollowTarget);
+
+        if (footprint?.centerHit && effectivePitchDeg < -12) {
+          const hitDist = Cesium.Cartesian3.distance(scratchDronePos, footprint.centerHit);
+          if (hitDist > 1 && hitDist <= 180) {
+            const pitchWeight = Math.min(1, (-effectivePitchDeg - 12) / 30);
+            const distWeight = hitDist <= 120 ? 1 : Math.max(0, 1 - (hitDist - 120) / 60);
+            const blend = 0.45 * pitchWeight * distWeight;
+            if (blend > 0.001) {
+              Cesium.Cartesian3.lerp(
+                scratchDronePos,
+                footprint.centerHit,
+                blend,
+                scratchDesiredFollowTarget,
+              );
+            }
+          }
+        }
+
+        const followNow = performance.now();
+        const followDt = Math.min(0.1, Math.max(1 / 240, (followNow - lastFollowFrameMs) / 1000));
+        lastFollowFrameMs = followNow;
+
+        if (!hasFollowState) {
+          hasFollowState = true;
+          Cesium.Cartesian3.clone(scratchDesiredFollowTarget, smoothedFollowTarget);
+          smoothedFollowHeadingDeg = targetHeadingDeg;
+        } else {
+          const posAlpha = 1 - Math.exp(-followDt * 6.5);
+          Cesium.Cartesian3.lerp(
+            smoothedFollowTarget,
+            scratchDesiredFollowTarget,
+            posAlpha,
+            smoothedFollowTarget,
+          );
+
+          const yawDiff =
+            ((((targetHeadingDeg - smoothedFollowHeadingDeg) % 360) + 540) % 360) - 180;
+          const headingDeadband = cfg.stabilizationStrength > 0.01 ? 0.35 : 0;
+          if (Math.abs(yawDiff) > headingDeadband) {
+            const yawAlpha = 1 - Math.exp(-followDt * 5.0);
+            smoothedFollowHeadingDeg =
+              ((((smoothedFollowHeadingDeg + yawDiff * yawAlpha) % 360) + 540) % 360) - 180;
+          }
+        }
+
         if (followRangeRef.current === null) {
           followRangeRef.current = Math.max(160, calibratedHeight * 1.4);
         }
-        scratchFollowOffset.heading = Cesium.Math.toRadians(sampled.gimbalYawDeg);
+        scratchFollowOffset.heading = Cesium.Math.toRadians(smoothedFollowHeadingDeg);
         scratchFollowOffset.pitch = Cesium.Math.toRadians(-42);
         scratchFollowOffset.range = followRangeRef.current;
-        viewer.camera.lookAt(target, scratchFollowOffset);
+        viewer.camera.lookAt(smoothedFollowTarget, scratchFollowOffset);
         viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
       }
 

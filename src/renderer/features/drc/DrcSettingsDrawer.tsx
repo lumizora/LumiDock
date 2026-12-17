@@ -1,11 +1,8 @@
-import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
-import { Code } from "@astryxdesign/core/Code";
-import { Divider } from "@astryxdesign/core/Divider";
 import { Grid } from "@astryxdesign/core/Grid";
-import { Heading } from "@astryxdesign/core/Heading";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Slider } from "@astryxdesign/core/Slider";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
@@ -19,6 +16,7 @@ import type {
   DrcSensitivityPreset,
 } from "@shared/protocol";
 import {
+  FolderOpen,
   Gamepad2,
   Globe2,
   Keyboard,
@@ -28,6 +26,7 @@ import {
   Play,
   RotateCcw,
   Settings2,
+  SlidersHorizontal,
   Square,
   X,
 } from "lucide-react";
@@ -36,44 +35,76 @@ import type { DrcGatewaySession } from "@/stores/drcStore";
 import { type CesiumFusionConfig, DEFAULT_CESIUM_FUSION_CONFIG } from "./fusionConfig";
 
 const CONTROL_MODE_OPTIONS = [
-  { value: "stick_control", label: "stick_control（推荐）" },
-  { value: "drone_control", label: "drone_control（兼容速度）" },
+  { value: "stick_control", label: "虚拟摇杆模式（推荐）" },
+  { value: "drone_control", label: "速度向量模式（兼容）" },
 ];
 
-const SENSITIVITY_OPTIONS = [
-  { value: "precision", label: "精细（35%）" },
-  { value: "standard", label: "标准（65%）" },
-  { value: "sport", label: "运动（100%）" },
-];
+export type DrcDrawerTab = "flight" | "payload" | "fusion";
 
-const DRC_MAX_SPEED_OPTIONS = [
-  { value: "5", label: "5 m/s（精细巡检）" },
-  { value: "8", label: "8 m/s（常规）" },
-  { value: "12", label: "12 m/s（快速）" },
-  { value: "15", label: "15 m/s（极速上限）" },
-];
+const TAB_TITLE: Record<DrcDrawerTab, string> = {
+  flight: "飞控参数",
+  payload: "图传与负载",
+  fusion: "三维校准",
+};
 
-const QUALITY_OPTIONS = [
-  { value: "0", label: "自适应" },
-  { value: "1", label: "流畅" },
-  { value: "2", label: "标清" },
-  { value: "3", label: "高清" },
-  { value: "4", label: "超清" },
-];
-
-const PROJECTION_MODE_OPTIONS = [
-  { value: "drape", label: "地表贴合（俯拍 / 倾斜摄影）" },
-  { value: "frustum", label: "空中画幅（平视零拉伸零倾斜）" },
-];
-
-export type DrcDrawerTab = "flight" | "payload" | "fusion" | "logs";
-
-function formatTime(ts: number): string {
-  const d = new Date(ts);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+/** 暗夜座舱面板内统一的半透明分组块 */
+function CockpitSection({
+  title,
+  trailing,
+  children,
+}: {
+  title: string;
+  trailing?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <VStack
+      width="100%"
+      gap={2}
+      padding={3}
+      className="rounded-lg border border-white/10 bg-white/5"
+    >
+      <HStack justify="between" align="center" width="100%">
+        <Text type="supporting" color="secondary" weight="semibold">
+          {title}
+        </Text>
+        {trailing}
+      </HStack>
+      {children}
+    </VStack>
+  );
 }
 
+/** 开关行：左标签 + 右开关，紧凑航空仪表对齐 */
+function SwitchRow({
+  label,
+  value,
+  isDisabled,
+  onChange,
+}: {
+  label: string;
+  value: boolean;
+  isDisabled?: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <HStack justify="between" align="center" width="100%">
+      <Text type="supporting">{label}</Text>
+      <Switch
+        label={label}
+        isLabelHidden
+        value={value}
+        isDisabled={isDisabled}
+        onChange={onChange}
+      />
+    </HStack>
+  );
+}
+
+/**
+ * 悬浮暗夜座舱设置面板（对标 DJI Pilot 2 / 司空 2 右侧悬浮浮层：
+ * 四边留白不贴边、不遮挡右下角工具胶囊，统一深黑磨砂玻璃与分段切换控件）。
+ */
 export function DrcSettingsDrawer({
   isOpen,
   initialTab,
@@ -108,6 +139,11 @@ export function DrcSettingsDrawer({
   fusionConfig,
   onUpdateFusionConfig,
   opticalProfile,
+  recordIncludeAudio,
+  onChangeRecordIncludeAudio,
+  isCockpitRecording,
+  lastRecordingFileName,
+  onRevealLastRecording,
 }: {
   isOpen: boolean;
   initialTab: DrcDrawerTab;
@@ -142,10 +178,15 @@ export function DrcSettingsDrawer({
   fusionConfig: CesiumFusionConfig;
   onUpdateFusionConfig: (patch: Partial<CesiumFusionConfig>) => void;
   opticalProfile: AircraftOpticalProfile;
+  recordIncludeAudio: boolean;
+  onChangeRecordIncludeAudio: (includeAudio: boolean) => void;
+  isCockpitRecording: boolean;
+  lastRecordingFileName: string | null;
+  onRevealLastRecording: () => void;
 }) {
   const [tab, setTab] = useState<DrcDrawerTab>(initialTab);
 
-  // 同步外部切换的默认标签（如点底部「日志」按钮直达日志页）
+  // 同步外部点击「校准 / 设置」时直达对应分栏
   const [lastSyncedInitial, setLastSyncedInitial] = useState(initialTab);
   if (initialTab !== lastSyncedInitial) {
     setLastSyncedInitial(initialTab);
@@ -156,70 +197,79 @@ export function DrcSettingsDrawer({
 
   return (
     <VStack
-      width={336}
-      className="absolute top-11 right-0 bottom-0 z-40 border-l border-white/10 bg-[var(--color-background-surface)]/95 backdrop-blur-xl shadow-2xl"
+      width={344}
+      className="absolute top-14 right-4 bottom-16 z-30 rounded-xl border border-white/10 bg-black/80 backdrop-blur-xl shadow-2xl overflow-hidden"
     >
-      {/* 抽屉顶栏 */}
+      {/* 顶栏：紧凑座舱标题 + 关闭 */}
       <HStack
         width="100%"
-        padding={3}
+        paddingBlock={2}
+        paddingInline={3}
         justify="between"
         align="center"
-        className="border-b border-white/10"
+        className="border-b border-white/10 shrink-0"
       >
-        <Heading level={5}>飞控与图传设置</Heading>
+        <HStack align="center" gap={1.5}>
+          <Icon icon={tab === "fusion" ? Globe2 : SlidersHorizontal} size="xsm" color="accent" />
+          <Text type="supporting" weight="semibold">
+            {TAB_TITLE[tab]}
+          </Text>
+        </HStack>
         <IconButton
           size="sm"
           variant="ghost"
           label="关闭面板"
-          icon={<Icon icon={X} size="sm" />}
+          icon={<Icon icon={X} size="xsm" />}
           onClick={onClose}
         />
       </HStack>
 
-      {/* 分组切换胶囊 */}
-      <HStack width="100%" padding={2} gap={1} className="border-b border-white/10">
-        <Button
+      {/* 分段式三栏导航（飞控 / 图传 / 三维） */}
+      <HStack
+        width="100%"
+        paddingBlock={2}
+        paddingInline={3}
+        className="border-b border-white/10 shrink-0"
+      >
+        <SegmentedControl
           size="sm"
-          variant={tab === "flight" ? "primary" : "ghost"}
-          label="飞控"
-          onClick={() => setTab("flight")}
-        />
-        <Button
-          size="sm"
-          variant={tab === "payload" ? "primary" : "ghost"}
-          label="负载"
-          onClick={() => setTab("payload")}
-        />
-        <Button
-          size="sm"
-          variant={tab === "fusion" ? "primary" : "ghost"}
-          label="三维融合"
-          onClick={() => setTab("fusion")}
-        />
-        <Button
-          size="sm"
-          variant={tab === "logs" ? "primary" : "ghost"}
-          label={`日志 (${drcSession?.logs.length ?? 0})`}
-          onClick={() => setTab("logs")}
-        />
+          layout="fill"
+          label="座舱设置分组"
+          value={tab}
+          onChange={(val) => {
+            if (val === "flight" || val === "payload" || val === "fusion") {
+              setTab(val);
+            }
+          }}
+        >
+          <SegmentedControlItem value="flight" label="飞控" />
+          <SegmentedControlItem value="payload" label="图传" />
+          <SegmentedControlItem value="fusion" label="三维" />
+        </SegmentedControl>
       </HStack>
 
-      {/* 抽屉内容区 */}
+      {/* 内容区：悬浮暗黑微透分组块 */}
       <VStack width="100%" padding={3} gap={3} isScrollable className="flex-1 min-h-0">
         {tab === "flight" && (
           <>
-            <VStack gap={2} width="100%">
-              <HStack justify="between" align="center" width="100%">
-                <Text type="supporting" color="secondary" weight="semibold">
-                  DRC 建链与控制权
-                </Text>
-                <Badge
-                  variant={isDrcActive ? "success" : "neutral"}
-                  label={isDrcActive ? `在线 · ${sendHz} Hz` : "未建链"}
-                />
-              </HStack>
-
+            <CockpitSection
+              title="链路与控制权"
+              trailing={
+                <HStack align="center" gap={1.5}>
+                  <StatusDot
+                    variant={isDrcActive ? "success" : "neutral"}
+                    label={isDrcActive ? "在线" : "未建链"}
+                  />
+                  <Text type="supporting" color="secondary" hasTabularNumbers className="font-mono">
+                    {isDrcActive
+                      ? drcSession?.heartbeat.rttMs != null
+                        ? `${drcSession.heartbeat.rttMs}ms · ${sendHz}Hz`
+                        : `${sendHz}Hz`
+                      : "未建链"}
+                  </Text>
+                </HStack>
+              }
+            >
               <Grid columns={2} gap={2}>
                 <Button
                   size="sm"
@@ -252,25 +302,59 @@ export function DrcSettingsDrawer({
                   />
                 )}
               </Grid>
+            </CockpitSection>
 
-              <HStack justify="between" align="center" width="100%">
+            <CockpitSection title="操控手感与限速">
+              <VStack gap={1} width="100%">
                 <Text type="supporting" color="secondary">
-                  心跳 RTT
+                  杆量灵敏度
                 </Text>
-                <Code>
-                  {drcSession?.heartbeat.rttMs != null
-                    ? `${drcSession.heartbeat.rttMs} ms (#${drcSession.heartbeat.lastEchoSeq ?? 0})`
-                    : "--"}
-                </Code>
-              </HStack>
-            </VStack>
+                <SegmentedControl
+                  size="sm"
+                  layout="fill"
+                  label="杆量灵敏度"
+                  value={sensitivity}
+                  onChange={(val) => {
+                    if (val === "precision" || val === "standard" || val === "sport") {
+                      onChangeSensitivity(val);
+                    }
+                  }}
+                >
+                  <SegmentedControlItem value="precision" label="精细 35%" />
+                  <SegmentedControlItem value="standard" label="标准 65%" />
+                  <SegmentedControlItem value="sport" label="运动 100%" />
+                </SegmentedControl>
+              </VStack>
 
-            <Divider />
+              <VStack gap={1} width="100%">
+                <HStack justify="between" align="center" width="100%">
+                  <Text type="supporting" color="secondary">
+                    最大飞行速度
+                  </Text>
+                  <Text type="supporting" color="secondary" hasTabularNumbers className="font-mono">
+                    {drcMaxSpeed} m/s
+                  </Text>
+                </HStack>
+                <SegmentedControl
+                  size="sm"
+                  layout="fill"
+                  label="最大飞行速度"
+                  value={drcMaxSpeed}
+                  isDisabled={!isDrcActive || !canPublish || !isMqttConnected}
+                  onChange={(val) => {
+                    if (val) onChangeDrcMaxSpeed(val);
+                  }}
+                >
+                  <SegmentedControlItem value="5" label="5" />
+                  <SegmentedControlItem value="8" label="8" />
+                  <SegmentedControlItem value="12" label="12" />
+                  <SegmentedControlItem value="15" label="15" />
+                </SegmentedControl>
+              </VStack>
 
-            <VStack gap={3} width="100%">
               <Selector
                 size="sm"
-                label="杆量协议模式"
+                label="操控协议"
                 options={CONTROL_MODE_OPTIONS}
                 value={controlMode}
                 onChange={(v) => {
@@ -278,32 +362,9 @@ export function DrcSettingsDrawer({
                 }}
                 width="100%"
               />
-              <Selector
-                size="sm"
-                label="杆量灵敏度档位"
-                options={SENSITIVITY_OPTIONS}
-                value={sensitivity}
-                onChange={(v) => {
-                  if (v) onChangeSensitivity(v as DrcSensitivityPreset);
-                }}
-                width="100%"
-              />
-              <Selector
-                size="sm"
-                label="最大飞行速度 (drc_set_flying_max_speed)"
-                options={DRC_MAX_SPEED_OPTIONS}
-                value={drcMaxSpeed}
-                isDisabled={!isDrcActive || !canPublish || !isMqttConnected}
-                onChange={(v) => {
-                  if (v) onChangeDrcMaxSpeed(v);
-                }}
-                width="100%"
-              />
-            </VStack>
+            </CockpitSection>
 
-            <Divider />
-
-            <VStack gap={2} width="100%">
+            <CockpitSection title="输入设备">
               <HStack justify="between" align="center" width="100%">
                 <HStack align="center" gap={1.5}>
                   <Icon icon={Keyboard} size="xsm" color="secondary" />
@@ -311,6 +372,7 @@ export function DrcSettingsDrawer({
                 </HStack>
                 <Switch
                   label="键盘飞控"
+                  isLabelHidden
                   value={keyboardEnabled}
                   onChange={onChangeKeyboardEnabled}
                 />
@@ -320,24 +382,29 @@ export function DrcSettingsDrawer({
                 <HStack align="center" gap={1.5}>
                   <Icon icon={Gamepad2} size="xsm" color="secondary" />
                   <Text type="supporting" color="secondary">
-                    物理手柄 (Gamepad)
+                    物理手柄
                   </Text>
                 </HStack>
-                <Badge
-                  variant={gamepadName ? "success" : "neutral"}
-                  label={gamepadName ? "已接入" : "未检测到"}
-                />
+                <HStack align="center" gap={1.5}>
+                  <StatusDot
+                    variant={gamepadName ? "success" : "neutral"}
+                    label={gamepadName ? "已接入" : "未连接"}
+                  />
+                  <Text type="supporting" color="secondary">
+                    {gamepadName ? "已接入" : "未连接"}
+                  </Text>
+                </HStack>
               </HStack>
-            </VStack>
+            </CockpitSection>
           </>
         )}
 
         {tab === "payload" && (
           <>
-            <VStack gap={2} width="100%">
+            <CockpitSection title="云台负载">
               <Selector
                 size="sm"
-                label="当前负载 (payload_index)"
+                label="当前负载"
                 options={payloadOptions}
                 value={selectedPayload}
                 onChange={(v) => {
@@ -354,22 +421,30 @@ export function DrcSettingsDrawer({
                 isDisabled={!canPublish || !isMqttConnected}
                 onClick={onGrabPayloadAuth}
               />
-            </VStack>
+            </CockpitSection>
 
-            <Divider />
+            <CockpitSection title="视频流与清晰度">
+              <VStack gap={1} width="100%">
+                <Text type="supporting" color="secondary">
+                  推流清晰度
+                </Text>
+                <SegmentedControl
+                  size="sm"
+                  layout="fill"
+                  label="推流清晰度"
+                  value={String(streamQuality)}
+                  onChange={(val) => {
+                    if (val != null) onChangeStreamQuality(Number(val));
+                  }}
+                >
+                  <SegmentedControlItem value="0" label="自动" />
+                  <SegmentedControlItem value="1" label="流畅" />
+                  <SegmentedControlItem value="2" label="标清" />
+                  <SegmentedControlItem value="3" label="高清" />
+                  <SegmentedControlItem value="4" label="超清" />
+                </SegmentedControl>
+              </VStack>
 
-            <VStack gap={2} width="100%">
-              <Text type="supporting" color="secondary" weight="semibold">
-                图传推流与清晰度
-              </Text>
-              <Button
-                size="sm"
-                variant="secondary"
-                width="100%"
-                icon={<Icon icon={Settings2} size="xsm" />}
-                label="配置拉流 / 推流地址"
-                onClick={onOpenStreamConfig}
-              />
               <Grid columns={2} gap={2}>
                 <Button
                   size="sm"
@@ -391,23 +466,23 @@ export function DrcSettingsDrawer({
                 />
               </Grid>
 
-              <Selector
+              <Button
                 size="sm"
-                label="图传清晰度"
-                options={QUALITY_OPTIONS}
-                value={String(streamQuality)}
-                onChange={(v) => {
-                  if (v != null) onChangeStreamQuality(Number(v));
-                }}
+                variant="ghost"
                 width="100%"
+                icon={<Icon icon={Settings2} size="xsm" />}
+                label="配置拉流 / 推流地址"
+                onClick={onOpenStreamConfig}
               />
+            </CockpitSection>
 
+            <CockpitSection title="机场监控视角">
               <Grid columns={2} gap={2}>
                 <Button
                   size="sm"
                   variant="secondary"
                   width="100%"
-                  label="机场舱内 FPV"
+                  label="舱内视角"
                   isDisabled={!canPublish || !isMqttConnected}
                   onClick={() => onSwitchDockFpv(0)}
                 />
@@ -415,28 +490,49 @@ export function DrcSettingsDrawer({
                   size="sm"
                   variant="secondary"
                   width="100%"
-                  label="机场舱外 FPV"
+                  label="舱外视角"
                   isDisabled={!canPublish || !isMqttConnected}
                   onClick={() => onSwitchDockFpv(1)}
                 />
               </Grid>
-            </VStack>
+            </CockpitSection>
+
+            <CockpitSection title="座舱录屏">
+              <SwitchRow
+                label="录屏包含系统声音"
+                value={recordIncludeAudio}
+                isDisabled={isCockpitRecording}
+                onChange={onChangeRecordIncludeAudio}
+              />
+              <Text type="supporting" color="secondary">
+                {isCockpitRecording
+                  ? "正在录制当前座舱画面，停止录屏后可调整声音选项。"
+                  : "默认静音录制完整座舱画面，文件自动保存至系统「视频 / LumiDock」目录。"}
+              </Text>
+              {lastRecordingFileName && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  width="100%"
+                  icon={<Icon icon={FolderOpen} size="xsm" />}
+                  label="打开最近录像所在目录"
+                  onClick={onRevealLastRecording}
+                />
+              )}
+            </CockpitSection>
           </>
         )}
 
         {tab === "fusion" && (
-          <VStack gap={3} width="100%">
-            <VStack gap={2} width="100%">
-              <HStack justify="between" align="center" width="100%">
-                <HStack align="center" gap={1.5}>
-                  <Icon icon={Globe2} size="sm" color="accent" />
-                  <Text type="supporting" color="secondary" weight="semibold">
-                    Cesium Ion 数据源
-                  </Text>
-                </HStack>
-                <Badge variant="neutral" label={opticalProfile.label} />
-              </HStack>
-
+          <>
+            <CockpitSection
+              title="实景底图与地形"
+              trailing={
+                <Text type="supporting" color="secondary" className="font-mono">
+                  {opticalProfile.label}
+                </Text>
+              }
+            >
               <TextInput
                 size="sm"
                 label="Ion Access Token"
@@ -447,66 +543,55 @@ export function DrcSettingsDrawer({
 
               <TextInput
                 size="sm"
-                label="自有 3D Tiles 资产 ID（可选）"
+                label="倾斜摄影资产 ID（可选）"
                 value={fusionConfig.customTilesetAssetId}
                 onChange={(val) => onUpdateFusionConfig({ customTilesetAssetId: val })}
-                placeholder="例如：2275207（倾斜摄影模型）"
+                placeholder="例如：2275207"
               />
 
-              <HStack justify="between" align="center" width="100%">
-                <Text type="supporting">Cesium 全球地形</Text>
-                <Switch
-                  label="启用全球地形"
-                  isLabelHidden
-                  value={fusionConfig.enableTerrain}
-                  onChange={(v) => onUpdateFusionConfig({ enableTerrain: v })}
-                />
-              </HStack>
-
-              <HStack justify="between" align="center" width="100%">
-                <Text type="supporting">OSM 3D 建筑</Text>
-                <Switch
-                  label="启用 OSM 建筑"
-                  isLabelHidden
-                  value={fusionConfig.enableOsmBuildings}
-                  onChange={(v) => onUpdateFusionConfig({ enableOsmBuildings: v })}
-                />
-              </HStack>
-            </VStack>
-
-            <Divider />
-
-            <VStack gap={2} width="100%">
-              <Text type="supporting" color="secondary" weight="semibold">
-                视频投影图层
-              </Text>
-
-              <HStack justify="between" align="center" width="100%">
-                <Text type="supporting">视频实时投影叠加</Text>
-                <Switch
-                  label="视频投影"
-                  isLabelHidden
-                  value={fusionConfig.projectionEnabled}
-                  onChange={(v) => onUpdateFusionConfig({ projectionEnabled: v })}
-                />
-              </HStack>
-
-              <Selector
-                size="sm"
-                label="融合渲染模式"
-                options={PROJECTION_MODE_OPTIONS}
-                value={fusionConfig.projectionMode}
-                onChange={(v) => {
-                  if (v === "drape" || v === "frustum") {
-                    onUpdateFusionConfig({ projectionMode: v });
-                  }
-                }}
+              <SwitchRow
+                label="全球高精度地形"
+                value={fusionConfig.enableTerrain}
+                onChange={(v) => onUpdateFusionConfig({ enableTerrain: v })}
               />
+              <SwitchRow
+                label="OSM 3D 建筑白模"
+                value={fusionConfig.enableOsmBuildings}
+                onChange={(v) => onUpdateFusionConfig({ enableOsmBuildings: v })}
+              />
+            </CockpitSection>
+
+            <CockpitSection title="融合图层与视锥">
+              <SwitchRow
+                label="视频实时投影叠加"
+                value={fusionConfig.projectionEnabled}
+                onChange={(v) => onUpdateFusionConfig({ projectionEnabled: v })}
+              />
+
+              <VStack gap={1} width="100%">
+                <Text type="supporting" color="secondary">
+                  融合模式
+                </Text>
+                <SegmentedControl
+                  size="sm"
+                  layout="fill"
+                  label="融合模式"
+                  value={fusionConfig.projectionMode}
+                  onChange={(val) => {
+                    if (val === "drape" || val === "frustum") {
+                      onUpdateFusionConfig({ projectionMode: val });
+                    }
+                  }}
+                >
+                  <SegmentedControlItem value="drape" label="地表贴合" />
+                  <SegmentedControlItem value="frustum" label="空中画幅" />
+                </SegmentedControl>
+              </VStack>
 
               {fusionConfig.projectionMode === "drape" ? (
                 <>
                   <Slider
-                    label="最大投影距离（防远端拉丝）"
+                    label="最大投影距离"
                     value={fusionConfig.maxRangeM}
                     min={100}
                     max={3000}
@@ -517,9 +602,8 @@ export function DrcSettingsDrawer({
                       onUpdateFusionConfig({ maxRangeM: val });
                     }}
                   />
-
                   <Slider
-                    label="掠射角防拉伸阈值"
+                    label="掠射角防拉丝阈值"
                     value={fusionConfig.minGrazingDeg}
                     min={0}
                     max={35}
@@ -546,58 +630,34 @@ export function DrcSettingsDrawer({
                 />
               )}
 
-              <HStack justify="between" align="center" width="100%">
-                <Text type="supporting">视锥射线与足迹边框</Text>
-                <Switch
-                  label="视锥边框"
-                  isLabelHidden
-                  value={fusionConfig.showFrustum}
-                  onChange={(v) => onUpdateFusionConfig({ showFrustum: v })}
-                />
-              </HStack>
-
-              <HStack justify="between" align="center" width="100%">
-                <Text type="supporting">三维历史航迹</Text>
-                <Switch
-                  label="三维航迹"
-                  isLabelHidden
-                  value={fusionConfig.showTrail}
-                  onChange={(v) => onUpdateFusionConfig({ showTrail: v })}
-                />
-              </HStack>
-
-              <HStack justify="between" align="center" width="100%">
-                <Text type="supporting">激光测距准星（超时自动隐藏）</Text>
-                <Switch
-                  label="激光测距准星"
-                  isLabelHidden
-                  value={fusionConfig.showLaserTarget}
-                  onChange={(v) => onUpdateFusionConfig({ showLaserTarget: v })}
-                />
-              </HStack>
-
-              <HStack justify="between" align="center" width="100%">
-                <Text type="supporting">建筑/山体背面遮挡剔除</Text>
-                <Switch
-                  label="背面遮挡剔除"
-                  isLabelHidden
-                  value={fusionConfig.cullBackface}
-                  onChange={(v) => onUpdateFusionConfig({ cullBackface: v })}
-                />
-              </HStack>
-
-              <HStack justify="between" align="center" width="100%">
-                <Text type="supporting">锁定云台横滚角 0°（防左右晃）</Text>
-                <Switch
-                  label="锁定云台横滚角"
-                  isLabelHidden
-                  value={fusionConfig.lockGimbalRoll}
-                  onChange={(v) => onUpdateFusionConfig({ lockGimbalRoll: v })}
-                />
-              </HStack>
+              <SwitchRow
+                label="视锥虚线与角标"
+                value={fusionConfig.showFrustum}
+                onChange={(v) => onUpdateFusionConfig({ showFrustum: v })}
+              />
+              <SwitchRow
+                label="三维历史航迹"
+                value={fusionConfig.showTrail}
+                onChange={(v) => onUpdateFusionConfig({ showTrail: v })}
+              />
+              <SwitchRow
+                label="激光测距准星"
+                value={fusionConfig.showLaserTarget}
+                onChange={(v) => onUpdateFusionConfig({ showLaserTarget: v })}
+              />
+              <SwitchRow
+                label="建筑背面遮挡剔除"
+                value={fusionConfig.cullBackface}
+                onChange={(v) => onUpdateFusionConfig({ cullBackface: v })}
+              />
+              <SwitchRow
+                label="锁定云台横滚角 0°"
+                value={fusionConfig.lockGimbalRoll}
+                onChange={(v) => onUpdateFusionConfig({ lockGimbalRoll: v })}
+              />
 
               <Slider
-                label="云台/位姿防抖平滑"
+                label="位姿防抖平滑"
                 value={Math.round(fusionConfig.stabilizationStrength * 100)}
                 min={0}
                 max={100}
@@ -608,9 +668,8 @@ export function DrcSettingsDrawer({
                   onUpdateFusionConfig({ stabilizationStrength: val / 100 });
                 }}
               />
-
               <Slider
-                label="视频叠加透明度"
+                label="画面透明度"
                 value={Math.round(fusionConfig.opacity * 100)}
                 min={10}
                 max={100}
@@ -621,15 +680,11 @@ export function DrcSettingsDrawer({
                   onUpdateFusionConfig({ opacity: val / 100 });
                 }}
               />
-            </VStack>
+            </CockpitSection>
 
-            <Divider />
-
-            <VStack gap={2} width="100%">
-              <HStack justify="between" align="center" width="100%">
-                <Text type="supporting" color="secondary" weight="semibold">
-                  时延与姿态校准
-                </Text>
+            <CockpitSection
+              title="时延与姿态微调"
+              trailing={
                 <Button
                   size="sm"
                   variant="ghost"
@@ -651,8 +706,8 @@ export function DrcSettingsDrawer({
                     })
                   }
                 />
-              </HStack>
-
+              }
+            >
               <Slider
                 label="图传时延补偿"
                 value={fusionConfig.videoDelayMs}
@@ -665,7 +720,6 @@ export function DrcSettingsDrawer({
                   onUpdateFusionConfig({ videoDelayMs: val });
                 }}
               />
-
               <Slider
                 label="高度基准偏移"
                 value={fusionConfig.heightOffsetM}
@@ -678,9 +732,8 @@ export function DrcSettingsDrawer({
                   onUpdateFusionConfig({ heightOffsetM: val });
                 }}
               />
-
               <Slider
-                label="偏航角微调 (Yaw)"
+                label="偏航微调 (Yaw)"
                 value={fusionConfig.yawOffsetDeg}
                 min={-15}
                 max={15}
@@ -691,9 +744,8 @@ export function DrcSettingsDrawer({
                   onUpdateFusionConfig({ yawOffsetDeg: val });
                 }}
               />
-
               <Slider
-                label="俯仰角微调 (Pitch)"
+                label="俯仰微调 (Pitch)"
                 value={fusionConfig.pitchOffsetDeg}
                 min={-15}
                 max={15}
@@ -704,9 +756,8 @@ export function DrcSettingsDrawer({
                   onUpdateFusionConfig({ pitchOffsetDeg: val });
                 }}
               />
-
               <Slider
-                label="横滚角微调 (Roll)"
+                label="横滚微调 (Roll)"
                 value={fusionConfig.rollOffsetDeg}
                 min={-10}
                 max={10}
@@ -717,9 +768,8 @@ export function DrcSettingsDrawer({
                   onUpdateFusionConfig({ rollOffsetDeg: val });
                 }}
               />
-
               <Slider
-                label="视场角缩放 (FOV)"
+                label="视场缩放 (FOV)"
                 value={Math.round(fusionConfig.fovScale * 100)}
                 min={80}
                 max={120}
@@ -730,48 +780,8 @@ export function DrcSettingsDrawer({
                   onUpdateFusionConfig({ fovScale: val / 100 });
                 }}
               />
-            </VStack>
-          </VStack>
-        )}
-
-        {tab === "logs" && (
-          <VStack gap={1.5} width="100%">
-            {!drcSession || drcSession.logs.length === 0 ? (
-              <Text type="supporting" color="secondary">
-                暂无回执记录。
-              </Text>
-            ) : (
-              drcSession.logs.map((entry) => (
-                <HStack
-                  key={entry.id}
-                  gap={1.5}
-                  align="start"
-                  width="100%"
-                  padding={2}
-                  className="rounded-md border border-white/10 bg-black/30"
-                >
-                  <StatusDot
-                    variant={
-                      entry.level === "error"
-                        ? "error"
-                        : entry.level === "warning"
-                          ? "warning"
-                          : entry.level === "success"
-                            ? "success"
-                            : "neutral"
-                    }
-                    label={entry.level}
-                  />
-                  <VStack gap={0.5} className="min-w-0 flex-1">
-                    <Text type="supporting" className="break-all">
-                      {entry.text}
-                    </Text>
-                    <Code color="secondary">{formatTime(entry.timestamp)}</Code>
-                  </VStack>
-                </HStack>
-              ))
-            )}
-          </VStack>
+            </CockpitSection>
+          </>
         )}
       </VStack>
     </VStack>

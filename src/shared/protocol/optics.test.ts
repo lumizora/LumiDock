@@ -174,4 +174,51 @@ describe("aircraft optical intrinsics & pose interpolation", () => {
     }
     expect(lastPitch).toBeGreaterThan(-18);
   });
+
+  it("locks out 2Hz stepped ±0.2° gimbal quantization bounce at max stabilization strength", () => {
+    const stabilizer = new AdaptivePoseStabilizer();
+    const yawOutputs: number[] = [];
+
+    // 先以中心角 109.6° 初始化，再复现真机悬停场景：2Hz 常规 OSD 云台偏航每 300ms 在 109.5° 与 109.7° 来回台阶跳变
+    stabilizer.update(
+      {
+        timestamp: 19_983,
+        latitude: 35.123456,
+        longitude: 118.654321,
+        height: 80,
+        headingDeg: 109.6,
+        gimbalYawDeg: 109.6,
+        gimbalPitchDeg: 0,
+        gimbalRollDeg: 0,
+        zoomFactor: 1,
+      },
+      19_983,
+      { strength: 1.0, lockGimbalRoll: true },
+    );
+
+    for (let i = 0; i < 180; i++) {
+      const now = 20_000 + i * 16.67;
+      const stepPhase = Math.floor((i * 16.67) / 300) % 2;
+      const steppedYaw = stepPhase === 0 ? 109.5 : 109.7;
+      const out = stabilizer.update(
+        {
+          timestamp: now,
+          latitude: 35.123456 + (stepPhase === 0 ? 0 : 0.0000018),
+          longitude: 118.654321,
+          height: 80 + (stepPhase === 0 ? 0 : 0.15),
+          headingDeg: 109.6,
+          gimbalYawDeg: steppedYaw,
+          gimbalPitchDeg: 0,
+          gimbalRollDeg: 0,
+          zoomFactor: 1,
+        },
+        now,
+        { strength: 1.0, lockGimbalRoll: true },
+      );
+      if (i >= 30) yawOutputs.push(out.gimbalYawDeg);
+    }
+
+    const peakToPeak = Math.max(...yawOutputs) - Math.min(...yawOutputs);
+    expect(peakToPeak).toBeLessThan(0.015);
+  });
 });

@@ -37,7 +37,7 @@ export const SUBSCRIBE_TOPICS = [
 const MAIN_FLUSH_MS = 500;
 const MAIN_BACKGROUND_FLUSH_MS = 2000;
 const DRC_FAST_FLUSH_MS = 40;
-const DRC_NORMAL_FLUSH_MS = 350;
+const DRC_NORMAL_FLUSH_MS = 100;
 const BATCH_MAX_SIZE = 200;
 const LOCAL_ECHO_TTL_MS = 5_000;
 
@@ -60,6 +60,7 @@ let mainFlushTimer: ReturnType<typeof setTimeout> | null = null;
 let drcMessageBuffer: MqttMessageEvent[] = [];
 let drcCoalescedTelemetry = new Map<string, MqttMessageEvent>();
 let drcFlushTimer: ReturnType<typeof setTimeout> | null = null;
+let drcFlushIsFast = false;
 
 function setCoalescedEvent(
   map: Map<string, MqttMessageEvent>,
@@ -216,6 +217,7 @@ function flushDrcBuffer(): void {
     clearTimeout(drcFlushTimer);
     drcFlushTimer = null;
   }
+  drcFlushIsFast = false;
   if (drcMessageBuffer.length === 0 && drcCoalescedTelemetry.size === 0) return;
   const drcWins = getLiveWindows("drc");
   if (drcWins.length === 0) {
@@ -263,7 +265,13 @@ function enqueueTelemetryForRenderer(message: MqttMessageEvent): void {
     if (drcMessageBuffer.length + drcCoalescedTelemetry.size >= BATCH_MAX_SIZE) {
       flushDrcBuffer();
     } else if (!drcFlushTimer) {
+      drcFlushIsFast = isDrcUp;
       drcFlushTimer = setTimeout(flushDrcBuffer, isDrcUp ? DRC_FAST_FLUSH_MS : DRC_NORMAL_FLUSH_MS);
+    } else if (isDrcUp && !drcFlushIsFast) {
+      // 防止常规 osd/state 启动的慢定时器把后续到达的 10Hz drc/up 憋住造成位姿台阶跳变
+      clearTimeout(drcFlushTimer);
+      drcFlushIsFast = true;
+      drcFlushTimer = setTimeout(flushDrcBuffer, DRC_FAST_FLUSH_MS);
     }
   }
 

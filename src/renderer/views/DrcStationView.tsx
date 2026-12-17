@@ -49,7 +49,9 @@ import {
   ArrowDown,
   Camera,
   Circle,
+  CircleDot,
   Crosshair,
+  FolderOpen,
   Gamepad2,
   Globe2,
   Home,
@@ -85,6 +87,7 @@ import {
   TacticalRadarCard,
   VirtualJoystickPad,
 } from "@/features/drc/DrcHudWidgets";
+import { DrcLogConsole } from "@/features/drc/DrcLogConsole";
 import { type DrcDrawerTab, DrcSettingsDrawer } from "@/features/drc/DrcSettingsDrawer";
 import {
   type DrcStreamConfig,
@@ -97,6 +100,11 @@ import {
   loadCesiumFusionConfig,
   saveCesiumFusionConfig,
 } from "@/features/drc/fusionConfig";
+import {
+  formatRecordingBytes,
+  formatRecordingDuration,
+  useCockpitRecorder,
+} from "@/features/drc/useCockpitRecorder";
 import { useDrcFlightLoop } from "@/features/drc/useDrcFlightLoop";
 
 const DrcCesiumStage = lazy(() =>
@@ -189,6 +197,7 @@ export const DrcStationView = () => {
   const setDrcModePhase = useDrcStore((s) => s.setDrcModePhase);
   const pushLocalLog = useDrcStore((s) => s.pushLocalLog);
   const clearTrail = useDrcStore((s) => s.clearTrail);
+  const clearLogs = useDrcStore((s) => s.clearLogs);
 
   const isMqttConnected = mqttStatus.state === "connected";
   const canPublish = workMode !== "observer";
@@ -244,7 +253,7 @@ export const DrcStationView = () => {
   // 极简桌面覆盖控制：抽屉与虚拟摇杆默认收起，保证 100% 画面沉浸感
   const [stageMode, setStageMode] = useState<DrcStageMode>("video");
   const [liveVideoEl, setLiveVideoEl] = useState<HTMLVideoElement | null>(null);
-  const lastVideoDimsRef = useRef<{ width: number; height: number } | null>(null);
+  const lastFittedRatioRef = useRef<number | null>(null);
   const [fusionConfig, setFusionConfig] = useState<CesiumFusionConfig>(() =>
     loadCesiumFusionConfig(),
   );
@@ -258,6 +267,7 @@ export const DrcStationView = () => {
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<DrcDrawerTab>("flight");
+  const [logConsoleOpen, setLogConsoleOpen] = useState(false);
   const [showVirtualSticks, setShowVirtualSticks] = useState(false);
   const [isWindowMaximized, setIsWindowMaximized] = useState(false);
   const [coverWhenMaximized, setCoverWhenMaximized] = useState(false);
@@ -383,13 +393,33 @@ export const DrcStationView = () => {
     },
   });
 
+  const cockpitRecorder = useCockpitRecorder({
+    onLog: (level, text) => {
+      pushLocalLog(gatewaySn, level, text);
+    },
+  });
+
+  const handleToggleCockpitRecording = useCallback(() => {
+    if (cockpitRecorder.isRecording) {
+      cockpitRecorder.stopRecording();
+    } else {
+      void cockpitRecorder.startRecording(dockName || dockSn);
+    }
+  }, [cockpitRecorder, dockName, dockSn]);
+
   const openDrawer = (targetTab: DrcDrawerTab) => {
+    setLogConsoleOpen(false);
     if (drawerOpen && drawerTab === targetTab) {
       setDrawerOpen(false);
     } else {
       setDrawerTab(targetTab);
       setDrawerOpen(true);
     }
+  };
+
+  const toggleLogConsole = () => {
+    setDrawerOpen(false);
+    setLogConsoleOpen((open) => !open);
   };
 
   const openEnterDialog = () => {
@@ -634,18 +664,6 @@ export const DrcStationView = () => {
     }
   }, [autoRetryUntil, streamState]);
 
-  // 仅在纯图传模式下锁定视频原生比例；切至三维融合或分屏时释放比例锁定方便自由宽屏拉伸
-  useEffect(() => {
-    if (stageMode === "video") {
-      const dims = lastVideoDimsRef.current;
-      if (dims) {
-        void window.commands.windowFitAspectRatio(dims.width, dims.height);
-      }
-    } else {
-      void window.commands.windowFitAspectRatio(0, 0);
-    }
-  }, [stageMode]);
-
   // 自动匹配当前机场/飞行器光学规格（Dock 2 M3D/M3TD · Dock 3 M4D/M4TD · Dock 4 M5TD）
   const opticalProfile = useMemo(
     () => resolveOpticalProfile(dock, aircraft, selectedPayload),
@@ -754,8 +772,12 @@ export const DrcStationView = () => {
 
   const handleVideoDimensions = useCallback(
     (w: number, h: number) => {
-      lastVideoDimsRef.current = { width: w, height: h };
-      if (stageMode === "video") {
+      if (w <= 0 || h <= 0) return;
+      const ratio = w / h;
+      const prev = lastFittedRatioRef.current;
+      // 仅在首次起流或镜头画幅比例实际变化（如 16:9 ↔ 4:3）时自适应一次窗口，切换 Tab 永不晃动窗口
+      if (stageMode === "video" && (prev === null || Math.abs(prev - ratio) > 0.02)) {
+        lastFittedRatioRef.current = ratio;
         void window.commands.windowFitAspectRatio(w, h);
       }
     },
@@ -769,6 +791,10 @@ export const DrcStationView = () => {
   const handleClearTrail = useCallback(() => {
     clearTrail(gatewaySn);
   }, [clearTrail, gatewaySn]);
+
+  const handleClearLogs = useCallback(() => {
+    clearLogs(gatewaySn);
+  }, [clearLogs, gatewaySn]);
 
   return (
     <VStack width="100vw" height="100vh" className="relative overflow-hidden select-none bg-black">
@@ -859,8 +885,8 @@ export const DrcStationView = () => {
         gap={3}
         className="title-bar absolute top-0 left-0 right-0 z-30 border-b border-white/10 bg-black/70 backdrop-blur-md"
       >
-        {/* 左：设备名 + DRC 链路胶囊（flex-1 独立占位，内部数值变化绝不推动居中视图 Tab） */}
-        <HStack align="center" gap={2} className="no-drag min-w-0 flex-1">
+        {/* 左：设备名 + DRC 链路胶囊（flex-1 保持居中锁位；外层不加 no-drag，留白区域可正常拖拽窗口） */}
+        <HStack align="center" gap={2} className="min-w-0 flex-1">
           <Icon icon={RadioTower} size="sm" color="accent" />
           <Text weight="semibold" className="whitespace-nowrap">
             {dockName}
@@ -888,7 +914,7 @@ export const DrcStationView = () => {
             />
           </HStack>
           {!isDrcActive && canPublish && isMqttConnected && (
-            <>
+            <HStack align="center" gap={1.5} className="no-drag shrink-0">
               <Button
                 size="sm"
                 variant="secondary"
@@ -903,7 +929,7 @@ export const DrcStationView = () => {
                 label="进入 DRC"
                 onClick={openEnterDialog}
               />
-            </>
+            </HStack>
           )}
           {isDrcActive && flightLoop.sendHz > 0 && (
             <HStack align="center" className="shrink-0 tabular-nums">
@@ -933,92 +959,114 @@ export const DrcStationView = () => {
           </SegmentedControl>
         </HStack>
 
-        {/* 右：精简航空状态条（安全锁 / 信号 / RTK / 电量 / 窗口控制） */}
-        <HStack align="center" justify="end" gap={2} className="no-drag min-w-0 flex-1">
-          <Button
-            size="sm"
-            variant={canPublish ? "secondary" : "destructive"}
-            icon={<Icon icon={canPublish ? ShieldCheck : ShieldAlert} size="xsm" />}
-            label={canPublish ? "主动调试" : "只读锁定"}
-            onClick={() => {
-              const next: WorkMode = canPublish ? "observer" : "active";
-              void setWorkMode(next);
-            }}
-          />
+        {/* 右：精简航空状态条（外层 flex-1 保留左侧留白可拖拽，仅交互控件区域标记 no-drag） */}
+        <HStack align="center" justify="end" className="min-w-0 flex-1">
+          <HStack align="center" gap={2} className="no-drag">
+            {cockpitRecorder.isRecording && (
+              <HStack
+                align="center"
+                gap={1.5}
+                paddingInline={2}
+                paddingBlock={0.5}
+                className="rounded-full border border-red-500/40 bg-red-500/15"
+              >
+                <StatusDot variant="error" label="正在录屏" />
+                <Text
+                  type="supporting"
+                  weight="semibold"
+                  hasTabularNumbers
+                  className="font-mono text-red-400"
+                >
+                  REC {formatRecordingDuration(cockpitRecorder.elapsedSec)}
+                </Text>
+              </HStack>
+            )}
 
-          <HStack align="center" gap={1.5}>
-            <StatusDot
-              variant={isMqttConnected ? "success" : "error"}
-              label={isMqttConnected ? "在线" : "断开"}
+            <Button
+              size="sm"
+              variant={canPublish ? "secondary" : "destructive"}
+              icon={<Icon icon={canPublish ? ShieldCheck : ShieldAlert} size="xsm" />}
+              label={canPublish ? "主动调试" : "只读锁定"}
+              onClick={() => {
+                const next: WorkMode = canPublish ? "observer" : "active";
+                void setWorkMode(next);
+              }}
             />
-            <Icon icon={Signal} size="xsm" color="success" />
-            <Text type="supporting" color="secondary" hasTabularNumbers>
-              {sdrDelayMs !== null ? `${sdrDelayMs}ms` : isMqttConnected ? "4G" : "离线"}
-            </Text>
-          </HStack>
 
-          {(() => {
-            // 优先显示飞行器 RTK 状态；飞行器在舱关机未上报时回退显示机场自身 RTK 搜星状态
-            // DJI Cloud API position_state.is_fixed: 0未开始 1收敛中 2收敛成功 3收敛失败
-            const posState = aircraft?.position_state ?? dock?.position_state ?? null;
-            const rtkFixed = posState?.is_fixed === 2 || posState?.quality === 10;
-            const rtkVariant =
-              posState == null
-                ? "neutral"
-                : rtkFixed
-                  ? "success"
-                  : posState.is_fixed === 3
+            <HStack align="center" gap={1.5}>
+              <StatusDot
+                variant={isMqttConnected ? "success" : "error"}
+                label={isMqttConnected ? "在线" : "断开"}
+              />
+              <Icon icon={Signal} size="xsm" color="success" />
+              <Text type="supporting" color="secondary" hasTabularNumbers>
+                {sdrDelayMs !== null ? `${sdrDelayMs}ms` : isMqttConnected ? "4G" : "离线"}
+              </Text>
+            </HStack>
+
+            {(() => {
+              // 优先显示飞行器 RTK 状态；飞行器在舱关机未上报时回退显示机场自身 RTK 搜星状态
+              // DJI Cloud API position_state.is_fixed: 0未开始 1收敛中 2收敛成功 3收敛失败
+              const posState = aircraft?.position_state ?? dock?.position_state ?? null;
+              const rtkFixed = posState?.is_fixed === 2 || posState?.quality === 10;
+              const rtkVariant =
+                posState == null
+                  ? "neutral"
+                  : rtkFixed
+                    ? "success"
+                    : posState.is_fixed === 3
+                      ? "error"
+                      : "warning";
+              const rtkCount = posState?.rtk_number ?? posState?.gps_number ?? null;
+              const rtkLabel =
+                rtkCount == null
+                  ? "RTK --"
+                  : rtkFixed
+                    ? `RTK ${rtkCount}`
+                    : posState?.is_fixed === 1
+                      ? `RTK ${rtkCount} 收敛中`
+                      : `RTK ${rtkCount}`;
+              return <Badge variant={rtkVariant} label={rtkLabel} />;
+            })()}
+
+            <Badge
+              variant={
+                batteryPct === null
+                  ? "neutral"
+                  : batteryPct <= 20
                     ? "error"
-                    : "warning";
-            const rtkCount = posState?.rtk_number ?? posState?.gps_number ?? null;
-            const rtkLabel =
-              rtkCount == null
-                ? "RTK --"
-                : rtkFixed
-                  ? `RTK ${rtkCount}`
-                  : posState?.is_fixed === 1
-                    ? `RTK ${rtkCount} 收敛中`
-                    : `RTK ${rtkCount}`;
-            return <Badge variant={rtkVariant} label={rtkLabel} />;
-          })()}
-
-          <Badge
-            variant={
-              batteryPct === null
-                ? "neutral"
-                : batteryPct <= 20
-                  ? "error"
-                  : batteryPct <= 35
-                    ? "warning"
-                    : "success"
-            }
-            label={`⚡ ${batteryPct ?? "--"}%`}
-          />
-
-          <Divider orientation="vertical" />
-
-          <HStack align="center" gap={0.5}>
-            <IconButton
-              label="最小化"
-              variant="ghost"
-              size="sm"
-              icon={<Icon icon={Minus} size="sm" />}
-              onClick={() => void window.commands.windowMinimize()}
+                    : batteryPct <= 35
+                      ? "warning"
+                      : "success"
+              }
+              label={`⚡ ${batteryPct ?? "--"}%`}
             />
-            <IconButton
-              label="最大化"
-              variant="ghost"
-              size="sm"
-              icon={<Icon icon={Square} size="xsm" />}
-              onClick={() => void window.commands.windowMaximize()}
-            />
-            <IconButton
-              label="关闭"
-              variant="ghost"
-              size="sm"
-              icon={<Icon icon={X} size="sm" />}
-              onClick={() => void window.commands.windowClose()}
-            />
+
+            <Divider orientation="vertical" />
+
+            <HStack align="center" gap={0.5}>
+              <IconButton
+                label="最小化"
+                variant="ghost"
+                size="sm"
+                icon={<Icon icon={Minus} size="sm" />}
+                onClick={() => void window.commands.windowMinimize()}
+              />
+              <IconButton
+                label="最大化"
+                variant="ghost"
+                size="sm"
+                icon={<Icon icon={Square} size="xsm" />}
+                onClick={() => void window.commands.windowMaximize()}
+              />
+              <IconButton
+                label="关闭"
+                variant="ghost"
+                size="sm"
+                icon={<Icon icon={X} size="sm" />}
+                onClick={() => void window.commands.windowClose()}
+              />
+            </HStack>
           </HStack>
         </HStack>
       </HStack>
@@ -1331,7 +1379,7 @@ export const DrcStationView = () => {
           </HStack>
         )}
 
-        <HStack align="end" gap={3}>
+        <HStack align="end" gap={2}>
           {showVirtualSticks && (
             <VirtualJoystickPad
               title="油门 / 偏航"
@@ -1372,7 +1420,36 @@ export const DrcStationView = () => {
         </HStack>
       </VStack>
 
-      {/* 8. 右下角：极简工具胶囊（三维校准 / 虚拟摇杆 / 满屏填充 / 回执日志 / 设置抽屉） */}
+      {/* 8. 右下角：极简工具胶囊（三维校准 / 满屏填充 / 座舱录屏 / 虚拟摇杆 / 回执日志 / 设置抽屉） */}
+      {cockpitRecorder.savedNotice && !drawerOpen && !logConsoleOpen && (
+        <HStack
+          align="center"
+          gap={2}
+          paddingInline={3}
+          paddingBlock={1.5}
+          className="absolute right-4 bottom-16 z-20 rounded-xl border border-white/15 bg-black/80 backdrop-blur-md shadow-xl"
+        >
+          <StatusDot variant="success" label="已保存" />
+          <Text type="supporting" hasTabularNumbers>
+            录屏已保存 · {formatRecordingBytes(cockpitRecorder.savedNotice.bytesWritten)}
+          </Text>
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={<Icon icon={FolderOpen} size="xsm" />}
+            label="打开目录"
+            onClick={() => void cockpitRecorder.revealLastRecording()}
+          />
+          <IconButton
+            size="sm"
+            variant="ghost"
+            label="关闭提示"
+            icon={<Icon icon={X} size="xsm" />}
+            onClick={cockpitRecorder.dismissSavedNotice}
+          />
+        </HStack>
+      )}
+
       <HStack
         gap={1}
         padding={1.5}
@@ -1398,6 +1475,18 @@ export const DrcStationView = () => {
         )}
         <Button
           size="sm"
+          variant={cockpitRecorder.isRecording ? "destructive" : "ghost"}
+          icon={<Icon icon={cockpitRecorder.isRecording ? Square : CircleDot} size="xsm" />}
+          label={
+            cockpitRecorder.isRecording
+              ? formatRecordingDuration(cockpitRecorder.elapsedSec)
+              : "录屏"
+          }
+          isDisabled={cockpitRecorder.isBusy}
+          onClick={handleToggleCockpitRecording}
+        />
+        <Button
+          size="sm"
           variant={showVirtualSticks ? "primary" : "ghost"}
           icon={<Icon icon={Gamepad2} size="xsm" />}
           label="摇杆"
@@ -1405,23 +1494,30 @@ export const DrcStationView = () => {
         />
         <Button
           size="sm"
-          variant={drawerOpen && drawerTab === "logs" ? "primary" : "ghost"}
+          variant={logConsoleOpen ? "primary" : "ghost"}
           icon={<Icon icon={ScrollText} size="xsm" />}
           label="日志"
-          onClick={() => openDrawer("logs")}
+          onClick={toggleLogConsole}
         />
         <Button
           size="sm"
-          variant={
-            drawerOpen && drawerTab !== "logs" && drawerTab !== "fusion" ? "primary" : "ghost"
-          }
+          variant={drawerOpen && drawerTab !== "fusion" ? "primary" : "ghost"}
           icon={<Icon icon={Settings2} size="xsm" />}
           label="设置"
           onClick={() => openDrawer("flight")}
         />
       </HStack>
 
-      {/* 9. 右侧滑出式工程设置抽屉（关闭时不挂载，零高频渲染开销） */}
+      {/* 9. 独立悬浮飞行回执控制台（右下方轻盈浮窗，不与参数面板混杂） */}
+      {logConsoleOpen && (
+        <DrcLogConsole
+          logs={drcSession?.logs ?? []}
+          onClear={handleClearLogs}
+          onClose={() => setLogConsoleOpen(false)}
+        />
+      )}
+
+      {/* 10. 右侧悬浮暗夜座舱设置面板（关闭时不挂载，零高频渲染开销） */}
       {drawerOpen && (
         <DrcSettingsDrawer
           isOpen={drawerOpen}
@@ -1477,6 +1573,11 @@ export const DrcStationView = () => {
           fusionConfig={fusionConfig}
           onUpdateFusionConfig={updateFusionConfig}
           opticalProfile={opticalProfile}
+          recordIncludeAudio={cockpitRecorder.includeAudio}
+          onChangeRecordIncludeAudio={cockpitRecorder.setIncludeAudio}
+          isCockpitRecording={cockpitRecorder.isRecording || cockpitRecorder.isBusy}
+          lastRecordingFileName={cockpitRecorder.lastSaved?.fileName ?? null}
+          onRevealLastRecording={() => void cockpitRecorder.revealLastRecording()}
         />
       )}
 

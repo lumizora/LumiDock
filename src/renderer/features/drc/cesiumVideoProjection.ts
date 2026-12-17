@@ -74,6 +74,54 @@ uniform float u_minGrazingSin;
 
 in vec2 v_textureCoordinates;
 
+vec3 sampleEyePosOrFar(vec2 screenCoord, vec3 originEC, out bool valid) {
+  vec2 uv = screenCoord / czm_viewport.zw;
+  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+    valid = false;
+    return originEC;
+  }
+  float d = texture(depthTexture, uv).r;
+  if (d >= 0.999999) {
+    valid = false;
+    return originEC;
+  }
+  vec4 ec = czm_windowToEyeCoordinates(screenCoord, d);
+  if (abs(ec.w) < 1e-8) {
+    valid = false;
+    return originEC;
+  }
+  valid = true;
+  return ec.xyz / ec.w;
+}
+
+// 4 邻域最小深度跳跃法线重建：在建筑屋顶/墙体边缘自动选取同一平面侧的相邻像素求切线，
+// 彻底消除传统 2×2 dFdx/dFdy 跨越深度悬崖算错法线导致的轮廓锯齿与杂边。
+vec3 reconstructSurfaceNormalEC(vec3 posEC) {
+  vec2 c = gl_FragCoord.xy;
+  bool okL;
+  bool okR;
+  bool okD;
+  bool okU;
+  vec3 posL = sampleEyePosOrFar(c + vec2(-1.0, 0.0), posEC, okL);
+  vec3 posR = sampleEyePosOrFar(c + vec2(1.0, 0.0), posEC, okR);
+  vec3 posD = sampleEyePosOrFar(c + vec2(0.0, -1.0), posEC, okD);
+  vec3 posU = sampleEyePosOrFar(c + vec2(0.0, 1.0), posEC, okU);
+
+  vec3 dxL = posEC - posL;
+  vec3 dxR = posR - posEC;
+  float lenL = okL ? dot(dxL, dxL) : 1e20;
+  float lenR = okR ? dot(dxR, dxR) : 1e20;
+  vec3 dx = lenL < lenR ? dxL : dxR;
+
+  vec3 dyD = posEC - posD;
+  vec3 dyU = posU - posEC;
+  float lenD = okD ? dot(dyD, dyD) : 1e20;
+  float lenU = okU ? dot(dyU, dyU) : 1e20;
+  vec3 dy = lenD < lenU ? dyD : dyU;
+
+  return cross(dx, dy);
+}
+
 void main(void) {
   vec4 sceneColor = texture(colorTexture, v_textureCoordinates);
   if (u_enabled < 0.5 || u_opacity <= 0.001) {
@@ -124,28 +172,26 @@ void main(void) {
     return;
   }
 
-  // 3. 表面法线估算：同时完成背向剔除与掠射角防拉丝抑制（平视时跳过贴地几乎平行的像素）
+  // 3. 边缘保真表面法线估算：同时完成平滑背向剔除与掠射角防拉丝抑制
   float grazingFade = 1.0;
   if (u_cullBackface > 0.5 || u_minGrazingSin > 0.005) {
-    vec3 ddx = dFdx(posEC);
-    vec3 ddy = dFdy(posEC);
-    vec3 surfaceNormalEC = cross(ddx, ddy);
+    vec3 surfaceNormalEC = reconstructSurfaceNormalEC(posEC);
     float normalLen = length(surfaceNormalEC);
     if (normalLen > 1e-6) {
       surfaceNormalEC /= normalLen;
       vec3 toDrone = deltaToDrone / distToDrone;
       float cosIncidence = dot(surfaceNormalEC, toDrone);
-      if (u_cullBackface > 0.5 && cosIncidence < -0.05) {
-        out_FragColor = sceneColor;
-        return;
+      if (u_cullBackface > 0.5) {
+        // 平滑背面过渡替代 0/1 硬切边，消除 OSM 墙体交界处锯齿撕裂
+        grazingFade *= smoothstep(-0.08, 0.04, cosIncidence);
       }
       if (u_minGrazingSin > 0.005) {
         // cosIncidence 即视线与地表的正弦夹角 sin(grazingAngle)
-        grazingFade = smoothstep(u_minGrazingSin * 0.65, u_minGrazingSin * 1.25, cosIncidence);
-        if (grazingFade <= 0.002) {
-          out_FragColor = sceneColor;
-          return;
-        }
+        grazingFade *= smoothstep(u_minGrazingSin * 0.65, u_minGrazingSin * 1.25, cosIncidence);
+      }
+      if (grazingFade <= 0.002) {
+        out_FragColor = sceneColor;
+        return;
       }
     }
   }
@@ -286,6 +332,7 @@ export class CesiumVideoProjector {
   };
   private isFrameValid = false;
   private destroyed = false;
+  private savedViewerFovRad: number | null = null;
   private excludedFeatures: unknown[] = [];
   private lastExpandedSelected: unknown[] = [];
 
@@ -730,9 +777,60 @@ export class CesiumVideoProjector {
     this.cachedFootprint.version += 1;
   }
 
-  /** 将 Cesium 主相机同步到无人机相机第一人称视角（FPV）。 */
+  /**
+   * 将 Cesium 主相机同步到无人机相机第一人称视角（FPV）：
+   * 同步位置、朝向并按窗口宽高比匹配视场角，确保 100% 完整容纳无人机视频画面不裁切，
+   * 窗口多出的两侧或上下区域自然延展显示三维实景底图。
+   */
   public syncViewerToDroneCamera(): void {
     if (this.destroyed || !this.isFrameValid) return;
+
+    const viewerFrustum = this.viewer.camera.frustum;
+    const droneFrustum = this.droneCamera.frustum;
+    if (
+      viewerFrustum instanceof Cesium.PerspectiveFrustum &&
+      droneFrustum instanceof Cesium.PerspectiveFrustum &&
+      typeof droneFrustum.fov === "number" &&
+      typeof droneFrustum.aspectRatio === "number" &&
+      droneFrustum.aspectRatio > 0
+    ) {
+      if (this.savedViewerFovRad === null && typeof viewerFrustum.fov === "number") {
+        this.savedViewerFovRad = viewerFrustum.fov;
+      }
+
+      const canvas = this.viewer.scene.canvas;
+      const viewerAspect =
+        canvas.clientWidth > 0 && canvas.clientHeight > 0
+          ? canvas.clientWidth / canvas.clientHeight
+          : (viewerFrustum.aspectRatio ?? 1);
+      const droneAspect = droneFrustum.aspectRatio;
+
+      const tanHalfDroneH =
+        droneAspect >= 1
+          ? Math.tan(droneFrustum.fov * 0.5)
+          : Math.tan(droneFrustum.fov * 0.5) * droneAspect;
+      const tanHalfDroneV = tanHalfDroneH / droneAspect;
+
+      let tanHalfViewerH: number;
+      let tanHalfViewerV: number;
+      if (viewerAspect >= droneAspect) {
+        // 窗口比视频更宽（如 16:9 全屏看 4:3 视频）：锁死垂直 FOV = 镜头 VFOV，左右延展三维地图
+        tanHalfViewerV = tanHalfDroneV;
+        tanHalfViewerH = tanHalfViewerV * viewerAspect;
+      } else {
+        // 窗口比视频更窄（如分屏窄窗）：锁死水平 FOV = 镜头 HFOV，上下延展三维地图
+        tanHalfViewerH = tanHalfDroneH;
+        tanHalfViewerV = tanHalfViewerH / viewerAspect;
+      }
+
+      const targetFovRad =
+        viewerAspect >= 1 ? 2 * Math.atan(tanHalfViewerH) : 2 * Math.atan(tanHalfViewerV);
+      viewerFrustum.fov = Math.max(
+        Cesium.Math.toRadians(1),
+        Math.min(Cesium.Math.toRadians(140), targetFovRad),
+      );
+    }
+
     this.viewer.camera.setView({
       destination: Cesium.Cartesian3.clone(this.droneCamera.positionWC),
       orientation: {
@@ -740,6 +838,35 @@ export class CesiumVideoProjector {
         up: Cesium.Cartesian3.clone(this.droneCamera.upWC),
       },
     });
+
+    // 同步完 FPV 相机后立刻重算相对投影矩阵，消除 1 帧滞后重影
+    if (droneFrustum instanceof Cesium.PerspectiveFrustum) {
+      Cesium.Matrix4.multiply(
+        this.droneCamera.viewMatrix,
+        this.viewer.camera.inverseViewMatrix,
+        this.scratchRelativeView,
+      );
+      Cesium.Matrix4.multiply(
+        droneFrustum.projectionMatrix,
+        this.scratchRelativeView,
+        this.viewerEyeToDroneClip,
+      );
+      Cesium.Matrix4.multiplyByPoint(
+        this.viewer.camera.viewMatrix,
+        this.droneCamera.positionWC,
+        this.dronePosEC,
+      );
+    }
+  }
+
+  /** 退出机载视角（FPV）后恢复 Cesium 主相机默认视场角。 */
+  public restoreViewerFov(): void {
+    if (this.destroyed || this.savedViewerFovRad === null || this.viewer.isDestroyed()) return;
+    const viewerFrustum = this.viewer.camera.frustum;
+    if (viewerFrustum instanceof Cesium.PerspectiveFrustum) {
+      viewerFrustum.fov = this.savedViewerFovRad;
+    }
+    this.savedViewerFovRad = null;
   }
 
   public destroy(): void {

@@ -123,6 +123,20 @@ export interface IpcApi {
   captureOpenJsonl(): Promise<CaptureOpenResult>;
   hmsExportReport(markdownContent: string): Promise<CaptureFileResult>;
 
+  /** 飞行座舱整窗录屏流式落盘（分片直写磁盘，零渲染进程内存累积）。 */
+  recordingStart(params: {
+    dockName: string;
+    extension: "mp4" | "webm";
+  }): Promise<{ ok: boolean; sessionId?: string; filePath?: string; error?: string }>;
+  recordingWriteChunk(sessionId: string, chunk: Uint8Array): Promise<OperationResult>;
+  recordingStop(sessionId: string): Promise<{
+    ok: boolean;
+    filePath?: string;
+    bytesWritten?: number;
+    error?: string;
+  }>;
+  recordingReveal(filePath: string): Promise<OperationResult>;
+
   /** 窗口控制（无边框窗口的自定义标题栏用）。 */
   windowMinimize(): Promise<void>;
   windowMaximize(): Promise<void>;

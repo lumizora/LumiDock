@@ -361,9 +361,9 @@ export function VirtualJoystickPad({
   const draggingRef = useRef(false);
   const [knob, setKnob] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
-  const size = 104;
+  const size = 78;
   const center = size / 2;
-  const maxTravel = 34;
+  const maxTravel = 24;
 
   const updateFromClientPoint = (clientX: number, clientY: number) => {
     const svg = padRef.current;
@@ -391,11 +391,11 @@ export function VirtualJoystickPad({
     <VStack
       align="center"
       gap={1}
-      padding={2}
-      width={132}
+      padding={1.5}
+      width={106}
       className="rounded-xl border border-white/10 bg-black/55 backdrop-blur-md"
     >
-      <HStack align="center" justify="center" height={18}>
+      <HStack align="center" justify="center" height={16}>
         {isActive ? (
           <Text
             type="supporting"
@@ -403,7 +403,7 @@ export function VirtualJoystickPad({
             weight="medium"
             className="font-mono tabular-nums whitespace-nowrap"
           >
-            {`${verticalLabel} ${verticalValue} · ${horizontalLabel} ${horizontalValue}`}
+            {`${verticalLabel}${verticalValue} ${horizontalLabel}${horizontalValue}`}
           </Text>
         ) : (
           <Text type="supporting" color="secondary" weight="medium" className="whitespace-nowrap">
@@ -452,16 +452,16 @@ export function VirtualJoystickPad({
         />
         <line
           x1={center}
-          y1={12}
+          y1={9}
           x2={center}
-          y2={size - 12}
+          y2={size - 9}
           stroke="rgba(255,255,255,0.12)"
           strokeWidth="0.8"
         />
         <line
-          x1={12}
+          x1={9}
           y1={center}
-          x2={size - 12}
+          x2={size - 9}
           y2={center}
           stroke="rgba(255,255,255,0.12)"
           strokeWidth="0.8"
@@ -469,10 +469,10 @@ export function VirtualJoystickPad({
         <circle
           cx={center + knob.x}
           cy={center + knob.y}
-          r={14}
+          r={11}
           fill={isActive ? "#3b82f6" : "rgba(255,255,255,0.2)"}
           stroke="#ffffff"
-          strokeWidth="1.5"
+          strokeWidth="1.4"
         />
       </svg>
     </VStack>

@@ -55,3 +55,14 @@ export const setDockGenerationArgsSchema = z.object({
   sn: z.string().min(1).max(128),
   generation: dockGenerationSchema,
 });
+
+export const recordingExtensionSchema = z.enum(["mp4", "webm"]);
+export type RecordingExtension = z.infer<typeof recordingExtensionSchema>;
+
+export const recordingStartArgsSchema = z.object({
+  dockName: z.string().min(1).max(128),
+  extension: recordingExtensionSchema,
+});
+
+export const recordingSessionIdSchema = z.string().min(1).max(128);
+export const recordingRevealPathSchema = z.string().min(1).max(1024);
