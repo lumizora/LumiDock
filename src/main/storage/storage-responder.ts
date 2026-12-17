@@ -279,6 +279,31 @@ export async function maybeRespondStorageConfigRequest(
   return true;
 }
 
+function formatFetchError(error: unknown, endpoint: string): string {
+  if (!(error instanceof Error)) return String(error);
+  const cause = error.cause as
+    | { code?: string; address?: string; port?: number; message?: string }
+    | undefined;
+  const code = cause?.code;
+  const target = cause?.address && cause?.port ? `${cause.address}:${cause.port}` : endpoint;
+  if (code === "ECONNREFUSED") {
+    return `连接被拒绝（${target}），请确认 MinIO 已启动、S3 API 端口正确且监听了对应网卡`;
+  }
+  if (code === "ETIMEDOUT" || error.name === "TimeoutError" || error.name === "AbortError") {
+    return `连接超时（${target}），请检查网络连通性或防火墙设置`;
+  }
+  if (code === "ENOTFOUND") {
+    return `域名无法解析（${endpoint}），请检查服务地址拼写`;
+  }
+  if (code === "EHOSTUNREACH" || code === "ENETUNREACH") {
+    return `目标主机不可达（${target}），请检查本机与 MinIO 所在网络是否互通`;
+  }
+  if (cause?.message && cause.message !== error.message) {
+    return `${error.message}（${cause.message}）`;
+  }
+  return error.message;
+}
+
 /** 测试对象存储接管配置（校验字段、MinIO STS 动态签发或 SigV4 桶连通性）。 */
 export async function testStorageResponderConfig(
   config: StorageResponderConfig,
@@ -366,7 +391,7 @@ export async function testStorageResponderConfig(
   } catch (error) {
     return {
       ok: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: formatFetchError(error, endpoint),
     };
   }
 }
