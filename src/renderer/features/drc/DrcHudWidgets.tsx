@@ -1,4 +1,3 @@
-import { Badge } from "@astryxdesign/core/Badge";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
@@ -8,7 +7,7 @@ import {
   DRC_STICK_CENTER,
   type DrcHsiSnapshot,
 } from "@shared/protocol";
-import { Trash2 } from "lucide-react";
+import { Ban } from "lucide-react";
 import { memo, useMemo, useRef, useState } from "react";
 import type { DrcTrailPoint } from "@/stores/drcStore";
 
@@ -393,17 +392,23 @@ export function VirtualJoystickPad({
       align="center"
       gap={1}
       padding={2}
+      width={132}
       className="rounded-xl border border-white/10 bg-black/55 backdrop-blur-md"
     >
-      <HStack align="center" gap={1.5}>
-        <Text type="supporting" color="secondary" weight="medium">
-          {title}
-        </Text>
-        {isActive && (
-          <Badge
-            variant="info"
-            label={`${verticalLabel}:${verticalValue} · ${horizontalLabel}:${horizontalValue}`}
-          />
+      <HStack align="center" justify="center" height={18}>
+        {isActive ? (
+          <Text
+            type="supporting"
+            color="accent"
+            weight="medium"
+            className="font-mono tabular-nums whitespace-nowrap"
+          >
+            {`${verticalLabel} ${verticalValue} · ${horizontalLabel} ${horizontalValue}`}
+          </Text>
+        ) : (
+          <Text type="supporting" color="secondary" weight="medium" className="whitespace-nowrap">
+            {title}
+          </Text>
         )}
       </HStack>
       <svg
@@ -531,9 +536,9 @@ export const TacticalRadarCard = memo(function TacticalRadarCard({
               ? 2000
               : 5000;
 
-    const cx = 84;
-    const cy = 62;
-    const radiusPx = 50;
+    const cx = 88;
+    const cy = 71;
+    const radiusPx = 46;
     const toPx = (east: number, north: number) => ({
       x: cx + (east / rangeMeters) * radiusPx,
       y: cy - (north / rangeMeters) * radiusPx,
@@ -557,30 +562,66 @@ export const TacticalRadarCard = memo(function TacticalRadarCard({
     return { rangeMeters, dronePt, trailPath };
   }, [droneLat, droneLon, hasDrone, hasHome, homeLat, homeLon, trail]);
 
-  const obstacleAlerts = [
-    hsi?.frontMm !== null && (hsi?.frontMm ?? 99999) < 8000
-      ? `前 ${(hsi!.frontMm! / 1000).toFixed(1)}m`
-      : null,
-    hsi?.backMm !== null && (hsi?.backMm ?? 99999) < 8000
-      ? `后 ${(hsi!.backMm! / 1000).toFixed(1)}m`
-      : null,
-    hsi?.leftMm !== null && (hsi?.leftMm ?? 99999) < 8000
-      ? `左 ${(hsi!.leftMm! / 1000).toFixed(1)}m`
-      : null,
-    hsi?.rightMm !== null && (hsi?.rightMm ?? 99999) < 8000
-      ? `右 ${(hsi!.rightMm! / 1000).toFixed(1)}m`
-      : null,
-    hsi?.upDistanceMm !== null && (hsi?.upDistanceMm ?? 99999) < 5000
-      ? `上 ${(hsi!.upDistanceMm! / 1000).toFixed(1)}m`
-      : null,
-    hsi?.downDistanceMm !== null && (hsi?.downDistanceMm ?? 99999) < 3000
-      ? `下 ${(hsi!.downDistanceMm! / 1000).toFixed(1)}m`
-      : null,
-  ].filter((item): item is string => item !== null);
+  // DJI Pilot 2 HSI 水平四向避障扇区（围绕当前机头朝向实时映射，前=0° 右=90° 后=180° 左=270°）
+  const horizontalSectors = useMemo(() => {
+    const raw: Array<{ key: string; offsetDeg: number; mm: number | null }> = [
+      { key: "front", offsetDeg: 0, mm: hsi?.frontMm ?? null },
+      { key: "right", offsetDeg: 90, mm: hsi?.rightMm ?? null },
+      { key: "back", offsetDeg: 180, mm: hsi?.backMm ?? null },
+      { key: "left", offsetDeg: 270, mm: hsi?.leftMm ?? null },
+    ];
+    const cx = 88;
+    const cy = 71;
+    const polar = (r: number, deg: number) => {
+      const rad = ((deg - 90) * Math.PI) / 180;
+      return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+    };
+    const buildArc = (r: number, startDeg: number, endDeg: number) => {
+      const p1 = polar(r, startDeg);
+      const p2 = polar(r, endDeg);
+      return `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} A ${r} ${r} 0 0 1 ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+    };
+    const buildBand = (rIn: number, rOut: number, startDeg: number, endDeg: number) => {
+      const o1 = polar(rOut, startDeg);
+      const o2 = polar(rOut, endDeg);
+      const i2 = polar(rIn, endDeg);
+      const i1 = polar(rIn, startDeg);
+      return `M ${o1.x.toFixed(1)} ${o1.y.toFixed(1)} A ${rOut} ${rOut} 0 0 1 ${o2.x.toFixed(1)} ${o2.y.toFixed(1)} L ${i2.x.toFixed(1)} ${i2.y.toFixed(1)} A ${rIn} ${rIn} 0 0 0 ${i1.x.toFixed(1)} ${i1.y.toFixed(1)} Z`;
+    };
+
+    return raw
+      .filter((s) => typeof s.mm === "number" && s.mm > 0 && s.mm < 8000)
+      .map((s) => {
+        const distM = (s.mm as number) / 1000;
+        const isDanger = distM < 3.5;
+        const centerDeg = headingDeg + s.offsetDeg;
+        const startDeg = centerDeg - 32;
+        const endDeg = centerDeg + 32;
+        const labelPt = polar(60.5, centerDeg);
+        return {
+          key: s.key,
+          distText: `${distM.toFixed(1)}m`,
+          isDanger,
+          arcPath: buildArc(50, startDeg, endDeg),
+          bandPath: buildBand(41, 49.5, startDeg, endDeg),
+          labelX: labelPt.x,
+          labelY: labelPt.y,
+        };
+      });
+  }, [headingDeg, hsi?.backMm, hsi?.frontMm, hsi?.leftMm, hsi?.rightMm]);
+
+  const upDistM =
+    typeof hsi?.upDistanceMm === "number" && hsi.upDistanceMm > 0 && hsi.upDistanceMm < 5000
+      ? hsi.upDistanceMm / 1000
+      : null;
+  const downDistM =
+    typeof hsi?.downDistanceMm === "number" && hsi.downDistanceMm > 0 && hsi.downDistanceMm < 3000
+      ? hsi.downDistanceMm / 1000
+      : null;
 
   return (
     <VStack
-      width={184}
+      width={192}
       gap={1}
       padding={2}
       className="rounded-xl border border-white/10 bg-black/65 backdrop-blur-md shadow-lg"
@@ -595,46 +636,83 @@ export const TacticalRadarCard = memo(function TacticalRadarCard({
             size="sm"
             variant="ghost"
             label="清除轨迹"
-            icon={<Icon icon={Trash2} size="xsm" />}
+            icon={<Icon icon={Ban} size="xsm" />}
             onClick={onClearTrail}
           />
         )}
       </HStack>
 
-      <VStack width="100%" height={124} align="center" justify="center">
-        <svg width="168" height="124" viewBox="0 0 168 124">
-          <title>机场与飞行器相对位置雷达</title>
-          {[18, 34, 50].map((r) => (
+      <VStack width="100%" height={142} align="center" justify="center">
+        <svg width="176" height="142" viewBox="0 0 176 142">
+          <title>机场与飞行器相对位置与避障雷达</title>
+          {[16, 31, 46].map((r) => (
             <circle
               key={r}
-              cx={84}
-              cy={62}
+              cx={88}
+              cy={71}
               r={r}
               fill="none"
               stroke="rgba(255,255,255,0.16)"
-              strokeDasharray={r === 50 ? undefined : "2.5 2.5"}
+              strokeDasharray={r === 46 ? undefined : "2.5 2.5"}
               strokeWidth="0.9"
             />
           ))}
           <line
-            x1={30}
-            y1={62}
+            x1={38}
+            y1={71}
             x2={138}
-            y2={62}
+            y2={71}
             stroke="rgba(255,255,255,0.12)"
             strokeWidth="0.8"
           />
-          <line x1={84} y1={8} x2={84} y2={116} stroke="rgba(255,255,255,0.12)" strokeWidth="0.8" />
+          <line
+            x1={88}
+            y1={21}
+            x2={88}
+            y2={121}
+            stroke="rgba(255,255,255,0.12)"
+            strokeWidth="0.8"
+          />
           <text
-            x={84}
-            y={10}
+            x={88}
+            y={34}
             textAnchor="middle"
-            fill="rgba(255,255,255,0.55)"
-            fontSize="8.5"
+            fill="rgba(255,255,255,0.45)"
+            fontSize="8"
+            fontWeight="600"
             fontFamily="var(--font-family-code)"
           >
             N
           </text>
+
+          {/* 水平四向 HSI 避障空间告警弧与径向距离 */}
+          {horizontalSectors.map((sec) => (
+            <g key={sec.key}>
+              <path
+                d={sec.bandPath}
+                fill={sec.isDanger ? "rgba(239,68,68,0.2)" : "rgba(245,158,11,0.14)"}
+              />
+              <path
+                d={sec.arcPath}
+                fill="none"
+                stroke={sec.isDanger ? "#ef4444" : "#f59e0b"}
+                strokeWidth={sec.isDanger ? 3 : 2.2}
+                strokeLinecap="round"
+              />
+              <text
+                x={sec.labelX}
+                y={sec.labelY}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fill={sec.isDanger ? "#fca5a5" : "#fcd34d"}
+                fontSize="8.5"
+                fontWeight="600"
+                fontFamily="var(--font-family-code)"
+              >
+                {sec.distText}
+              </text>
+            </g>
+          ))}
 
           {radarData.trailPath && (
             <path
@@ -648,8 +726,8 @@ export const TacticalRadarCard = memo(function TacticalRadarCard({
           )}
 
           {/* 机场原点 H */}
-          <circle cx={84} cy={62} r={7} fill="rgba(0,0,0,0.8)" stroke="#60a5fa" strokeWidth="1.4" />
-          <text x={84} y={65} textAnchor="middle" fill="#ffffff" fontSize="8.5" fontWeight="700">
+          <circle cx={88} cy={71} r={7} fill="rgba(0,0,0,0.8)" stroke="#60a5fa" strokeWidth="1.4" />
+          <text x={88} y={74} textAnchor="middle" fill="#ffffff" fontSize="8.5" fontWeight="700">
             H
           </text>
 
@@ -669,12 +747,27 @@ export const TacticalRadarCard = memo(function TacticalRadarCard({
         </svg>
       </VStack>
 
-      {/* 仅存在近距障碍时显示醒目避障告警条，无障碍时保持极简干净 */}
-      {obstacleAlerts.length > 0 && (
-        <HStack gap={1} wrap="wrap" width="100%">
-          {obstacleAlerts.map((txt) => (
-            <Badge key={txt} variant="warning" label={txt} />
-          ))}
+      {/* 上下净空告警：单行极简无底框等宽微字，不再堆叠换行胶囊 */}
+      {(upDistM !== null || downDistM !== null) && (
+        <HStack justify="center" align="center" gap={3} width="100%">
+          {upDistM !== null && (
+            <Text
+              type="supporting"
+              weight="medium"
+              className={`font-mono tabular-nums whitespace-nowrap ${upDistM < 2 ? "text-red-400" : "text-amber-400"}`}
+            >
+              {`↑ ${upDistM.toFixed(1)}m`}
+            </Text>
+          )}
+          {downDistM !== null && (
+            <Text
+              type="supporting"
+              weight="medium"
+              className={`font-mono tabular-nums whitespace-nowrap ${downDistM < 1.2 ? "text-red-400" : "text-amber-400"}`}
+            >
+              {`↓ ${downDistM.toFixed(1)}m`}
+            </Text>
+          )}
         </HStack>
       )}
     </VStack>

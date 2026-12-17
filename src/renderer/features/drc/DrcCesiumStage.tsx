@@ -75,10 +75,10 @@ const MAX_POSE_HISTORY_MS = 4000;
 const MAX_TRAIL_POINTS = 600;
 const LASER_STALE_TIMEOUT_MS = 3_500;
 const PROPELLER_PIVOT_SPECS: ReadonlyArray<{ name: string; dir: 1 | -1 }> = [
-  { name: "Front_left_|_Propeller_pivot", dir: 1 },
-  { name: "Front_right_|_Propeller_pivot", dir: -1 },
-  { name: "Rear_left_|_Propeller_pivot", dir: -1 },
-  { name: "Rear_right_|_Propeller_pivot", dir: 1 },
+  { name: "Rotor_FL", dir: 1 },
+  { name: "Rotor_FR", dir: -1 },
+  { name: "Rotor_RL", dir: -1 },
+  { name: "Rotor_RR", dir: 1 },
 ];
 
 function isValidCoord(lat: number | null | undefined, lon: number | null | undefined): boolean {

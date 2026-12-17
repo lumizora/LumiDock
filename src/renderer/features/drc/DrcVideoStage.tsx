@@ -119,14 +119,20 @@ export const DrcVideoStage = memo(function DrcVideoStage({
 
   const [state, setState] = useState<StreamConnectionState>("idle");
   const [errorText, setErrorText] = useState<string | null>(null);
-  const [aimMarker, setAimMarker] = useState<{ xPct: number; yPct: number; id: number } | null>(
-    null,
-  );
+  const [aimMarker, setAimMarker] = useState<{
+    xPx: number;
+    yPx: number;
+    viewW: number;
+    viewH: number;
+    id: number;
+  } | null>(null);
   const [dragVisual, setDragVisual] = useState<{
     originX: number;
     originY: number;
     currX: number;
     currY: number;
+    viewW: number;
+    viewH: number;
     pitchSpeed: number;
     yawSpeed: number;
   } | null>(null);
@@ -134,8 +140,8 @@ export const DrcVideoStage = memo(function DrcVideoStage({
     pointerId: number;
     startClientX: number;
     startClientY: number;
-    originPctX: number;
-    originPctY: number;
+    originPxX: number;
+    originPxY: number;
     active: boolean;
     pitchSpeed: number;
     yawSpeed: number;
@@ -393,14 +399,16 @@ export const DrcVideoStage = memo(function DrcVideoStage({
     if (!aimEnabled) return;
     const rect = event.currentTarget.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
-    const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-    const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+    const xPx = Math.max(0, Math.min(rect.width, event.clientX - rect.left));
+    const yPx = Math.max(0, Math.min(rect.height, event.clientY - rect.top));
+    const x = xPx / rect.width;
+    const y = yPx / rect.height;
     const id = Date.now();
-    setAimMarker({ xPct: x * 100, yPct: y * 100, id });
+    setAimMarker({ xPx, yPx, viewW: rect.width, viewH: rect.height, id });
     onAimPoint(x, y);
     window.setTimeout(() => {
       setAimMarker((curr) => (curr?.id === id ? null : curr));
-    }, 1200);
+    }, 1000);
   };
 
   const handlePointerDown = (event: React.PointerEvent<HTMLVideoElement>) => {
@@ -412,8 +420,8 @@ export const DrcVideoStage = memo(function DrcVideoStage({
       pointerId: event.pointerId,
       startClientX: event.clientX,
       startClientY: event.clientY,
-      originPctX: ((event.clientX - rect.left) / rect.width) * 100,
-      originPctY: ((event.clientY - rect.top) / rect.height) * 100,
+      originPxX: Math.max(0, Math.min(rect.width, event.clientX - rect.left)),
+      originPxY: Math.max(0, Math.min(rect.height, event.clientY - rect.top)),
       active: false,
       pitchSpeed: 0,
       yawSpeed: 0,
@@ -453,10 +461,12 @@ export const DrcVideoStage = memo(function DrcVideoStage({
     }
 
     setDragVisual({
-      originX: sess.originPctX,
-      originY: sess.originPctY,
-      currX: Math.max(0, Math.min(100, ((event.clientX - rect.left) / rect.width) * 100)),
-      currY: Math.max(0, Math.min(100, ((event.clientY - rect.top) / rect.height) * 100)),
+      originX: sess.originPxX,
+      originY: sess.originPxY,
+      currX: Math.max(0, Math.min(rect.width, event.clientX - rect.left)),
+      currY: Math.max(0, Math.min(rect.height, event.clientY - rect.top)),
+      viewW: rect.width,
+      viewH: rect.height,
       pitchSpeed,
       yawSpeed,
     });
@@ -492,86 +502,195 @@ export const DrcVideoStage = memo(function DrcVideoStage({
         <track kind="captions" />
       </video>
 
-      {/* 画面拖动云台矢量引导线（camera_screen_drag） */}
-      {dragVisual && (
-        <svg
-          className="absolute inset-0 size-full pointer-events-none z-10"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-        >
-          <title>画面拖动云台方向指示</title>
-          <line
-            x1={dragVisual.originX}
-            y1={dragVisual.originY}
-            x2={dragVisual.currX}
-            y2={dragVisual.currY}
-            stroke="var(--color-accent)"
-            strokeWidth="0.35"
-            strokeDasharray="1.2 0.8"
-          />
-          <circle
-            cx={dragVisual.originX}
-            cy={dragVisual.originY}
-            r="1.1"
-            fill="none"
-            stroke="var(--color-on-dark)"
-            strokeWidth="0.3"
-          />
-          <circle
-            cx={dragVisual.currX}
-            cy={dragVisual.currY}
-            r="1.3"
-            fill="var(--color-accent)"
-            stroke="var(--color-on-dark)"
-            strokeWidth="0.25"
-          />
-        </svg>
-      )}
+      {/* 画面拖动云台矢量摇杆（camera_screen_drag，精密光学仪器风格：纯白细线 + 柔和微阴影 + 航空琥珀高速提示） */}
+      {dragVisual &&
+        (() => {
+          const dx = dragVisual.currX - dragVisual.originX;
+          const dy = dragVisual.currY - dragVisual.originY;
+          const len = Math.hypot(dx, dy);
+          const ux = len > 0.001 ? dx / len : 0;
+          const uy = len > 0.001 ? dy / len : 0;
+          const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+          const intensity = Math.min(1, len / DRAG_FULL_RADIUS_PX);
+          const isFastSlew = intensity > 0.6;
+          const accentStroke = isFastSlew ? "#f59e0b" : "rgba(255,255,255,0.92)";
+          const startOff = 4.5;
+          const endOff = 9;
+          const hasStem = len > startOff + endOff + 2;
+          const sx = dragVisual.originX + ux * startOff;
+          const sy = dragVisual.originY + uy * startOff;
+          const ex = dragVisual.currX - ux * endOff;
+          const ey = dragVisual.currY - uy * endOff;
+          const readoutY =
+            dragVisual.originY > dragVisual.viewH - 36
+              ? dragVisual.originY - 16
+              : dragVisual.originY + 20;
+          const readoutX = Math.max(76, Math.min(dragVisual.viewW - 76, dragVisual.originX));
+          const pitchText = `${dragVisual.pitchSpeed > 0 ? "+" : ""}${dragVisual.pitchSpeed.toFixed(1)}`;
+          const yawText = `${dragVisual.yawSpeed > 0 ? "+" : ""}${dragVisual.yawSpeed.toFixed(1)}`;
 
-      {dragVisual && (
-        <HStack
-          gap={1}
-          className="absolute top-14 left-1/2 -translate-x-1/2 z-20 pointer-events-none"
-        >
-          <Badge
-            variant="info"
-            label={`云台拖动 · P ${dragVisual.pitchSpeed > 0 ? "+" : ""}${dragVisual.pitchSpeed.toFixed(1)}°/s · Y ${dragVisual.yawSpeed > 0 ? "+" : ""}${dragVisual.yawSpeed.toFixed(1)}°/s`}
-          />
-        </HStack>
-      )}
+          return (
+            <svg
+              className="absolute inset-0 size-full pointer-events-none z-10"
+              viewBox={`0 0 ${dragVisual.viewW} ${dragVisual.viewH}`}
+            >
+              <title>画面拖动云台方向指示</title>
+              <defs>
+                <filter id="drc-drag-shadow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feDropShadow
+                    dx="0"
+                    dy="1"
+                    stdDeviation="1.4"
+                    floodColor="#000000"
+                    floodOpacity="0.6"
+                  />
+                </filter>
+                <linearGradient
+                  id="drc-drag-stem-grad"
+                  gradientUnits="userSpaceOnUse"
+                  x1={dragVisual.originX}
+                  y1={dragVisual.originY}
+                  x2={dragVisual.currX}
+                  y2={dragVisual.currY}
+                >
+                  <stop offset="0%" stopColor="rgba(255,255,255,0.32)" />
+                  <stop offset="100%" stopColor={accentStroke} />
+                </linearGradient>
+              </defs>
 
-      {/* 双击指点云台（camera_aim）准星反馈 */}
+              <g filter="url(#drc-drag-shadow)">
+                {/* 极细光学矢量引导线 */}
+                {hasStem && (
+                  <line
+                    x1={sx}
+                    y1={sy}
+                    x2={ex}
+                    y2={ey}
+                    stroke="url(#drc-drag-stem-grad)"
+                    strokeWidth={1.25}
+                    strokeLinecap="round"
+                  />
+                )}
+
+                {/* 起点零点基准环（极克制 8px 镂空微环） */}
+                <circle
+                  cx={dragVisual.originX}
+                  cy={dragVisual.originY}
+                  r={4}
+                  fill="rgba(0,0,0,0.22)"
+                  stroke="rgba(255,255,255,0.88)"
+                  strokeWidth={1.25}
+                />
+
+                {/* 终点镂空光学细环 + 随方向旋转的速率微弧翼（>60% 行程转为航空琥珀橙） */}
+                <g transform={`translate(${dragVisual.currX} ${dragVisual.currY})`}>
+                  <circle
+                    cx={0}
+                    cy={0}
+                    r={8.5}
+                    fill="none"
+                    stroke="rgba(255,255,255,0.92)"
+                    strokeWidth={1.25}
+                  />
+                  {len > 14 && (
+                    <g transform={`rotate(${angleDeg})`}>
+                      <path
+                        d="M 10.2 -7.2 A 12.5 12.5 0 0 1 10.2 7.2"
+                        fill="none"
+                        stroke={accentStroke}
+                        strokeWidth={1.7}
+                        strokeLinecap="round"
+                      />
+                    </g>
+                  )}
+                </g>
+
+                {/* 随手无框等宽微字读数（视线留在目标区域，不需抬头看顶部） */}
+                <text
+                  x={readoutX}
+                  y={readoutY}
+                  textAnchor="middle"
+                  fill={isFastSlew ? "#fbbf24" : "rgba(255,255,255,0.86)"}
+                  fontSize={10.5}
+                  fontWeight={500}
+                  fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                >
+                  {`P ${pitchText}°/s · Y ${yawText}°/s`}
+                </text>
+              </g>
+            </svg>
+          );
+        })()}
+
+      {/* 双击指点云台（camera_aim）光电吊舱极简锁焦框（28×28px 纯白细角标 + 翠绿锁定核 + 160ms 收拢动效） */}
       {aimMarker && (
         <svg
+          key={aimMarker.id}
           className="absolute inset-0 size-full pointer-events-none z-10"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
+          viewBox={`0 0 ${aimMarker.viewW} ${aimMarker.viewH}`}
         >
           <title>指点云台目标准星</title>
-          <circle
-            cx={aimMarker.xPct}
-            cy={aimMarker.yPct}
-            r="2.4"
-            fill="none"
-            stroke="var(--color-accent)"
-            strokeWidth="0.35"
-          />
-          <line
-            x1={aimMarker.xPct - 3.6}
-            y1={aimMarker.yPct}
-            x2={aimMarker.xPct + 3.6}
-            y2={aimMarker.yPct}
-            stroke="var(--color-accent)"
-            strokeWidth="0.25"
-          />
-          <line
-            x1={aimMarker.xPct}
-            y1={aimMarker.yPct - 3.6}
-            x2={aimMarker.xPct}
-            y2={aimMarker.yPct + 3.6}
-            stroke="var(--color-accent)"
-            strokeWidth="0.25"
-          />
+          <defs>
+            <filter id="drc-aim-shadow" x="-40%" y="-40%" width="180%" height="180%">
+              <feDropShadow
+                dx="0"
+                dy="1"
+                stdDeviation="1.4"
+                floodColor="#000000"
+                floodOpacity="0.62"
+              />
+            </filter>
+          </defs>
+          <g
+            transform={`translate(${aimMarker.xPx} ${aimMarker.yPx})`}
+            filter="url(#drc-aim-shadow)"
+          >
+            <animate
+              attributeName="opacity"
+              values="0;1;1;0"
+              keyTimes="0;0.1;0.74;1"
+              dur="0.96s"
+              fill="freeze"
+            />
+            {/* 四角 28×28px 锐角光学 L 型细括弧（160ms 利落收拢锁定） */}
+            <g>
+              <animateTransform
+                attributeName="transform"
+                type="scale"
+                from="1.32"
+                to="1"
+                dur="0.16s"
+                calcMode="spline"
+                keyTimes="0;1"
+                keySplines="0.16 1 0.3 1"
+                fill="freeze"
+              />
+              <path
+                d="M -14 -8 L -14 -14 L -8 -14 M 8 -14 L 14 -14 L 14 -8 M 14 8 L 14 14 L 8 14 M -8 14 L -14 14 L -14 8"
+                fill="none"
+                stroke="rgba(255,255,255,0.96)"
+                strokeWidth={1.25}
+                strokeLinecap="square"
+                strokeLinejoin="miter"
+              />
+            </g>
+
+            {/* 中心翠绿光学锁定核（与右侧三维绿色视锥同源语义） */}
+            <circle cx={0} cy={0} r={2.2} fill="#34d399" />
+
+            {/* 右下角极轻光电吊舱字符微标 */}
+            <text
+              x={17}
+              y={17}
+              fill="rgba(255,255,255,0.75)"
+              fontSize={9}
+              fontWeight={600}
+              letterSpacing={1.2}
+              fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+            >
+              AIM
+            </text>
+          </g>
         </svg>
       )}
 
@@ -626,45 +745,31 @@ export const DrcVideoStage = memo(function DrcVideoStage({
         </VStack>
       )}
 
-      {/* 画面中心极细十字准星（DJI Pilot 2 风格，仅在播放中微弱显现） */}
+      {/* 画面中心等比光学发丝准星（柔和微阴影替代黑底线，通透克制不抢实景） */}
       {state === "playing" && !dragVisual && (
         <svg
-          className="absolute inset-0 size-full pointer-events-none z-10"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
+          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 size-10 pointer-events-none z-10"
+          viewBox="0 0 40 40"
         >
           <title>画面中心参考十字</title>
-          <line
-            x1="48.8"
-            y1="50"
-            x2="49.55"
-            y2="50"
-            stroke="rgba(255,255,255,0.45)"
-            strokeWidth="0.14"
-          />
-          <line
-            x1="50.45"
-            y1="50"
-            x2="51.2"
-            y2="50"
-            stroke="rgba(255,255,255,0.45)"
-            strokeWidth="0.14"
-          />
-          <line
-            x1="50"
-            y1="48"
-            x2="50"
-            y2="49.2"
-            stroke="rgba(255,255,255,0.45)"
-            strokeWidth="0.14"
-          />
-          <line
-            x1="50"
-            y1="50.8"
-            x2="50"
-            y2="52"
-            stroke="rgba(255,255,255,0.45)"
-            strokeWidth="0.14"
+          <defs>
+            <filter id="drc-reticle-shadow" x="-30%" y="-30%" width="160%" height="160%">
+              <feDropShadow
+                dx="0"
+                dy="0.8"
+                stdDeviation="1"
+                floodColor="#000000"
+                floodOpacity="0.48"
+              />
+            </filter>
+          </defs>
+          <path
+            d="M 9 20 L 15 20 M 25 20 L 31 20 M 20 9 L 20 15 M 20 25 L 20 31"
+            fill="none"
+            stroke="rgba(255,255,255,0.62)"
+            strokeWidth={1}
+            strokeLinecap="round"
+            filter="url(#drc-reticle-shadow)"
           />
         </svg>
       )}

@@ -859,30 +859,34 @@ export const DrcStationView = () => {
         gap={3}
         className="title-bar absolute top-0 left-0 right-0 z-30 border-b border-white/10 bg-black/70 backdrop-blur-md"
       >
-        {/* 左：设备名 + DRC 链路胶囊（未建链时直接提供一键抢权/建链） */}
-        <HStack align="center" gap={2} className="no-drag">
+        {/* 左：设备名 + DRC 链路胶囊（flex-1 独立占位，内部数值变化绝不推动居中视图 Tab） */}
+        <HStack align="center" gap={2} className="no-drag min-w-0 flex-1">
           <Icon icon={RadioTower} size="sm" color="accent" />
-          <Text weight="semibold">{dockName}</Text>
-          <Badge
-            variant={
-              isDrcActive
-                ? "success"
-                : drcSession?.drcMode === "entering"
-                  ? "info"
-                  : drcSession?.drcMode === "error"
-                    ? "error"
-                    : "neutral"
-            }
-            label={
-              isDrcActive
-                ? rttMs !== null
-                  ? `DRC · ${rttMs}ms`
-                  : "DRC 在线"
-                : drcSession?.drcMode === "entering"
-                  ? "DRC 建链中…"
-                  : "未建链"
-            }
-          />
+          <Text weight="semibold" className="whitespace-nowrap">
+            {dockName}
+          </Text>
+          <HStack align="center" width={96} className="shrink-0 tabular-nums">
+            <Badge
+              variant={
+                isDrcActive
+                  ? "success"
+                  : drcSession?.drcMode === "entering"
+                    ? "info"
+                    : drcSession?.drcMode === "error"
+                      ? "error"
+                      : "neutral"
+              }
+              label={
+                isDrcActive
+                  ? rttMs !== null
+                    ? `DRC · ${rttMs}ms`
+                    : "DRC 在线"
+                  : drcSession?.drcMode === "entering"
+                    ? "DRC 建链中…"
+                    : "未建链"
+              }
+            />
+          </HStack>
           {!isDrcActive && canPublish && isMqttConnected && (
             <>
               <Button
@@ -902,15 +906,17 @@ export const DrcStationView = () => {
             </>
           )}
           {isDrcActive && flightLoop.sendHz > 0 && (
-            <Badge variant="info" label={`${flightLoop.sendHz} Hz`} />
+            <HStack align="center" className="shrink-0 tabular-nums">
+              <Badge variant="info" label={`${flightLoop.sendHz} Hz`} />
+            </HStack>
           )}
           {aircraftModeLabel && (
             <Badge variant={isReturningHome ? "warning" : "neutral"} label={aircraftModeLabel} />
           )}
         </HStack>
 
-        {/* 中：纯图传 / 三维融合 / 左右分屏模式切换 */}
-        <HStack align="center" className="no-drag">
+        {/* 中：纯图传 / 三维融合 / 左右分屏模式切换（两侧等宽 flex-1，始终严格居中不动） */}
+        <HStack align="center" className="no-drag shrink-0">
           <SegmentedControl
             size="sm"
             label="主画面视图模式"
@@ -928,7 +934,7 @@ export const DrcStationView = () => {
         </HStack>
 
         {/* 右：精简航空状态条（安全锁 / 信号 / RTK / 电量 / 窗口控制） */}
-        <HStack align="center" gap={2} className="no-drag">
+        <HStack align="center" justify="end" gap={2} className="no-drag min-w-0 flex-1">
           <Button
             size="sm"
             variant={canPublish ? "secondary" : "destructive"}
