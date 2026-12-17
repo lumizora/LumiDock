@@ -1420,7 +1420,7 @@ export const DrcStationView = () => {
         </HStack>
       </VStack>
 
-      {/* 8. 右下角：极简工具胶囊（三维校准 / 满屏填充 / 座舱录屏 / 虚拟摇杆 / 回执日志 / 设置抽屉） */}
+      {/* 8. 右下角：极简工具胶囊（满屏填充 / 座舱录屏 / 虚拟摇杆 / 回执日志 / 设置抽屉） */}
       {cockpitRecorder.savedNotice && !drawerOpen && !logConsoleOpen && (
         <HStack
           align="center"
@@ -1455,15 +1455,6 @@ export const DrcStationView = () => {
         padding={1.5}
         className="absolute right-4 bottom-4 z-20 rounded-xl border border-white/10 bg-black/65 backdrop-blur-md shadow-lg"
       >
-        {stageMode !== "video" && (
-          <Button
-            size="sm"
-            variant={drawerOpen && drawerTab === "fusion" ? "primary" : "ghost"}
-            icon={<Icon icon={Globe2} size="xsm" />}
-            label="校准"
-            onClick={() => openDrawer("fusion")}
-          />
-        )}
         {isWindowMaximized && stageMode === "video" && (
           <Button
             size="sm"
@@ -1501,10 +1492,17 @@ export const DrcStationView = () => {
         />
         <Button
           size="sm"
-          variant={drawerOpen && drawerTab !== "fusion" ? "primary" : "ghost"}
+          variant={drawerOpen ? "primary" : "ghost"}
           icon={<Icon icon={Settings2} size="xsm" />}
           label="设置"
-          onClick={() => openDrawer("flight")}
+          onClick={() => {
+            if (drawerOpen) {
+              setDrawerOpen(false);
+            } else {
+              setLogConsoleOpen(false);
+              setDrawerOpen(true);
+            }
+          }}
         />
       </HStack>
 
