@@ -1,5 +1,5 @@
 import { ipcRenderer } from "electron/renderer";
-import type { CloudConfig } from "../shared/dji";
+import type { CloudConfig, StorageResponderConfig } from "../shared/dji";
 import {
   type DockGeneration,
   IPC_EVENTS,
@@ -84,6 +84,8 @@ export const commands: RendererCommands = {
   mediaOpenUrl: (url: string) => ipcRenderer.invoke("media:openUrl", url),
   mediaDownload: (url: string, fileName: string) =>
     ipcRenderer.invoke("media:download", url, fileName),
+  storageTestResponder: (config: StorageResponderConfig) =>
+    ipcRenderer.invoke("storage:testResponder", config),
 
   windowMinimize: () => ipcRenderer.invoke("window:minimize"),
   windowMaximize: () => ipcRenderer.invoke("window:maximize"),

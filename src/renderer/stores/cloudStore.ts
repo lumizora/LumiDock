@@ -1,4 +1,4 @@
-import type { CloudConfig } from "@shared/dji";
+import type { CloudConfig, StorageResponderConfig } from "@shared/dji";
 import type { MqttStatusEvent, OperationResult, WorkMode } from "@shared/ipc";
 import { create } from "zustand";
 
@@ -18,6 +18,13 @@ interface CloudState {
   addCloud: (input: Omit<CloudConfig, "id">) => CloudConfig;
   updateCloud: (id: string, input: Omit<CloudConfig, "id">) => void;
   setCloudMediaBaseUrl: (id: string, mediaBaseUrl: string | undefined) => void;
+  setCloudStorageSettings: (
+    id: string,
+    patch: {
+      mediaBaseUrl?: string;
+      storageResponder?: StorageResponderConfig;
+    },
+  ) => void;
   deleteCloud: (id: string) => void;
   selectCloud: (id: string) => void;
   reconnect: () => void;
@@ -56,6 +63,7 @@ export const useCloudStore = create<CloudState>((set, get) => ({
       username: input.username?.trim() || undefined,
       password: input.password || undefined,
       mediaBaseUrl: input.mediaBaseUrl?.trim() || undefined,
+      storageResponder: input.storageResponder,
     };
     const nextClouds = [...get().clouds, created];
     set({ clouds: nextClouds, activeCloudId: created.id });
@@ -73,6 +81,7 @@ export const useCloudStore = create<CloudState>((set, get) => ({
       username: input.username?.trim() || undefined,
       password: input.password || undefined,
       mediaBaseUrl: input.mediaBaseUrl?.trim() || undefined,
+      storageResponder: input.storageResponder ?? prev?.storageResponder,
     };
     const nextClouds = get().clouds.map((c) => (c.id === id ? updated : c));
     const activeId = get().activeCloudId;
@@ -92,6 +101,22 @@ export const useCloudStore = create<CloudState>((set, get) => ({
     const normalized = mediaBaseUrl?.trim() || undefined;
     const nextClouds = get().clouds.map((c) =>
       c.id === id ? { ...c, mediaBaseUrl: normalized } : c,
+    );
+    const activeId = get().activeCloudId;
+    set({ clouds: nextClouds });
+    void window.commands.storageSaveClouds(nextClouds, activeId);
+  },
+
+  setCloudStorageSettings: (id, patch) => {
+    const normalizedUrl = patch.mediaBaseUrl?.trim() || undefined;
+    const nextClouds = get().clouds.map((c) =>
+      c.id === id
+        ? {
+            ...c,
+            mediaBaseUrl: normalizedUrl,
+            storageResponder: patch.storageResponder,
+          }
+        : c,
     );
     const activeId = get().activeCloudId;
     set({ clouds: nextClouds });

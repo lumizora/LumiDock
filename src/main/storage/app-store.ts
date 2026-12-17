@@ -66,6 +66,13 @@ export function loadPersistedState(): PersistedAppState {
   const clouds = (store.get("clouds") ?? []).map((cloud) => ({
     ...cloud,
     password: decryptSecret(cloud.password),
+    storageResponder: cloud.storageResponder
+      ? {
+          ...cloud.storageResponder,
+          accessKeySecret: decryptSecret(cloud.storageResponder.accessKeySecret) ?? "",
+          securityToken: decryptSecret(cloud.storageResponder.securityToken),
+        }
+      : undefined,
   }));
 
   return {
@@ -87,9 +94,22 @@ export function saveCloudsState(clouds: CloudConfig[], activeCloudId: string | n
     username: cloud.username,
     password: encryptSecret(cloud.password),
     mediaBaseUrl: cloud.mediaBaseUrl,
+    storageResponder: cloud.storageResponder
+      ? {
+          ...cloud.storageResponder,
+          accessKeySecret: encryptSecret(cloud.storageResponder.accessKeySecret) ?? "",
+          securityToken: encryptSecret(cloud.storageResponder.securityToken),
+        }
+      : undefined,
   }));
   store.set("clouds", encrypted);
   store.set("activeCloudId", activeCloudId);
+}
+
+export function getCloudById(cloudId: string | null): CloudConfig | null {
+  if (!cloudId) return null;
+  const state = loadPersistedState();
+  return state.clouds.find((c) => c.id === cloudId) ?? null;
 }
 
 export function saveDockName(sn: string, name: string): void {

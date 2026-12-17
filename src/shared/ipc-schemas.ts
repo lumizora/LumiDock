@@ -15,6 +15,28 @@ export type WorkMode = z.infer<typeof workModeSchema>;
 export const themeModeSchema = z.enum(["light", "dark"]);
 export type ThemeMode = z.infer<typeof themeModeSchema>;
 
+export const storageProviderSchema = z.enum(["minio", "ali", "aws"]);
+
+export const storageResponderConfigSchema = z.object({
+  enabled: z.boolean(),
+  provider: storageProviderSchema,
+  endpoint: z
+    .string()
+    .max(512)
+    .refine(
+      (url) => url.trim() === "" || /^https?:\/\/.+/i.test(url.trim()),
+      "上传服务地址必须以 http:// 或 https:// 开头",
+    ),
+  bucket: z.string().max(256),
+  region: z.string().max(128).optional(),
+  objectKeyPrefix: z.string().max(512),
+  accessKeyId: z.string().max(512),
+  accessKeySecret: z.string().max(1024),
+  securityToken: z.string().max(4096).optional(),
+  expireSec: z.number().int().min(60).max(86400),
+  useMinioSts: z.boolean().optional(),
+});
+
 export const cloudConfigSchema = z.object({
   id: z.string().min(1).max(128),
   name: z.string().min(1).max(128),
@@ -36,6 +58,7 @@ export const cloudConfigSchema = z.object({
       "媒体访问地址必须以 http:// 或 https:// 开头",
     )
     .optional(),
+  storageResponder: storageResponderConfigSchema.optional(),
 });
 
 export const mqttPublishArgsSchema = z.object({

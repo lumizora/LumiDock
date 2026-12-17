@@ -3,7 +3,18 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { app, BrowserWindow, dialog, ipcMain, Menu, screen, session, shell } from "electron";
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  nativeImage,
+  protocol,
+  screen,
+  session,
+  shell,
+} from "electron";
 import {
   type CaptureFileResult,
   type CaptureOpenResult,
@@ -26,6 +37,7 @@ import {
   saveCloudsArgsSchema,
   setDockGenerationArgsSchema,
   setDockNameArgsSchema,
+  storageResponderConfigSchema,
   themeModeSchema,
   workModeSchema,
 } from "../shared/ipc-schemas";
@@ -39,15 +51,34 @@ import * as mqttManager from "./mqtt/mqtt-manager";
 import { ScreenRecordingManager } from "./recording/screen-recorder";
 import * as appStore from "./storage/app-store";
 import { MediaDatabase } from "./storage/media-db";
+import { MediaThumbnailService } from "./storage/media-thumb";
 import { PacketDatabase } from "./storage/packet-db";
+import {
+  maybeRespondStorageConfigRequest,
+  testStorageResponderConfig,
+} from "./storage/storage-responder";
 
 const RENDERER_URL = process.env.ELECTRON_RENDERER_URL;
 const isDev = !app.isPackaged && Boolean(RENDERER_URL);
+
+// 注册原生二进制缩略图协议（必须在 app.whenReady 前声明），零 Base64 IPC 开销，支持 Chromium 原生缓存与快速滚动自动中止
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: "lumidock-thumb",
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+    },
+  },
+]);
 
 let mainWindow: BrowserWindow | null = null;
 const drcWindows = new Set<BrowserWindow>();
 let packetDb: PacketDatabase | null = null;
 let mediaDb: MediaDatabase | null = null;
+let mediaThumbService: MediaThumbnailService | null = null;
 let screenRecorder: ScreenRecordingManager | null = null;
 let pendingMainStats: PacketCloudStats | null = null;
 let lastMainStatsSent: PacketCloudStats | null = null;
@@ -140,7 +171,7 @@ const installContentSecurityPolicy = () => {
         "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:",
         "worker-src 'self' blob:",
         "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data: blob: http: https:",
+        "img-src 'self' data: blob: http: https: lumidock-thumb:",
         "font-src 'self' data:",
         `connect-src 'self' ${RENDERER_URL ?? "http://localhost:5088"} ws: wss: http: https: data: blob:`,
         "media-src 'self' blob: http: https:",
@@ -152,7 +183,7 @@ const installContentSecurityPolicy = () => {
         "script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' blob:",
         "worker-src 'self' blob:",
         "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data: blob: http: https:",
+        "img-src 'self' data: blob: http: https: lumidock-thumb:",
         "font-src 'self' data:",
         "connect-src 'self' ws: wss: http: https: data: blob:",
         "media-src 'self' blob: http: https:",
@@ -683,6 +714,14 @@ const registerIpc = () => {
       }
     },
   );
+  ipcMain.handle("storage:testResponder", async (_event, rawConfig: unknown) => {
+    try {
+      const config = storageResponderConfigSchema.parse(rawConfig);
+      return await testStorageResponderConfig(config);
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  });
 };
 
 /**
@@ -708,12 +747,52 @@ const installDisplayMediaHandler = () => {
   });
 };
 
+const installThumbnailProtocol = () => {
+  protocol.handle("lumidock-thumb", async (request) => {
+    try {
+      if (!mediaThumbService) {
+        return new Response(null, { status: 503 });
+      }
+      const reqUrl = new URL(request.url);
+      const targetUrl = reqUrl.searchParams.get("u");
+      if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
+        return new Response(null, { status: 400 });
+      }
+      const buf = await mediaThumbService.getThumbnailBuffer(targetUrl, request.signal);
+      if (!buf || buf.length === 0) {
+        return new Response(null, { status: request.signal.aborted ? 499 : 404 });
+      }
+      return new Response(new Uint8Array(buf), {
+        status: 200,
+        headers: {
+          "Content-Type": "image/jpeg",
+          "Cache-Control": "public, max-age=31536000, immutable",
+        },
+      });
+    } catch {
+      return new Response(null, { status: 502 });
+    }
+  });
+};
+
 if (gotLock) {
   void app.whenReady().then(async () => {
     const dbPath = path.join(app.getPath("userData"), "lumidock-packets.db");
     const mediaDbPath = path.join(app.getPath("userData"), "lumidock-media.db");
+    const thumbCacheDir = path.join(app.getPath("userData"), "media-thumbs");
     packetDb = new PacketDatabase(dbPath, broadcastPacketStats);
     mediaDb = new MediaDatabase(mediaDbPath);
+    mediaThumbService = new MediaThumbnailService(thumbCacheDir, (buffer, width, quality) => {
+      try {
+        const img = nativeImage.createFromBuffer(buffer);
+        if (img.isEmpty()) return null;
+        const size = img.getSize();
+        const resized = size.width > width ? img.resize({ width, quality: "good" }) : img;
+        return resized.toJPEG(quality);
+      } catch {
+        return null;
+      }
+    });
     screenRecorder = new ScreenRecordingManager(path.join(app.getPath("videos"), "LumiDock"));
     mqttManager.setPacketSink((msg) => {
       packetDb?.enqueue(msg);
@@ -721,10 +800,27 @@ if (gotLock) {
       if (mediaChange && mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send(IPC_EVENTS.mediaUpdated, mediaChange);
       }
+
+      // 接管应答模式下自动响应机场 `storage_config_get`（module=0 媒体上传）请求
+      if (
+        mqttManager.getWorkMode() === "auto-responder" &&
+        msg.topic.endsWith("/requests") &&
+        msg.payload.includes("storage_config_get")
+      ) {
+        const cloud = appStore.getCloudById(msg.cloudId);
+        void maybeRespondStorageConfigRequest(msg, {
+          workMode: mqttManager.getWorkMode(),
+          config: cloud?.storageResponder,
+          publish: (topic, payload) => mqttManager.publish(topic, payload),
+        }).catch((err) => {
+          console.error("[storage-responder] auto-reply failed:", err);
+        });
+      }
     });
     mqttManager.setWorkMode(appStore.getWorkMode());
     installContentSecurityPolicy();
     installDisplayMediaHandler();
+    installThumbnailProtocol();
     registerIpc();
     await createWindow();
 

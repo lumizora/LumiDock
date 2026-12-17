@@ -1,5 +1,27 @@
 /** DJI Cloud API shared types. */
 
+/** 对象存储服务商枚举（对齐 DJI Cloud API storage_config_get 协议）。 */
+export type StorageProvider = "minio" | "ali" | "aws";
+
+/**
+ * LumiDock 接管应答 `storage_config_get`（module=0 媒体上传）时下发给机场的对象存储配置。
+ * 仅在全局工作模式为 `auto-responder` 且 `enabled === true` 时生效；密钥落盘走 safeStorage 加密。
+ */
+export interface StorageResponderConfig {
+  enabled: boolean;
+  provider: StorageProvider;
+  endpoint: string;
+  bucket: string;
+  region?: string;
+  objectKeyPrefix: string;
+  accessKeyId: string;
+  accessKeySecret: string;
+  securityToken?: string;
+  expireSec: number;
+  /** 仅 MinIO：是否通过 AssumeRole 动态签发短期 STS 临时凭证（避免长期密钥明文出现在 MQTT 报文中） */
+  useMinioSts?: boolean;
+}
+
 /** 一个 DJI Cloud MQTT 服务的连接配置。 */
 export interface CloudConfig {
   id: string;
@@ -10,6 +32,8 @@ export interface CloudConfig {
   password?: string;
   /** 可选：MinIO/对象存储公网访问前缀（如 https://minio.example.com:9000/bucket），留空时自动从机场上传回执识别 */
   mediaBaseUrl?: string;
+  /** 可选：接管应答模式下响应机场 `storage_config_get` 的对象存储上传配置 */
+  storageResponder?: StorageResponderConfig;
 }
 
 type Nullable<T> = T | null;

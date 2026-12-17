@@ -4,7 +4,7 @@
  * 主进程的 handlers 与 preload 的 commands 都以此为准实现，
  * renderer 也只依赖这里——从而三个进程在类型层面真正解耦。
  */
-import type { CloudConfig } from "./dji";
+import type { CloudConfig, StorageResponderConfig } from "./dji";
 import type { DockGeneration, ThemeMode, WorkMode } from "./ipc-schemas";
 import type { MediaListQuery, MediaListResult } from "./protocol/media";
 import type {
@@ -144,6 +144,12 @@ export interface IpcApi {
   mediaClear(cloudId: string): Promise<OperationResult>;
   mediaOpenUrl(url: string): Promise<OperationResult>;
   mediaDownload(url: string, fileName: string): Promise<CaptureFileResult>;
+  storageTestResponder(config: StorageResponderConfig): Promise<{
+    ok: boolean;
+    message?: string;
+    stsUsed?: boolean;
+    error?: string;
+  }>;
 
   /** 窗口控制（无边框窗口的自定义标题栏用）。 */
   windowMinimize(): Promise<void>;
