@@ -1562,6 +1562,8 @@ export const DrcStationView = () => {
           fusionConfig={fusionConfig}
           onUpdateFusionConfig={updateFusionConfig}
           opticalProfile={opticalProfile}
+          recordResolution={cockpitRecorder.resolution}
+          onChangeRecordResolution={cockpitRecorder.setResolution}
           recordIncludeAudio={cockpitRecorder.includeAudio}
           onChangeRecordIncludeAudio={cockpitRecorder.setIncludeAudio}
           isCockpitRecording={cockpitRecorder.isRecording || cockpitRecorder.isBusy}

@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  createFixedResolutionCapture,
+  isRecordingResolution,
+  RECORDING_RESOLUTIONS,
+  type RecordingResolution,
+} from "./recordingResolution";
 
 const RECORD_AUDIO_STORAGE_KEY = "lumidock.drc.recordAudio";
+const RECORD_RESOLUTION_STORAGE_KEY = "lumidock.drc.recordResolution";
+const RECORDING_FRAME_RATE = 30;
 const CHUNK_TIMESLICE_MS = 1000;
 const SAVED_NOTICE_DURATION_MS = 9000;
 
@@ -30,6 +38,15 @@ function saveIncludeAudioPreference(includeAudio: boolean): void {
     localStorage.setItem(RECORD_AUDIO_STORAGE_KEY, includeAudio ? "1" : "0");
   } catch {
     /* ignore storage quota */
+  }
+}
+
+function loadRecordingResolution(): RecordingResolution {
+  try {
+    const value = localStorage.getItem(RECORD_RESOLUTION_STORAGE_KEY);
+    return isRecordingResolution(value) ? value : "window";
+  } catch {
+    return "window";
   }
 }
 
@@ -88,6 +105,7 @@ export function useCockpitRecorder(options: UseCockpitRecorderOptions = {}) {
   const [phase, setPhase] = useState<CockpitRecorderPhase>("idle");
   const [elapsedSec, setElapsedSec] = useState(0);
   const [includeAudio, setIncludeAudioState] = useState<boolean>(loadIncludeAudioPreference);
+  const [resolution, setResolutionState] = useState(loadRecordingResolution);
   const [lastSaved, setLastSaved] = useState<SavedRecordingInfo | null>(null);
   const [savedNotice, setSavedNotice] = useState<SavedRecordingInfo | null>(null);
 
@@ -100,6 +118,7 @@ export function useCockpitRecorder(options: UseCockpitRecorderOptions = {}) {
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const stopFixedResolutionRef = useRef<(() => void) | null>(null);
   const sessionIdRef = useRef<string | null>(null);
   const startedAtRef = useRef<number>(0);
   const timerRef = useRef<number | null>(null);
@@ -110,6 +129,15 @@ export function useCockpitRecorder(options: UseCockpitRecorderOptions = {}) {
   const setIncludeAudio = useCallback((next: boolean) => {
     setIncludeAudioState(next);
     saveIncludeAudioPreference(next);
+  }, []);
+
+  const setResolution = useCallback((next: RecordingResolution) => {
+    setResolutionState(next);
+    try {
+      localStorage.setItem(RECORD_RESOLUTION_STORAGE_KEY, next);
+    } catch {
+      /* ignore storage quota */
+    }
   }, []);
 
   const dismissSavedNotice = useCallback(() => {
@@ -128,6 +156,8 @@ export function useCockpitRecorder(options: UseCockpitRecorderOptions = {}) {
   }, []);
 
   const stopTracks = useCallback(() => {
+    stopFixedResolutionRef.current?.();
+    stopFixedResolutionRef.current = null;
     const stream = streamRef.current;
     streamRef.current = null;
     if (stream) {
@@ -173,21 +203,21 @@ export function useCockpitRecorder(options: UseCockpitRecorderOptions = {}) {
       phaseRef.current = "starting";
       dismissSavedNotice();
 
-      let stream: MediaStream | null = null;
+      let source: MediaStream;
       let audioFallbackUsed = false;
 
       try {
         try {
-          stream = await navigator.mediaDevices.getDisplayMedia({
-            video: { frameRate: { ideal: 30, max: 60 } },
+          source = await navigator.mediaDevices.getDisplayMedia({
+            video: { frameRate: { ideal: RECORDING_FRAME_RATE, max: 60 } },
             audio: includeAudio,
           });
         } catch (err) {
           if (includeAudio) {
             // 系统音频环回采集不可用时自动降级为静音录屏
             audioFallbackUsed = true;
-            stream = await navigator.mediaDevices.getDisplayMedia({
-              video: { frameRate: { ideal: 30, max: 60 } },
+            source = await navigator.mediaDevices.getDisplayMedia({
+              video: { frameRate: { ideal: RECORDING_FRAME_RATE, max: 60 } },
               audio: false,
             });
           } else {
@@ -195,15 +225,31 @@ export function useCockpitRecorder(options: UseCockpitRecorderOptions = {}) {
           }
         }
 
-        const hasAudioTrack = stream.getAudioTracks().length > 0;
+        streamRef.current = source;
+        if (phaseRef.current !== "starting") {
+          stopTracks();
+          return;
+        }
+
+        const [videoTrack] = source.getVideoTracks();
+        if (!videoTrack) throw new Error("未能获取座舱画面");
+        const hasAudioTrack = source.getAudioTracks().length > 0;
         const format = pickRecordingFormat(hasAudioTrack);
+        const { size, label } = RECORDING_RESOLUTIONS[resolution];
+        let stream = source;
+        if (size) {
+          const fixed = createFixedResolutionCapture(source, size, RECORDING_FRAME_RATE);
+          stopFixedResolutionRef.current = fixed.stop;
+          await fixed.ready;
+          stream = fixed.stream;
+        }
 
         const startRes = await window.commands.recordingStart({
           dockName: dockName.trim() || "LumiDock",
           extension: format.extension,
         });
         if (!startRes.ok || !startRes.sessionId) {
-          for (const track of stream.getTracks()) track.stop();
+          stopTracks();
           onLogRef.current?.("error", `启动录屏失败：${startRes.error ?? "无法创建录像文件"}`);
           setPhase("idle");
           phaseRef.current = "idle";
@@ -212,13 +258,13 @@ export function useCockpitRecorder(options: UseCockpitRecorderOptions = {}) {
 
         const sessionId = startRes.sessionId;
         sessionIdRef.current = sessionId;
-        streamRef.current = stream;
+        if (videoTrack.readyState !== "live") throw new Error("座舱画面已停止采集");
         writeChainRef.current = Promise.resolve();
         writeFailedRef.current = false;
 
         const recorderOptions: MediaRecorderOptions = {
           mimeType: format.mimeType,
-          videoBitsPerSecond: 6_000_000,
+          videoBitsPerSecond: resolution === "2160p" ? 20_000_000 : 6_000_000,
         };
         if (hasAudioTrack) {
           recorderOptions.audioBitsPerSecond = 128_000;
@@ -318,12 +364,7 @@ export function useCockpitRecorder(options: UseCockpitRecorderOptions = {}) {
           })();
         };
 
-        const videoTrack = stream.getVideoTracks()[0];
-        if (videoTrack) {
-          videoTrack.onended = () => {
-            stopRecording();
-          };
-        }
+        videoTrack.onended = stopRecording;
 
         startedAtRef.current = Date.now();
         setElapsedSec(0);
@@ -341,16 +382,13 @@ export function useCockpitRecorder(options: UseCockpitRecorderOptions = {}) {
         }
         onLogRef.current?.(
           "info",
-          `开始座舱录屏（${format.extension.toUpperCase()} · ${hasAudioTrack ? "含声音" : "静音"}）`,
+          `开始座舱录屏（${format.extension.toUpperCase()} · ${label} · ${hasAudioTrack ? "含声音" : "静音"}）`,
         );
       } catch (err) {
         const orphanSessionId = sessionIdRef.current;
         sessionIdRef.current = null;
         if (orphanSessionId) {
           void window.commands.recordingStop(orphanSessionId);
-        }
-        if (stream) {
-          for (const track of stream.getTracks()) track.stop();
         }
         clearElapsedTimer();
         stopTracks();
@@ -360,7 +398,7 @@ export function useCockpitRecorder(options: UseCockpitRecorderOptions = {}) {
         phaseRef.current = "idle";
       }
     },
-    [clearElapsedTimer, dismissSavedNotice, includeAudio, stopRecording, stopTracks],
+    [clearElapsedTimer, dismissSavedNotice, includeAudio, resolution, stopRecording, stopTracks],
   );
 
   const revealLastRecording = useCallback(async () => {
@@ -374,6 +412,7 @@ export function useCockpitRecorder(options: UseCockpitRecorderOptions = {}) {
   // 组件卸载时收尾停止录屏（窗口强制关闭时主进程也会兜底 flush 并关闭文件流）
   useEffect(() => {
     return () => {
+      phaseRef.current = "idle";
       clearElapsedTimer();
       if (noticeTimerRef.current !== null) {
         window.clearTimeout(noticeTimerRef.current);
@@ -398,6 +437,8 @@ export function useCockpitRecorder(options: UseCockpitRecorderOptions = {}) {
     elapsedSec,
     includeAudio,
     setIncludeAudio,
+    resolution,
+    setResolution,
     lastSaved,
     savedNotice,
     dismissSavedNotice,

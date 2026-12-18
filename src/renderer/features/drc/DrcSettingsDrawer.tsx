@@ -33,6 +33,11 @@ import {
 import { useState } from "react";
 import type { DrcGatewaySession } from "@/stores/drcStore";
 import { type CesiumFusionConfig, DEFAULT_CESIUM_FUSION_CONFIG } from "./fusionConfig";
+import {
+  isRecordingResolution,
+  RECORDING_RESOLUTION_OPTIONS,
+  type RecordingResolution,
+} from "./recordingResolution";
 
 const CONTROL_MODE_OPTIONS = [
   { value: "stick_control", label: "虚拟摇杆模式（推荐）" },
@@ -139,6 +144,8 @@ export function DrcSettingsDrawer({
   fusionConfig,
   onUpdateFusionConfig,
   opticalProfile,
+  recordResolution,
+  onChangeRecordResolution,
   recordIncludeAudio,
   onChangeRecordIncludeAudio,
   isCockpitRecording,
@@ -178,6 +185,8 @@ export function DrcSettingsDrawer({
   fusionConfig: CesiumFusionConfig;
   onUpdateFusionConfig: (patch: Partial<CesiumFusionConfig>) => void;
   opticalProfile: AircraftOpticalProfile;
+  recordResolution: RecordingResolution;
+  onChangeRecordResolution: (resolution: RecordingResolution) => void;
   recordIncludeAudio: boolean;
   onChangeRecordIncludeAudio: (includeAudio: boolean) => void;
   isCockpitRecording: boolean;
@@ -498,6 +507,17 @@ export function DrcSettingsDrawer({
             </CockpitSection>
 
             <CockpitSection title="座舱录屏">
+              <Selector
+                size="sm"
+                label="录制分辨率"
+                options={RECORDING_RESOLUTION_OPTIONS}
+                value={recordResolution}
+                isDisabled={isCockpitRecording}
+                onChange={(value) => {
+                  if (isRecordingResolution(value)) onChangeRecordResolution(value);
+                }}
+                width="100%"
+              />
               <SwitchRow
                 label="录屏包含系统声音"
                 value={recordIncludeAudio}
@@ -506,8 +526,8 @@ export function DrcSettingsDrawer({
               />
               <Text type="supporting" color="secondary">
                 {isCockpitRecording
-                  ? "正在录制当前座舱画面，停止录屏后可调整声音选项。"
-                  : "默认静音录制完整座舱画面，文件自动保存至系统「视频 / LumiDock」目录。"}
+                  ? "停止录屏后可调整分辨率和声音。"
+                  : "固定分辨率会保留完整画面，必要时补黑边。"}
               </Text>
               {lastRecordingFileName && (
                 <Button
