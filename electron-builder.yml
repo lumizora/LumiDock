@@ -25,9 +25,11 @@ files:
 asarUnpack:
   - resources/**
 win:
+  icon: build/icon.ico
   target:
     - nsis
 mac:
+  icon: build/icon.icns
   target:
     - dmg
 linux:

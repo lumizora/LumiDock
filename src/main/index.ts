@@ -62,6 +62,9 @@ import {
 const RENDERER_URL = process.env.ELECTRON_RENDERER_URL;
 const isDev = !app.isPackaged && Boolean(RENDERER_URL);
 const isMacOS = process.platform === "darwin";
+const isWindows = process.platform === "win32";
+const developmentWindowIcon =
+  !app.isPackaged && isWindows ? path.join(app.getAppPath(), "build/icon.ico") : undefined;
 
 // 注册原生二进制缩略图协议（必须在 app.whenReady 前声明），零 Base64 IPC 开销，支持 Chromium 原生缓存与快速滚动自动中止
 protocol.registerSchemesAsPrivileged([
@@ -238,6 +241,7 @@ const bindWindowStateEvents = (win: BrowserWindow) => {
 const createWindow = async () => {
   const win = new BrowserWindow({
     title: "LumiDock",
+    icon: developmentWindowIcon,
     width: 1280,
     height: 820,
     minWidth: 960,
@@ -294,6 +298,7 @@ const createDrcStationWindow = async (params: {
 
   const win = new BrowserWindow({
     title: `LumiDock · ${params.dockName || params.dockSn}`,
+    icon: developmentWindowIcon,
     width: 1200,
     height: 900,
     minWidth: 960,
@@ -791,6 +796,12 @@ const installThumbnailProtocol = () => {
 
 if (gotLock) {
   void app.whenReady().then(async () => {
+    if (isWindows) {
+      app.setAppUserModelId(app.isPackaged ? "com.alwaysmissly.lumidock" : process.execPath);
+    }
+    if (!app.isPackaged && isMacOS) {
+      app.dock?.setIcon(path.join(app.getAppPath(), "build/dock-icon.png"));
+    }
     const dbPath = path.join(app.getPath("userData"), "lumidock-packets.db");
     const mediaDbPath = path.join(app.getPath("userData"), "lumidock-media.db");
     const thumbCacheDir = path.join(app.getPath("userData"), "media-thumbs");
