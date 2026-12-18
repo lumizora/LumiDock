@@ -527,7 +527,9 @@ export function DrcSettingsDrawer({
               <Text type="supporting" color="secondary">
                 {isCockpitRecording
                   ? "停止录屏后可调整分辨率和声音。"
-                  : "固定分辨率会保留完整画面，必要时补黑边。"}
+                  : window.commands.isMacOS && recordResolution === "window"
+                    ? "录制尺寸以开始时的窗口为准，调整窗口后会补黑边以保留完整画面。"
+                    : "固定分辨率会保留完整画面，必要时补黑边。"}
               </Text>
               {lastRecordingFileName && (
                 <Button

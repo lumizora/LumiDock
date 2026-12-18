@@ -178,7 +178,7 @@ export interface RendererEvents {
 
 /** 暴露给 renderer 的 `window.commands` 形状：IPC 调用 + 事件订阅。 */
 export interface RendererCommands extends IpcApi, RendererEvents {
-  readonly hasNativeWindowControls: boolean;
+  readonly isMacOS: boolean;
 }
 
 /** 主进程 -> 渲染进程的事件通道名。 */

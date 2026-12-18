@@ -90,9 +90,9 @@ export const TitleBar = ({
   onReconnect,
   onGoHome,
 }: TitleBarProps) => {
-  const { hasNativeWindowControls } = window.commands;
+  const { isMacOS } = window.commands;
   const { maximized, fullScreen } = useWindowState();
-  const reserveTrafficLightSpace = hasNativeWindowControls && !fullScreen;
+  const reserveTrafficLightSpace = isMacOS && !fullScreen;
 
   const cloudOptions = useMemo(
     () =>
@@ -254,7 +254,7 @@ export const TitleBar = ({
             onClick={onToggleColorMode}
           />
 
-          {!hasNativeWindowControls && (
+          {!isMacOS && (
             <>
               <HStack height={18} align="center">
                 <Divider orientation="vertical" />

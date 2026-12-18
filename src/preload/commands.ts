@@ -26,7 +26,7 @@ function subscribe<T>(channel: string, callback: (event: T) => void): () => void
 }
 
 export const commands: RendererCommands = {
-  hasNativeWindowControls: process.platform === "darwin",
+  isMacOS: process.platform === "darwin",
   ping: () => ipcRenderer.invoke("ping"),
 
   mqttConnect: (cloud: CloudConfig) => ipcRenderer.invoke("mqtt:connect", cloud),

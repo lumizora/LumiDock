@@ -50,15 +50,19 @@ function loadRecordingResolution(): RecordingResolution {
   }
 }
 
-function pickRecordingFormat(hasAudio: boolean): {
+function pickRecordingFormat(
+  hasAudio: boolean,
+  isMacOS: boolean,
+): {
   mimeType: string;
   extension: "mp4" | "webm";
 } {
-  // avc3 将编码参数写入视频流，允许录屏中途随窗口调整分辨率。
+  // QuickTime 需要 avc1。其他平台使用允许录制中改变画幅的 avc3。
+  const h264 = isMacOS ? "avc1" : "avc3.42E01E";
   const opus = hasAudio ? ",opus" : "";
   const aac = hasAudio ? ",mp4a.40.2" : "";
   const candidates = [
-    { mimeType: `video/mp4;codecs=avc3.42E01E${aac}`, extension: "mp4" },
+    { mimeType: `video/mp4;codecs=${h264}${aac}`, extension: "mp4" },
     { mimeType: `video/webm;codecs=vp9${opus}`, extension: "webm" },
     { mimeType: `video/webm;codecs=vp8${opus}`, extension: "webm" },
   ] as const;
@@ -234,14 +238,18 @@ export function useCockpitRecorder(options: UseCockpitRecorderOptions = {}) {
         const [videoTrack] = source.getVideoTracks();
         if (!videoTrack) throw new Error("未能获取座舱画面");
         const hasAudioTrack = source.getAudioTracks().length > 0;
-        const format = pickRecordingFormat(hasAudioTrack);
+        const { isMacOS } = window.commands;
+        const format = pickRecordingFormat(hasAudioTrack, isMacOS);
         const { size, label } = RECORDING_RESOLUTIONS[resolution];
         let stream = source;
-        if (size) {
+        if (size || (isMacOS && format.extension === "mp4")) {
           const fixed = createFixedResolutionCapture(source, size, RECORDING_FRAME_RATE);
           stopFixedResolutionRef.current = fixed.stop;
-          await fixed.ready;
-          stream = fixed.stream;
+          stream = await fixed.ready;
+        }
+        if (phaseRef.current !== "starting") {
+          stopTracks();
+          return;
         }
 
         const startRes = await window.commands.recordingStart({

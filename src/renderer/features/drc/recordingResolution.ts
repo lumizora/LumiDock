@@ -18,27 +18,23 @@ export function isRecordingResolution(value: string | null): value is RecordingR
 
 export function createFixedResolutionCapture(
   source: MediaStream,
-  { width, height }: { width: number; height: number },
+  size: { width: number; height: number } | null,
   frameRate: number,
 ) {
   const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
   const context = canvas.getContext("2d", { alpha: false });
   if (!context) throw new Error("无法初始化固定分辨率录屏");
-
-  const stream = canvas.captureStream(frameRate);
-  const [canvasTrack] = stream.getVideoTracks();
-  for (const track of source.getAudioTracks()) stream.addTrack(track);
 
   const video = document.createElement("video");
   video.muted = true;
   video.srcObject = new MediaStream(source.getVideoTracks());
 
+  let canvasTrack: MediaStreamTrack | undefined;
   let frameCallback: number | undefined;
   let stopped = false;
   const drawFrame = () => {
     if (video.videoWidth && video.videoHeight) {
+      const { width, height } = canvas;
       const scale = Math.min(width / video.videoWidth, height / video.videoHeight);
       const drawWidth = video.videoWidth * scale;
       const drawHeight = video.videoHeight * scale;
@@ -55,9 +51,18 @@ export function createFixedResolutionCapture(
   };
 
   return {
-    stream,
     ready: video.play().then(() => {
-      if (!stopped) drawFrame();
+      if (stopped || !video.videoWidth || !video.videoHeight) {
+        throw new Error("未能获取座舱画面尺寸");
+      }
+      // H.264 使用偶数画幅。未指定档位时锁定开始录制时的窗口尺寸。
+      canvas.width = size?.width ?? Math.ceil(video.videoWidth / 2) * 2;
+      canvas.height = size?.height ?? Math.ceil(video.videoHeight / 2) * 2;
+      const stream = canvas.captureStream(frameRate);
+      [canvasTrack] = stream.getVideoTracks();
+      for (const track of source.getAudioTracks()) stream.addTrack(track);
+      drawFrame();
+      return stream;
     }),
     stop: () => {
       stopped = true;

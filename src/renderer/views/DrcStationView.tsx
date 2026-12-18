@@ -277,9 +277,9 @@ export const DrcStationView = () => {
   const [drawerTab, setDrawerTab] = useState<DrcDrawerTab>("flight");
   const [logConsoleOpen, setLogConsoleOpen] = useState(false);
   const [showVirtualSticks, setShowVirtualSticks] = useState(false);
-  const { hasNativeWindowControls } = window.commands;
+  const { isMacOS } = window.commands;
   const { maximized, fullScreen } = useWindowState();
-  const reserveTrafficLightSpace = hasNativeWindowControls && !fullScreen;
+  const reserveTrafficLightSpace = isMacOS && !fullScreen;
   const isWindowExpanded = maximized || fullScreen;
   const [coverWhenMaximized, setCoverWhenMaximized] = useState(false);
   const [toast, setToast] = useState<{
@@ -1032,7 +1032,7 @@ export const DrcStationView = () => {
               label={`⚡ ${batteryPct ?? "--"}%`}
             />
 
-            {!hasNativeWindowControls && (
+            {!isMacOS && (
               <>
                 <Divider orientation="vertical" />
 
