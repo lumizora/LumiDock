@@ -80,6 +80,11 @@ export interface PersistedAppState {
   inspectorAutoTail: boolean;
 }
 
+export interface WindowState {
+  maximized: boolean;
+  fullScreen: boolean;
+}
+
 /** renderer -> main 的请求式（invoke）接口。 */
 export interface IpcApi {
   ping(): Promise<string>;
@@ -152,6 +157,7 @@ export interface IpcApi {
   }>;
 
   /** 窗口控制（无边框窗口的自定义标题栏用）。 */
+  windowGetState(): Promise<WindowState>;
   windowMinimize(): Promise<void>;
   windowMaximize(): Promise<void>;
   windowClose(): Promise<void>;
@@ -167,11 +173,13 @@ export interface RendererEvents {
   /** 主进程 SQLite 抓包引擎轻量统计通知（~60 字节，不含任何 payload 正文）。 */
   onPacketStats(callback: (stats: PacketCloudStats) => void): () => void;
   onMediaUpdated(callback: (event: { cloudId: string; total: number }) => void): () => void;
-  onMaximizeChange(callback: (maximized: boolean) => void): () => void;
+  onWindowStateChange(callback: (state: WindowState) => void): () => void;
 }
 
 /** 暴露给 renderer 的 `window.commands` 形状：IPC 调用 + 事件订阅。 */
-export interface RendererCommands extends IpcApi, RendererEvents {}
+export interface RendererCommands extends IpcApi, RendererEvents {
+  readonly hasNativeWindowControls: boolean;
+}
 
 /** 主进程 -> 渲染进程的事件通道名。 */
 export const IPC_EVENTS = {
@@ -179,5 +187,5 @@ export const IPC_EVENTS = {
   mqttMessagesBatch: "mqtt:messagesBatch",
   packetStats: "packets:stats",
   mediaUpdated: "media:updated",
-  maximizeChange: "window:maximizeChange",
+  windowStateChange: "window:stateChange",
 } as const;

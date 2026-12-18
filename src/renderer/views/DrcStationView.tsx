@@ -116,6 +116,7 @@ import {
 } from "@/features/drc/useCockpitRecorder";
 import { useDrcFlightLoop } from "@/features/drc/useDrcFlightLoop";
 import { useBeforeDeadline } from "@/hooks/useBeforeDeadline";
+import { useWindowState } from "@/hooks/useWindowState";
 
 const DrcCesiumStage = lazy(() =>
   import("@/features/drc/DrcCesiumStage").then((m) => ({ default: m.DrcCesiumStage })),
@@ -276,7 +277,10 @@ export const DrcStationView = () => {
   const [drawerTab, setDrawerTab] = useState<DrcDrawerTab>("flight");
   const [logConsoleOpen, setLogConsoleOpen] = useState(false);
   const [showVirtualSticks, setShowVirtualSticks] = useState(false);
-  const [isWindowMaximized, setIsWindowMaximized] = useState(false);
+  const { hasNativeWindowControls } = window.commands;
+  const { maximized, fullScreen } = useWindowState();
+  const reserveTrafficLightSpace = hasNativeWindowControls && !fullScreen;
+  const isWindowExpanded = maximized || fullScreen;
   const [coverWhenMaximized, setCoverWhenMaximized] = useState(false);
   const [toast, setToast] = useState<{
     id: string;
@@ -284,12 +288,6 @@ export const DrcStationView = () => {
     text: string;
   } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return window.commands.onMaximizeChange((maximized) => {
-      setIsWindowMaximized(maximized);
-    });
-  }, []);
 
   const [enterParams, setEnterParams] = useState<DrcModeEnterParams>(() => ({
     mqtt_broker: deriveDrcBrokerFromCloud(activeCloud, gatewaySn),
@@ -807,7 +805,7 @@ export const DrcStationView = () => {
             autoRetryUntil={autoRetryUntil}
             aimEnabled={canPublish && isMqttConnected && stageMode !== "fusion3d"}
             zoomFactor={zoomFactor}
-            videoFit={isWindowMaximized && coverWhenMaximized ? "cover" : "contain"}
+            videoFit={isWindowExpanded && coverWhenMaximized ? "cover" : "contain"}
             onAimPoint={handleAimPoint}
             onScreenDrag={handleScreenDrag}
             onWheelZoom={handleWheelZoom}
@@ -872,9 +870,10 @@ export const DrcStationView = () => {
         height={42}
         align="center"
         justify="between"
-        paddingInline={3}
+        paddingInlineStart={reserveTrafficLightSpace ? undefined : 3}
+        paddingInlineEnd={3}
         gap={3}
-        className="title-bar absolute top-0 left-0 right-0 z-30 border-b border-white/10 bg-black/70 backdrop-blur-md"
+        className={`title-bar absolute top-0 left-0 right-0 z-30 border-b border-white/10 bg-black/70 backdrop-blur-md ${reserveTrafficLightSpace ? "ps-20" : ""}`}
       >
         {/* 左：设备名 + DRC 链路胶囊（flex-1 保持居中锁位；外层不加 no-drag，留白区域可正常拖拽窗口） */}
         <HStack align="center" gap={2} className="min-w-0 flex-1">
@@ -1033,31 +1032,35 @@ export const DrcStationView = () => {
               label={`⚡ ${batteryPct ?? "--"}%`}
             />
 
-            <Divider orientation="vertical" />
+            {!hasNativeWindowControls && (
+              <>
+                <Divider orientation="vertical" />
 
-            <HStack align="center" gap={0.5}>
-              <IconButton
-                label="最小化"
-                variant="ghost"
-                size="sm"
-                icon={<Icon icon={Minus} size="sm" />}
-                onClick={() => void window.commands.windowMinimize()}
-              />
-              <IconButton
-                label="最大化"
-                variant="ghost"
-                size="sm"
-                icon={<Icon icon={Square} size="xsm" />}
-                onClick={() => void window.commands.windowMaximize()}
-              />
-              <IconButton
-                label="关闭"
-                variant="ghost"
-                size="sm"
-                icon={<Icon icon={X} size="sm" />}
-                onClick={() => void window.commands.windowClose()}
-              />
-            </HStack>
+                <HStack align="center" gap={0.5}>
+                  <IconButton
+                    label="最小化"
+                    variant="ghost"
+                    size="sm"
+                    icon={<Icon icon={Minus} size="sm" />}
+                    onClick={() => void window.commands.windowMinimize()}
+                  />
+                  <IconButton
+                    label="最大化"
+                    variant="ghost"
+                    size="sm"
+                    icon={<Icon icon={Square} size="xsm" />}
+                    onClick={() => void window.commands.windowMaximize()}
+                  />
+                  <IconButton
+                    label="关闭"
+                    variant="ghost"
+                    size="sm"
+                    icon={<Icon icon={X} size="sm" />}
+                    onClick={() => void window.commands.windowClose()}
+                  />
+                </HStack>
+              </>
+            )}
           </HStack>
         </HStack>
       </HStack>
@@ -1446,7 +1449,7 @@ export const DrcStationView = () => {
         padding={1.5}
         className="absolute right-4 bottom-4 z-20 rounded-xl border border-white/10 bg-black/65 backdrop-blur-md shadow-lg"
       >
-        {isWindowMaximized && stageMode === "video" && (
+        {isWindowExpanded && stageMode === "video" && (
           <Button
             size="sm"
             variant={coverWhenMaximized ? "primary" : "ghost"}

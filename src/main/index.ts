@@ -21,6 +21,7 @@ import {
   IPC_EVENTS,
   type MqttMessageEvent,
   type OperationResult,
+  type WindowState,
 } from "../shared/ipc";
 import {
   cloudConfigSchema,
@@ -60,6 +61,7 @@ import {
 
 const RENDERER_URL = process.env.ELECTRON_RENDERER_URL;
 const isDev = !app.isPackaged && Boolean(RENDERER_URL);
+const isMacOS = process.platform === "darwin";
 
 // 注册原生二进制缩略图协议（必须在 app.whenReady 前声明），零 Base64 IPC 开销，支持 Chromium 原生缓存与快速滚动自动中止
 protocol.registerSchemesAsPrivileged([
@@ -218,12 +220,19 @@ const hardenWindow = (win: BrowserWindow) => {
   });
 };
 
-const bindMaximizeEvents = (win: BrowserWindow) => {
-  const notifyMaximize = (maximized: boolean) => {
-    if (!win.isDestroyed()) win.webContents.send("window:maximizeChange", maximized);
+const getWindowState = (win: BrowserWindow | null): WindowState => ({
+  maximized: win?.isMaximized() ?? false,
+  fullScreen: win?.isFullScreen() ?? false,
+});
+
+const bindWindowStateEvents = (win: BrowserWindow) => {
+  const notifyWindowState = () => {
+    if (!win.isDestroyed()) win.webContents.send(IPC_EVENTS.windowStateChange, getWindowState(win));
   };
-  win.on("maximize", () => notifyMaximize(true));
-  win.on("unmaximize", () => notifyMaximize(false));
+  win.on("maximize", notifyWindowState);
+  win.on("unmaximize", notifyWindowState);
+  win.on("enter-full-screen", notifyWindowState);
+  win.on("leave-full-screen", notifyWindowState);
 };
 
 const createWindow = async () => {
@@ -233,7 +242,9 @@ const createWindow = async () => {
     height: 820,
     minWidth: 960,
     minHeight: 640,
-    frame: false,
+    ...(isMacOS
+      ? { titleBarStyle: "hidden", trafficLightPosition: { x: 14, y: 17 } }
+      : { frame: false }),
     backgroundColor: "#f8fafc",
     webPreferences: {
       preload: path.join(import.meta.dirname, "../preload/index.cjs"),
@@ -260,7 +271,7 @@ const createWindow = async () => {
   });
 
   hardenWindow(win);
-  bindMaximizeEvents(win);
+  bindWindowStateEvents(win);
   Menu.setApplicationMenu(null);
 
   if (isDev && RENDERER_URL) {
@@ -287,7 +298,9 @@ const createDrcStationWindow = async (params: {
     height: 900,
     minWidth: 960,
     minHeight: 640,
-    frame: false,
+    ...(isMacOS
+      ? { titleBarStyle: "hidden", trafficLightPosition: { x: 14, y: 14 } }
+      : { frame: false }),
     backgroundColor: "#000000",
     webPreferences: {
       preload: path.join(import.meta.dirname, "../preload/index.cjs"),
@@ -306,7 +319,7 @@ const createDrcStationWindow = async (params: {
   });
 
   hardenWindow(win);
-  bindMaximizeEvents(win);
+  bindWindowStateEvents(win);
 
   if (isDev && RENDERER_URL) {
     await win.loadURL(`${RENDERER_URL}/#/drc-station?${query.toString()}`);
@@ -545,6 +558,7 @@ const registerIpc = () => {
   const windowOf = (event: Electron.IpcMainInvokeEvent) =>
     BrowserWindow.fromWebContents(event.sender);
 
+  ipcMain.handle("window:getState", (event) => getWindowState(windowOf(event)));
   ipcMain.handle("window:minimize", (event) => {
     windowOf(event)?.minimize();
   });
@@ -832,6 +846,10 @@ if (gotLock) {
   });
 
   app.on("window-all-closed", () => {
+    if (!isMacOS) app.quit();
+  });
+
+  app.on("will-quit", () => {
     mqttManager.setPacketSink(null);
     packetDb?.close();
     packetDb = null;
@@ -840,6 +858,5 @@ if (gotLock) {
     void screenRecorder?.stopAll();
     void captureRecorder.stopCapture();
     void mqttManager.disconnect();
-    if (process.platform !== "darwin") app.quit();
   });
 }

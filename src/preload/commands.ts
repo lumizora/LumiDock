@@ -7,6 +7,7 @@ import {
   type MqttStatusEvent,
   type RendererCommands,
   type ThemeMode,
+  type WindowState,
   type WorkMode,
 } from "../shared/ipc";
 import type { MediaListQuery } from "../shared/protocol/media";
@@ -25,6 +26,7 @@ function subscribe<T>(channel: string, callback: (event: T) => void): () => void
 }
 
 export const commands: RendererCommands = {
+  hasNativeWindowControls: process.platform === "darwin",
   ping: () => ipcRenderer.invoke("ping"),
 
   mqttConnect: (cloud: CloudConfig) => ipcRenderer.invoke("mqtt:connect", cloud),
@@ -87,6 +89,7 @@ export const commands: RendererCommands = {
   storageTestResponder: (config: StorageResponderConfig) =>
     ipcRenderer.invoke("storage:testResponder", config),
 
+  windowGetState: () => ipcRenderer.invoke("window:getState"),
   windowMinimize: () => ipcRenderer.invoke("window:minimize"),
   windowMaximize: () => ipcRenderer.invoke("window:maximize"),
   windowClose: () => ipcRenderer.invoke("window:close"),
@@ -101,8 +104,8 @@ export const commands: RendererCommands = {
     subscribe(IPC_EVENTS.packetStats, callback),
   onMediaUpdated: (callback: (event: { cloudId: string; total: number }) => void) =>
     subscribe(IPC_EVENTS.mediaUpdated, callback),
-  onMaximizeChange: (callback: (maximized: boolean) => void) =>
-    subscribe(IPC_EVENTS.maximizeChange, callback),
+  onWindowStateChange: (callback: (state: WindowState) => void) =>
+    subscribe(IPC_EVENTS.windowStateChange, callback),
 };
 
 export type Commands = RendererCommands;

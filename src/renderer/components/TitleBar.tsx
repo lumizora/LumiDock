@@ -26,7 +26,8 @@ import {
   Sun,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useWindowState } from "@/hooks/useWindowState";
 
 interface TitleBarProps {
   currentPath: string;
@@ -89,11 +90,9 @@ export const TitleBar = ({
   onReconnect,
   onGoHome,
 }: TitleBarProps) => {
-  const [maximized, setMaximized] = useState(false);
-
-  useEffect(() => {
-    return window.commands.onMaximizeChange((next) => setMaximized(next));
-  }, []);
+  const { hasNativeWindowControls } = window.commands;
+  const { maximized, fullScreen } = useWindowState();
+  const reserveTrafficLightSpace = hasNativeWindowControls && !fullScreen;
 
   const cloudOptions = useMemo(
     () =>
@@ -120,13 +119,14 @@ export const TitleBar = ({
   return (
     <LayoutHeader hasDivider padding={0} label="顶部导航栏">
       <HStack
-        className="title-bar"
+        className={reserveTrafficLightSpace ? "title-bar ps-20" : "title-bar"}
         width="100%"
         height={48}
         align="center"
         justify="between"
         gap={3}
-        paddingInline={3}
+        paddingInlineStart={reserveTrafficLightSpace ? undefined : 3}
+        paddingInlineEnd={3}
       >
         <HStack className="no-drag" align="center" gap={3}>
           <HStack align="center" gap={1.5}>
@@ -254,34 +254,37 @@ export const TitleBar = ({
             onClick={onToggleColorMode}
           />
 
-          <HStack height={18} align="center">
-            <Divider orientation="vertical" />
-          </HStack>
+          {!hasNativeWindowControls && (
+            <>
+              <HStack height={18} align="center">
+                <Divider orientation="vertical" />
+              </HStack>
 
-          {/* 组 4：窗口控制 */}
-          <HStack align="center" gap={0.5}>
-            <IconButton
-              label="最小化"
-              variant="ghost"
-              size="sm"
-              icon={<Icon icon={Minus} size="xsm" />}
-              onClick={() => void window.commands.windowMinimize()}
-            />
-            <IconButton
-              label={maximized ? "还原" : "最大化"}
-              variant="ghost"
-              size="sm"
-              icon={<Icon icon={maximized ? Copy : Square} size="xsm" />}
-              onClick={() => void window.commands.windowMaximize()}
-            />
-            <IconButton
-              label="关闭"
-              variant="ghost"
-              size="sm"
-              icon={<Icon icon={X} size="xsm" />}
-              onClick={() => void window.commands.windowClose()}
-            />
-          </HStack>
+              <HStack align="center" gap={0.5}>
+                <IconButton
+                  label="最小化"
+                  variant="ghost"
+                  size="sm"
+                  icon={<Icon icon={Minus} size="xsm" />}
+                  onClick={() => void window.commands.windowMinimize()}
+                />
+                <IconButton
+                  label={maximized ? "还原" : "最大化"}
+                  variant="ghost"
+                  size="sm"
+                  icon={<Icon icon={maximized ? Copy : Square} size="xsm" />}
+                  onClick={() => void window.commands.windowMaximize()}
+                />
+                <IconButton
+                  label="关闭"
+                  variant="ghost"
+                  size="sm"
+                  icon={<Icon icon={X} size="xsm" />}
+                  onClick={() => void window.commands.windowClose()}
+                />
+              </HStack>
+            </>
+          )}
         </HStack>
       </HStack>
     </LayoutHeader>
