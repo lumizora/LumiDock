@@ -34,31 +34,24 @@ function saveIncludeAudioPreference(includeAudio: boolean): void {
 }
 
 function pickRecordingFormat(hasAudio: boolean): {
-  mimeType: string | undefined;
+  mimeType: string;
   extension: "mp4" | "webm";
 } {
-  const candidates: Array<{ mimeType: string; extension: "mp4" | "webm" }> = hasAudio
-    ? [
-        { mimeType: "video/mp4;codecs=avc1.42E01E,mp4a.40.2", extension: "mp4" },
-        { mimeType: "video/mp4", extension: "mp4" },
-        { mimeType: "video/webm;codecs=vp9,opus", extension: "webm" },
-        { mimeType: "video/webm;codecs=vp8,opus", extension: "webm" },
-        { mimeType: "video/webm", extension: "webm" },
-      ]
-    : [
-        { mimeType: "video/mp4;codecs=avc1.42E01E", extension: "mp4" },
-        { mimeType: "video/mp4", extension: "mp4" },
-        { mimeType: "video/webm;codecs=vp9", extension: "webm" },
-        { mimeType: "video/webm;codecs=vp8", extension: "webm" },
-        { mimeType: "video/webm", extension: "webm" },
-      ];
+  // avc3 将编码参数写入视频流，允许录屏中途随窗口调整分辨率。
+  const opus = hasAudio ? ",opus" : "";
+  const aac = hasAudio ? ",mp4a.40.2" : "";
+  const candidates = [
+    { mimeType: `video/mp4;codecs=avc3.42E01E${aac}`, extension: "mp4" },
+    { mimeType: `video/webm;codecs=vp9${opus}`, extension: "webm" },
+    { mimeType: `video/webm;codecs=vp8${opus}`, extension: "webm" },
+  ] as const;
 
   for (const item of candidates) {
-    if (typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(item.mimeType)) {
+    if (MediaRecorder.isTypeSupported(item.mimeType)) {
       return item;
     }
   }
-  return { mimeType: undefined, extension: "webm" };
+  throw new Error("当前运行环境不支持可用的座舱录屏格式");
 }
 
 function extractFileName(filePath: string): string {
@@ -224,11 +217,9 @@ export function useCockpitRecorder(options: UseCockpitRecorderOptions = {}) {
         writeFailedRef.current = false;
 
         const recorderOptions: MediaRecorderOptions = {
+          mimeType: format.mimeType,
           videoBitsPerSecond: 6_000_000,
         };
-        if (format.mimeType) {
-          recorderOptions.mimeType = format.mimeType;
-        }
         if (hasAudioTrack) {
           recorderOptions.audioBitsPerSecond = 128_000;
         }
